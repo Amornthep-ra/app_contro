@@ -63,12 +63,11 @@ flutter_native_splash:
   android: true
   ios: true
   web: false
-  color: "#EDE3F6"
-  image: assets/Logo/splash_logo.png
+  # Plain dark: the power-on animation (PowerOnSplash) starts on this.
+  color: "#03080B"
 
   android_12:
-    color: "#EDE3F6"
-    image: assets/Logo/splash_android12.png
+    color: "#03080B"
 
 
 flutter_launcher_icons:

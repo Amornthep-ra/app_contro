@@ -6,6 +6,7 @@ import '../../features/bluetooth/bluetooth_ble_page.dart';
 import '../../features/gamepad/gamepad_4_button_page.dart';
 import '../../features/gamepad/gamepad_mode_edit.dart';
 import '../../features/joystick/joystick/presentation/joystick.dart';
+import '../../features/splash/power_on_splash.dart';
 import '../ui/control_mode.dart';
 
 /// Lets pages react when a route above them is popped (see [RouteAware]).
@@ -27,6 +28,17 @@ class AppRoutes {
     final arguments = settings.arguments;
     return arguments is ControlPageArguments ? arguments.open : null;
   }
+
+  /// The app opens on the power-on splash, which then fades into Home and
+  /// replaces itself, so Home is the first route as before.
+  static List<Route<dynamic>> onGenerateInitialRoutes(String _) => [
+    PageRouteBuilder<void>(
+      settings: const RouteSettings(name: 'power-on'),
+      pageBuilder: (_, _, _) => PowerOnSplash(
+        nextRoute: () => fadeToPage(const HomePage(), name: home),
+      ),
+    ),
+  ];
 
   static Route<dynamic> onGenerateRoute(RouteSettings settings) {
     switch (settings.name) {

@@ -118,6 +118,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
         ),
       ),
       initialRoute: AppRoutes.home,
+      onGenerateInitialRoutes: AppRoutes.onGenerateInitialRoutes,
       onGenerateRoute: AppRoutes.onGenerateRoute,
       navigatorObservers: [appRouteObserver],
     );
