@@ -129,8 +129,8 @@ Write a temporary widget test (e.g. `test/zz_preview_test.dart`, **never commit 
 
 ## 3. Splash — DONE
 
-- `flutter_native_splash` background `#EDE3F6` (sampled from `BG_Portrait.png`) for Android, Android 12 and iOS; no `*_dark` keys; `web: false`.
-- `assets/Logo/splash_logo.png`: "PB CONTROLLER" wordmark recoloured to deep violet `#4A308C` without the cyan glow (unreadable on lavender). D-pad unchanged. `splash_android12.png` (D-pad only) unchanged.
+- Startup is the "Power On / Electric Signature" animation (`lib/features/splash/power_on_splash.dart`, 2.6 s, a port of `PB_Controller_Power_On_V5_1.html`) over `assets/Logo/Neon PB Controller Logo.png`; it fades into Home. Tap skips; reduced motion goes straight to Home.
+- `flutter_native_splash` is plain `#03080B` (the animation's first frame) for Android, Android 12 and iOS, with no image; no `*_dark` keys; `web: false`. The old static splash images (`splash_logo.png`, `splash_android12.png`) are gone. Android 12+ still shows the launcher icon on it (system rule).
 - Regenerate: `dart run flutter_native_splash:create`, then `git checkout -- ios/Runner/Info.plist` (plugin only rewrites indentation/line endings).
 - Older gotchas: `remove` leaves `drawable-night*/launch_background.xml` without a logo — delete `drawable-night/` and `drawable-night-v21/` after `create`. Don't quantise PNGs with PIL (bands the glow); use `pngquant`.
 
