@@ -1440,7 +1440,11 @@ class _JoystickPageState extends State<JoystickPage>
                     children: [
                       _buildGridOverlay(),
                       if (editMode)
-                        GamepadEditHint(hasSelection: _selectedId != null),
+                        GamepadEditHint(
+                          hasSelection: _selectedId != null,
+                          dragging: _dragCount > 0,
+                          idleMessage: GamepadEditHint.joystickIdleMessage,
+                        ),
                       _buildAlignmentGuides(),
                       Padding(
                         padding: EdgeInsets.only(top: _editorTopInset),

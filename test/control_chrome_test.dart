@@ -35,7 +35,14 @@ void main() {
       await tester.tap(find.text('Edit layout'));
       await tester.pumpAndSettle();
 
-      expect(find.text(GamepadEditHint.idleMessage), findsOneWidget);
+      expect(
+        find.text(
+          mode.key == 'joystick'
+              ? GamepadEditHint.joystickIdleMessage
+              : GamepadEditHint.gamepadIdleMessage,
+        ),
+        findsOneWidget,
+      );
 
       // Selecting by tap works in the test layout for 4 BTN and Joystick.
       // (8 BTN edit items are not hit-testable at this test size, also before
@@ -48,8 +55,10 @@ void main() {
             '_EditableJoystick',
           }.contains(w.runtimeType.toString()),
         );
+        var picked = controls.first;
         for (var i = 0; i < controls.evaluate().length; i++) {
-          await tester.tap(controls.at(i), warnIfMissed: false);
+          picked = controls.at(i);
+          await tester.tap(picked, warnIfMissed: false);
           await tester.pumpAndSettle();
           if (find
               .text(GamepadEditHint.selectedMessage)
@@ -59,6 +68,20 @@ void main() {
           }
         }
         expect(find.text(GamepadEditHint.selectedMessage), findsOneWidget);
+
+        // The tip fades out while the picked control is dragged.
+        final fade = find.byKey(const ValueKey('gamepad-edit-hint-fade'));
+        double fadeOpacity() => tester.widget<AnimatedOpacity>(fade).opacity;
+        expect(fadeOpacity(), 1);
+        final gesture = await tester.startGesture(tester.getCenter(picked));
+        await gesture.moveBy(const Offset(0, 20));
+        await tester.pump();
+        await gesture.moveBy(const Offset(0, 10));
+        await tester.pump();
+        expect(fadeOpacity(), 0);
+        await gesture.up();
+        await tester.pumpAndSettle();
+        expect(fadeOpacity(), 1);
       }
 
       await tester.tap(find.byTooltip('Done'));

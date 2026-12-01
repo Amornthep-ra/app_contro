@@ -98,6 +98,9 @@ class _GamepadPageState extends State<GamepadPage>
   late List<Set<String>> _active = _defaultActive();
   DateTime _lastRejectHapticAt = DateTime.fromMillisecondsSinceEpoch(0);
   String? _selectedId;
+
+  /// A button is being moved or sized by touch (the editor tip hides).
+  bool _editDragging = false;
   String? _editWarningId;
   final _editNotices = GamepadEditNotices();
   Size? _panelSize;
@@ -473,6 +476,7 @@ class _GamepadPageState extends State<GamepadPage>
     setState(() {
       _selectedId = id;
       _editWarningId = null;
+      _editDragging = false;
     });
   }
 
@@ -510,9 +514,11 @@ class _GamepadPageState extends State<GamepadPage>
 
   void _startEditTransform() {
     _pushHistory();
-    if (_editWarningId != null) {
-      setState(() => _editWarningId = null);
-    }
+    setState(() {
+      _editWarningId = null;
+      // The tip at the top fades out while a button is moved.
+      _editDragging = true;
+    });
   }
 
   void _undo() {
@@ -1026,7 +1032,10 @@ class _GamepadPageState extends State<GamepadPage>
                   child: Stack(
                     children: [
                       if (editMode)
-                        GamepadEditHint(hasSelection: _selectedId != null),
+                        GamepadEditHint(
+                          hasSelection: _selectedId != null,
+                          dragging: _editDragging,
+                        ),
                       LayoutBuilder(
                         builder: (context, cons) {
                           return Padding(
@@ -1055,6 +1064,7 @@ class _GamepadPageState extends State<GamepadPage>
                                             layout: _layoutAll,
                                             onLayoutChanged: (next) {
                                               setState(() {
+                                                _editDragging = false;
                                                 _layoutAll = next;
                                                 _editWarningId = null;
                                               });
