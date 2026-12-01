@@ -75,7 +75,7 @@
 ### Suggested next steps
 0. Owner device test of section 11 (Home → Scan devices → connect → back to Home; Manage connection; the sheet on all controller pages and LineSonic, portrait and landscape).
 0. Port the PR #2 leftovers above: spacing, then editor (backend done).
-0. Move the next pages to the clean style with the shared widgets: Controller chrome (toolbar, speed panel, Settings, Buttons sheet), LineSonic (PIN dialog done, section 12); then delete `lavender_glass.dart` once nothing imports it.
+0. Move the next pages to the clean style with the shared widgets: Controller chrome left (speed panels, Settings page, Buttons sheet, editor toolbar; the play toolbar is done, section 13), LineSonic (PIN dialog done, section 12); then delete `lavender_glass.dart` once nothing imports it.
 1. **Owner re-test on the phone** of section 9 and the BLE status sheet (section 7), Android and iOS (the iOS sheet path uses `showCupertinoModalPopup`). The owner has a device checklist artifact (65 checks, copyable report).
 2. Owner re-test of section 10 on the phone (Buttons sheet on all modes, selecting/moving Joystick buttons, Settings → other mode → Edit layout).
 3. **Layout editor leftovers** the owner did not pick yet (section 6, "Layout editor — not done"): group the edit toolbar, 12 px top edge, even 4 BTN default spacing.
@@ -332,4 +332,21 @@ Owner approved "ตามที่แนะนำ" (example hint "e.g. PBROBOT1"
 - Unchanged: PIN rules (8–16 letters/numbers, case-insensitive), hashing, `barrierDismissible: false`, Back blocked while checking, the field keeping focus across layouts, pairing/cancel logic.
 - Tests: `test/pairing_code_dialog_test.dart` (+3: one width, 48 px equal buttons, Checking…).
 - Not yet verified on a real device (keyboard on Android/iOS, landscape).
+
+---
+
+## 13. Control play toolbar (4 BTN / 8 BTN / Joystick) — DONE (clean style)
+
+Owner approved "ตามที่แนะนำ" (clean Back/Settings, Start/Stop capsule with its word, pad cat buttons kept). Commits `1d2663e` … (branch `control-toolbar-clean`).
+
+- Before (800×360): Back, Start/Stop and Settings were black neon cats; Start/Stop's word was baked in at ~10 px (state read by colour); Back to Start 16 px; every middle pill violet with border/gradient/shadow, so telemetry looked tappable; Bluetooth badge filled red/green/amber; 4 BTN Speed said only "Speed".
+- Now:
+  - Back / Settings: `GamepadControlIcon` draws a 44 px white disc, hairline, ink icon (arrow back / settings) in a 48 px target.
+  - Start/Stop: `GamepadStartStopControlButton` is a capsule, "▶ Start" green / "■ Stop" red, spinner in place of ▶ while starting, grey when Start is not possible. Toolbar slot `'@start'` (≥ 88 px, measured with `GamepadControlLayout.startStopTextStyle`); Back→Start gap 24 px (`backStartExtraGap`). When a row does not fit, the toolbar first shortens the Bluetooth wording, then Start drops its word (`compactStart`, 48 px circle with ▶ / ■).
+  - Pills (`GamepadControlPill`): read-only telemetry grey, no border, soft ink, 6 px padding (`telemetryChrome` 14); Speed and Bluetooth white with a hairline (open Speed: ink border on grey). Bluetooth badge in the toolbar: only its icon is coloured (red / amber / green).
+  - 4 BTN Speed button: "Speed · Lo/Med/Hi" (slot measured with "Speed · Med").
+- Fit: 800×360 one row with Start's word on all three; 640×360 one row on 4 BTN and Joystick (Start shows only ▶); 8 BTN still wraps at 640 (long CMD text, Arduino rule).
+- Unchanged: packets, speed buttons 9/10/11, telemetry text, Start/Stop semantics ("Start control", "Emergency Stop", "Starting control"), tooltips, Back stopping control, pad cat artwork, "Tap Start to drive".
+- Tests: `control_start_stop_test.dart` (capsule, 24 px gap, word vs ▶ by width, one row + 48 px at 800 and 640), `control_speed_panel_test.dart` (Speed level), `widget_test.dart`.
+- Not yet verified on a real device. Still Lavender in the control pages: the speed panels (4 BTN Lo/Med/Hi menu, 8 BTN DRV/TRN), the Settings page, the Buttons sheet, the layout editor toolbar.
 
