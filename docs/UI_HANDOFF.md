@@ -24,6 +24,7 @@
 |---|---|
 | Working branch | **`main`** (= `origin/main`, `99cb5cc` on 2026-12-01). Work on a short branch from `main`, commit, then on the owner's "Merge, push, ลบ": fast-forward into `main`, `git push origin main`, delete the branch. The short branch is never pushed. |
 | Rules file | `CLAUDE.md` at the repo root: every session and subagent loads it (owner rules, workflow, line endings, which model to use for subagents). Keep it short; details stay in this handoff. |
+| Skills | pstack (Lauren Tan's skills) is installed on the owner's PC since 2026-12-01; here its skills run only when the owner types them. See "pstack skills" in section 1. |
 | Tests | `flutter test` → 631 passing (12 skipped); `flutter analyze lib test` → no issues |
 | Flutter used | Owner's PC: 3.44.0 stable at `C:/flutter` (since section 11 work); cloud sessions used 3.47.9. `pubspec.lock` needs Flutter ≥ 3.44 |
 | PR #2 | Still open (`claude/admiring-tesla-o410lj` → `release/2.1.0-android`), history only: `main` already has its work up to `a2d6d12`; its last 27 commits are being ported or skipped one by one ("State on `main`" below). Do not push new work there. |
@@ -130,6 +131,15 @@ Write a temporary widget test (e.g. `test/zz_preview_test.dart`, **never commit 
 - The BLE status sheet can be rendered with a fake `BleConnectionCoordinator` (`enableBlePlatformBindings: false`, `debugEmitForTesting(state)`) and an injected badge `presentationState`, see `test/ble_sheet_ui_test.dart`. It has busy spinners while scanning/connecting, so step with `pump(Duration)` instead of `pumpAndSettle`. With `securityState: pairingRequired` and connected, the sheet closes itself for the automatic pairing prompt unless `coordinator.markPairingPromptPresented()` was called first.
 - `ButtonStyle.textStyle` replaces the theme's text style (font family included); give label `Text`s their own size/weight instead, or they fall back to the platform font (boxes under `flutter_test`).
 - A `ListTile` with `tileColor` paints on the nearest `Material`; inside a scroll view, give the scrolled content its own `Material(type: transparency)` or the colours paint outside the viewport.
+
+### pstack skills (owner's PC, since 2026-12-01)
+- pstack 0.15.50 (Lauren Tan / poteto, MIT) is installed at user scope from the `cursor/plugins` marketplace: `claude plugin marketplace add cursor/plugins`, then `claude plugin install pstack@cursor-plugins --scope user`. It is on the owner's PC only (CLI and the desktop app's Code tab); a cloud session does not have it. Auto-update is off; update by hand with `claude plugin update pstack@cursor-plugins`.
+- 58 of its 59 skills run only when the owner types `/pstack:<name>` (`disable-model-invocation: true`). The one an agent could start itself is `setup-pstack`, and `CLAUDE.md` forbids it (it writes model choices for every project), together with `poteto-mode` (its playbooks do not wait for the owner). The rules in `CLAUDE.md` win over any pstack skill.
+- Picked for this app, none used yet:
+  - `/pstack:blast-radius <change>`: read-only; finds the one fact a change is safe because of and proves it by running code. Use before touching a control page or anything near owner rule 1. Skip its multi-model `arena` step for small changes.
+  - `/pstack:correct`: turns mistakes the owner corrected twice into a type, lint or test, and keeps a rule ↔ enforcement table in `CLAUDE.md`. Its text says "fix now", so call it with "report only, wait for my go-ahead".
+  - `/pstack:create-verification-skill`: writes a project `verify-<app>` skill plus a feature map (one file per feature), to replace the `test/zz_*` harness written fresh each time. The app needs a real robot over BLE, so tell it to drive through widget tests and renders. Its text targets `.cursor/skills/`; check where the Claude Code adapter puts it on the first run.
+- Not for this app: `typescript-best-practices`, `make-bot-ui`, `ketchup-video`, `no-comments` (a personal taste, not an owner rule).
 
 ---
 
