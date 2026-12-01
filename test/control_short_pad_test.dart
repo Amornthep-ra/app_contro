@@ -1,5 +1,6 @@
 // Control pages when the pad gets little or no room: no NaN sizes or
-// positions, and the buttons come back when there is room again.
+// positions, the buttons come back when there is room again, and a
+// dialog's keyboard does not squeeze the pad.
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -101,6 +102,24 @@ void main() {
           expect(pad.contains(centre), isTrue, reason: '$centre in $pad');
         }
       }
+
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 4));
+    });
+
+    testWidgets('${mode.key}: a keyboard over the page leaves the pad alone', (
+      tester,
+    ) async {
+      addTearDown(tester.view.reset);
+      final page = mode.value();
+      await _pump(tester, page, const Size(640, 360));
+      final before = tester.getRect(find.byType(ControlInputGate));
+
+      // A dialog's keyboard (e.g. the PIN dialog) covers the bottom 200 px.
+      tester.view.viewInsets = const FakeViewPadding(bottom: 200);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(tester.takeException(), isNull);
+      expect(tester.getRect(find.byType(ControlInputGate)), before);
 
       await tester.pumpWidget(const SizedBox());
       await tester.pump(const Duration(seconds: 4));

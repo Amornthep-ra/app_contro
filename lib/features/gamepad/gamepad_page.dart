@@ -978,6 +978,9 @@ class _GamepadPageState extends State<GamepadPage>
       child: Stack(
         children: [
           Scaffold(
+            // The page has no text field of its own: a dialog's keyboard
+            // covers the pad instead of squeezing it.
+            resizeToAvoidBottomInset: false,
             extendBodyBehindAppBar: true,
             appBar: GamepadUnifiedAppBar(
               controlLayout: controlLayout,
