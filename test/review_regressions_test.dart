@@ -139,7 +139,7 @@ void main() {
       // Settings -> another mode -> Back replaces the page.
       await tester.tap(find.byTooltip('Settings'));
       await tester.pumpAndSettle();
-      final other = page.key == 'Joystick' ? '8 BTN' : 'Joystick';
+      final other = page.key == 'Joystick' ? '8 buttons' : 'Joystick';
       await tester.tap(find.text(other));
       await tester.pumpAndSettle();
       await tester.tap(find.bySemanticsLabel('Back'));

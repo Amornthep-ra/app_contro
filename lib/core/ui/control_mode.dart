@@ -39,8 +39,19 @@ String controlModeRoute(ControlMode mode) => switch (mode) {
   ControlMode.joystick => kJoystickRoute,
 };
 
+/// Name shown for [mode]: the Gamepad layouts read "Gamepad · 4 buttons" /
+/// "Gamepad · 8 buttons".
 String controlModeName(ControlMode mode) => switch (mode) {
-  ControlMode.fourButton => '4 BTN',
-  ControlMode.eightButton => '8 BTN',
+  ControlMode.fourButton => 'Gamepad · ${gamepadLayoutName(mode)}',
+  ControlMode.eightButton => 'Gamepad · ${gamepadLayoutName(mode)}',
   ControlMode.joystick => 'Joystick',
 };
+
+/// The Gamepad layout of [mode]: "4 buttons" or "8 buttons".
+String gamepadLayoutName(ControlMode mode) => switch (mode) {
+  ControlMode.eightButton => '8 buttons',
+  _ => '4 buttons',
+};
+
+/// Whether [mode] is one of the Gamepad layouts.
+bool isGamepadMode(ControlMode mode) => mode != ControlMode.joystick;

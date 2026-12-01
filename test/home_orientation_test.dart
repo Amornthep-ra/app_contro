@@ -82,7 +82,7 @@ void main() {
     // Settings → 8 BTN → Back: 4 BTN is replaced by 8 BTN.
     await tester.tap(find.byTooltip('Settings'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('8 BTN'));
+    await tester.tap(find.text('8 buttons'));
     await tester.pumpAndSettle();
     await tester.tap(find.bySemanticsLabel('Back'));
     await tester.pumpAndSettle();

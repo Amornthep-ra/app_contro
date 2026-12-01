@@ -18,12 +18,28 @@ class ControlModePreference {
     };
   }
 
+  /// The Gamepad layout ("4 buttons" / "8 buttons") used last, kept while
+  /// Joystick is open so Settings can offer it again.
+  static const _gamepadKey = 'last_gamepad_mode';
+
+  static Future<ControlMode> loadLastGamepad() async {
+    final prefs = await SharedPreferences.getInstance();
+    final value = prefs.getString(_gamepadKey) ?? prefs.getString(_key);
+    return value == 'eight_button'
+        ? ControlMode.eightButton
+        : ControlMode.fourButton;
+  }
+
   static Future<void> save(ControlMode mode) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_key, switch (mode) {
+    final value = switch (mode) {
       ControlMode.fourButton => 'four_button',
       ControlMode.eightButton => 'eight_button',
       ControlMode.joystick => 'joystick',
-    });
+    };
+    await prefs.setString(_key, value);
+    if (mode != ControlMode.joystick) {
+      await prefs.setString(_gamepadKey, value);
+    }
   }
 }

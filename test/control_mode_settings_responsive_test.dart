@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pb_controller/core/ui/control_mode.dart';
+import 'package:pb_controller/core/ui/control_mode_preference.dart';
 import 'package:pb_controller/features/gamepad/control_mode_settings_page.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   testWidgets('control settings follows responsive section ordering', (
@@ -64,8 +66,88 @@ void main() {
           expect(find.text('Edit layout').hitTestable(), findsOneWidget);
           expect(find.text('Saved layouts').hitTestable(), findsOneWidget);
         }
+        // "4 buttons" / "8 buttons" under Gamepad: 48 px targets, one row.
+        final four = tester.getRect(find.bySemanticsLabel('4 buttons'));
+        final eight = tester.getRect(find.bySemanticsLabel('8 buttons'));
+        expect(four.height, greaterThanOrEqualTo(48));
+        expect(eight.height, greaterThanOrEqualTo(48));
+        expect(four.top, eight.top);
         expect(tester.takeException(), isNull);
       }
     }
+  });
+
+  Future<ControlModeSettingsResult?> pickAndGoBack(
+    WidgetTester tester, {
+    required ControlMode from,
+    required List<String> taps,
+  }) async {
+    tester.view.physicalSize = const Size(800, 360);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    ControlModeSettingsResult? result;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () async {
+              result = await Navigator.of(context).push(
+                controlModeSettingsRoute(mode: from, onManageLayouts: () {}),
+              );
+            },
+            child: const Text('open'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    for (final label in taps) {
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+    }
+    await tester.tap(find.bySemanticsLabel('Back'));
+    await tester.pumpAndSettle();
+    return result;
+  }
+
+  testWidgets('a Gamepad layout picks Gamepad in that layout', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final result = await pickAndGoBack(
+      tester,
+      from: ControlMode.joystick,
+      taps: ['8 buttons'],
+    );
+    expect(result?.mode, ControlMode.eightButton);
+  });
+
+  testWidgets('from Joystick, Gamepad offers the layout used last', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    await ControlModePreference.save(ControlMode.eightButton);
+    await ControlModePreference.save(ControlMode.joystick);
+    expect(
+      await ControlModePreference.loadLastGamepad(),
+      ControlMode.eightButton,
+    );
+    final result = await pickAndGoBack(
+      tester,
+      from: ControlMode.joystick,
+      taps: ['Gamepad'],
+    );
+    expect(result?.mode, ControlMode.eightButton);
+  });
+
+  testWidgets('Joystick, then Gamepad again, keeps the layout picked', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final result = await pickAndGoBack(
+      tester,
+      from: ControlMode.eightButton,
+      taps: ['Joystick', 'Gamepad'],
+    );
+    expect(result?.mode, ControlMode.eightButton);
   });
 }

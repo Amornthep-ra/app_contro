@@ -674,13 +674,17 @@ void main() {
     await openSettings();
     expect(find.text('Settings'), findsOneWidget);
     expect(find.text('Control mode'), findsOneWidget);
-    expect(find.text('4 BTN'), findsOneWidget);
-    expect(find.text('8 BTN'), findsOneWidget);
+    // Two modes: Gamepad (4 buttons / 8 buttons) and Joystick.
+    expect(find.text('Gamepad'), findsOneWidget);
+    expect(find.text('4 buttons'), findsOneWidget);
+    expect(find.text('8 buttons'), findsOneWidget);
     expect(find.text('Joystick'), findsOneWidget);
+    expect(find.text('4 BTN'), findsNothing);
+    expect(find.text('8 BTN'), findsNothing);
     expect(find.text('Edit layout'), findsOneWidget);
     expect(find.text('Saved layouts'), findsOneWidget);
     // The Layout section names the mode it applies to.
-    expect(find.text('Layout · 4 BTN'), findsOneWidget);
+    expect(find.text('Layout · Gamepad · 4 buttons'), findsOneWidget);
 
     await tester.tap(find.text('Edit layout'));
     await tester.pumpAndSettle();
@@ -697,13 +701,20 @@ void main() {
     await tester.tap(find.text('Close presets'));
     await tester.pumpAndSettle();
     expect(find.text('Settings'), findsOneWidget);
-    expect(find.bySemanticsLabel(RegExp(r'^4 BTN, selected')), findsOneWidget);
+    expect(
+      find.bySemanticsLabel(RegExp(r'^Gamepad, selected')),
+      findsOneWidget,
+    );
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('4 buttons')),
+      isSemantics(label: '4 buttons', isButton: true, isSelected: true),
+    );
 
     // Picking a mode keeps Settings open; Back switches to it.
-    await tester.tap(find.text('8 BTN'));
+    await tester.tap(find.text('8 buttons'));
     await tester.pumpAndSettle();
     expect(find.text('Settings'), findsOneWidget);
-    expect(find.text('Layout · 8 BTN'), findsOneWidget);
+    expect(find.text('Layout · Gamepad · 8 buttons'), findsOneWidget);
     await tester.tap(find.bySemanticsLabel('Back'));
     await tester.pumpAndSettle();
     expect(result?.mode, ControlMode.eightButton);
@@ -722,7 +733,7 @@ void main() {
     // Another mode + Saved layouts: switch there and open them; the current
     // mode's sheet is not shown.
     await openSettings();
-    await tester.tap(find.text('8 BTN'));
+    await tester.tap(find.text('8 buttons'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Saved layouts'));
     await tester.pumpAndSettle();

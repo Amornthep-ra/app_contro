@@ -81,7 +81,7 @@ void main() {
     tester,
   ) async {
     await start(tester, AppRoutes.dualJoystickMode1);
-    await inSettings(tester, ['8 BTN', 'Saved layouts']);
+    await inSettings(tester, ['8 buttons', 'Saved layouts']);
 
     expect(find.byType(GamepadModeEdit), findsOneWidget);
     expect(find.byType(JoystickPage), findsNothing);
@@ -93,7 +93,7 @@ void main() {
     tester,
   ) async {
     await start(tester, AppRoutes.gamepad8Button);
-    await inSettings(tester, ['4 BTN', 'Back']);
+    await inSettings(tester, ['4 buttons', 'Back']);
 
     expect(find.byType(Gamepad4ButtonPage), findsOneWidget);
     expect(find.byType(GamepadModeEdit), findsNothing);

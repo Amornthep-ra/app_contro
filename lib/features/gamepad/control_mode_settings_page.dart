@@ -43,10 +43,24 @@ class ControlModeSettingsPage extends StatefulWidget {
 class _ControlModeSettingsPageState extends State<ControlModeSettingsPage> {
   late ControlMode _selectedMode;
 
+  /// The Gamepad layout offered under the Gamepad tile: the open one, or
+  /// the one used last when Joystick is open.
+  late ControlMode _gamepadMode;
+
   @override
   void initState() {
     super.initState();
     _selectedMode = widget.mode;
+    _gamepadMode = isGamepadMode(widget.mode)
+        ? widget.mode
+        : ControlMode.fourButton;
+    if (!isGamepadMode(widget.mode)) unawaited(_loadLastGamepad());
+  }
+
+  Future<void> _loadLastGamepad() async {
+    final mode = await ControlModePreference.loadLastGamepad();
+    if (!mounted || isGamepadMode(_selectedMode)) return;
+    setState(() => _gamepadMode = mode);
   }
 
   @override
@@ -107,33 +121,29 @@ class _ControlModeSettingsPageState extends State<ControlModeSettingsPage> {
                                     child: Column(
                                       children: [
                                         _CatSettingsTile.mode(
-                                          asset:
-                                              AppAssets.settingsModeFourButton,
-                                          title: '4 BTN',
-                                          selected:
-                                              _selectedMode ==
-                                              ControlMode.fourButton,
-                                          selectedLabel:
-                                              _SettingsLabels.selected,
-                                          compact: compact,
-                                          onTap: () => _selectMode(
-                                            ControlMode.fourButton,
-                                          ),
-                                        ),
-                                        SizedBox(height: compact ? 5 : 7),
-                                        _CatSettingsTile.mode(
+                                          // Until Settings moves to the
+                                          // clean style (merge plan D5).
                                           asset:
                                               AppAssets.settingsModeEightButton,
-                                          title: '8 BTN',
-                                          selected:
-                                              _selectedMode ==
-                                              ControlMode.eightButton,
+                                          title: _SettingsLabels.gamepad,
+                                          selected: isGamepadMode(
+                                            _selectedMode,
+                                          ),
                                           selectedLabel:
                                               _SettingsLabels.selected,
                                           compact: compact,
-                                          onTap: () => _selectMode(
-                                            ControlMode.eightButton,
+                                          onTap: () =>
+                                              _selectMode(_gamepadMode),
+                                        ),
+                                        SizedBox(height: compact ? 5 : 7),
+                                        _GamepadLayoutChoice(
+                                          key: const ValueKey(
+                                            'gamepad-layout-choice',
                                           ),
+                                          value: _gamepadMode,
+                                          active: isGamepadMode(_selectedMode),
+                                          compact: compact,
+                                          onChanged: _selectMode,
                                         ),
                                         SizedBox(height: compact ? 5 : 7),
                                         _CatSettingsTile.mode(
@@ -201,7 +211,10 @@ class _ControlModeSettingsPageState extends State<ControlModeSettingsPage> {
   void _selectMode(ControlMode mode) {
     if (_selectedMode == mode) return;
     HapticFeedback.selectionClick();
-    setState(() => _selectedMode = mode);
+    setState(() {
+      _selectedMode = mode;
+      if (isGamepadMode(mode)) _gamepadMode = mode;
+    });
     unawaited(ControlModePreference.save(mode));
   }
 
@@ -632,6 +645,96 @@ class _CatSettingsTile extends StatelessWidget {
   }
 }
 
+/// "4 buttons" / "8 buttons" under the Gamepad tile. Picking one also picks
+/// Gamepad. While Joystick is picked, the layout Gamepad would open keeps a
+/// light outline.
+class _GamepadLayoutChoice extends StatelessWidget {
+  const _GamepadLayoutChoice({
+    super.key,
+    required this.value,
+    required this.active,
+    required this.compact,
+    required this.onChanged,
+  });
+
+  final ControlMode value;
+  final bool active;
+  final bool compact;
+  final ValueChanged<ControlMode> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.only(left: compact ? 18 : 26),
+      child: Container(
+        padding: const EdgeInsets.all(3),
+        decoration: BoxDecoration(
+          color: Colors.white.withAlpha(148),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: Colors.white, width: 1.2),
+        ),
+        child: Row(
+          children: [
+            for (final mode in const [
+              ControlMode.fourButton,
+              ControlMode.eightButton,
+            ]) ...[
+              if (mode != ControlMode.fourButton) const SizedBox(width: 4),
+              Expanded(child: _segment(mode)),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _segment(ControlMode mode) {
+    const accent = LavenderPalette.violet;
+    final chosen = value == mode;
+    final selected = active && chosen;
+    final label = gamepadLayoutName(mode);
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
+      excludeSemantics: true,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(13),
+          onTap: () => onChanged(mode),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 160),
+            curve: Curves.easeOut,
+            constraints: const BoxConstraints(minHeight: 48),
+            alignment: Alignment.center,
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            decoration: BoxDecoration(
+              color: selected ? accent : Colors.transparent,
+              borderRadius: BorderRadius.circular(13),
+              border: Border.all(
+                color: chosen
+                    ? accent.withAlpha(selected ? 255 : 150)
+                    : Colors.transparent,
+                width: 1.5,
+              ),
+            ),
+            child: Text(
+              label,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: selected ? Colors.white : const Color(0xFF39206D),
+                fontSize: compact ? 15 : 17,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _SettingsBackdropDecoration extends StatelessWidget {
   const _SettingsBackdropDecoration();
 
@@ -671,6 +774,7 @@ abstract final class _SettingsLabels {
   static const controlMode = 'Control mode';
   static const layout = 'Layout';
   static const joystick = 'Joystick';
+  static const gamepad = 'Gamepad';
   static const editLayout = 'Edit layout';
   static const savedLayouts = 'Saved layouts';
   static const selected = 'selected';
