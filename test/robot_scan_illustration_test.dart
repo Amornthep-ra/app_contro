@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pb_controller/features/home/widgets/robot_scan_illustration.dart';
+import 'package:pb_controller/core/widgets/robot_scan_illustration.dart';
 
 /// Home's robot: it searches while the app scans, plays while it waits,
 /// and stands still when Bluetooth is off or motion is turned off.

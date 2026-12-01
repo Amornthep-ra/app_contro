@@ -2,7 +2,7 @@
 import 'package:flutter/material.dart';
 
 import '../ble/ble_connection_coordinator.dart';
-import '../ui/lavender_glass.dart';
+import '../ui/clean_palette.dart';
 
 /// Name shown for the connected robot: its name, then its id, then the
 /// remembered last-device name.
@@ -29,32 +29,32 @@ String resolveBleConnectedDeviceName({
     switch (state) {
       BleControlSecurityState.ready => (
         'Connected · ready to control',
-        LavenderPalette.success,
+        CleanPalette.success,
         Icons.check_circle_rounded,
       ),
       BleControlSecurityState.pairingRequired => (
         'Enter the PIN to control your robot',
-        LavenderPalette.coral,
+        CleanPalette.danger,
         Icons.lock_outline_rounded,
       ),
       BleControlSecurityState.authenticating => (
         'Connected · checking…',
-        LavenderPalette.violet,
+        CleanPalette.accent,
         Icons.shield_outlined,
       ),
       BleControlSecurityState.authenticationFailed => (
         'PIN did not work · try again',
-        LavenderPalette.coral,
+        CleanPalette.danger,
         Icons.error_outline_rounded,
       ),
       BleControlSecurityState.unsupportedFirmware => (
         'Update the robot firmware',
-        LavenderPalette.coral,
+        CleanPalette.danger,
         Icons.system_update_alt_rounded,
       ),
       BleControlSecurityState.disconnected => (
         'Connected',
-        LavenderPalette.success,
+        CleanPalette.success,
         Icons.check_circle_rounded,
       ),
     };

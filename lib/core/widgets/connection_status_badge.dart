@@ -8,6 +8,7 @@ import 'gamepad_control_toolbar.dart';
 import '../ble/ble_manager.dart';
 import '../ble/ble_connection_coordinator.dart';
 import '../ble/ble_presentation_state.dart';
+import '../ui/clean_palette.dart';
 import 'ble_connection_sheet.dart';
 import 'pairing_code_dialog.dart';
 import 'ble_presentation_icon.dart';
@@ -260,7 +261,7 @@ class _ConnectionStatusBadgeState extends State<ConnectionStatusBadge>
       showDragHandle: false,
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
-      barrierColor: Colors.black87,
+      barrierColor: CleanPalette.ink.withValues(alpha: .4),
       builder: (context) => BleConnectionSheet(
         onPairingRequested: _requestSheetPairing,
         coordinator: _bleCoordinator,
@@ -286,7 +287,7 @@ class _ConnectionStatusBadgeState extends State<ConnectionStatusBadge>
     await showCupertinoModalPopup<void>(
       context: context,
       barrierDismissible: false,
-      barrierColor: Colors.black87,
+      barrierColor: CleanPalette.ink.withValues(alpha: .4),
       anchorPoint: _sheetAnchor,
       builder: (context) {
         return SizedBox.expand(

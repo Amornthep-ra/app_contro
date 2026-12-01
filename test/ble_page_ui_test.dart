@@ -4,8 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pb_controller/core/ble/ble_connection_coordinator.dart';
-import 'package:pb_controller/core/ui/lavender_glass.dart';
-import 'package:pb_controller/core/widgets/ble_status_orb.dart';
+import 'package:pb_controller/core/widgets/robot_scan_illustration.dart';
 import 'package:pb_controller/features/bluetooth/bluetooth_ble_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -119,9 +118,11 @@ void main() {
     expect(sorted.map(bleScanResultName), ['Gamma', 'Alpha', 'Beta', 'Zeta']);
   });
 
-  testWidgets('status text sits next to the orb, not centred', (tester) async {
+  testWidgets('status text lines up with the robot, not centred', (
+    tester,
+  ) async {
     // Wide screen + short text, so a centred column would visibly drift
-    // away from the orb.
+    // away from the robot's left edge.
     tester.view.physicalSize = const Size(1600, 1200);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -140,12 +141,12 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
 
-    final orbRight = tester.getTopRight(find.byType(BleStatusOrb)).dx;
+    final robotLeft = tester.getTopLeft(find.byType(RobotScanIllustration)).dx;
     final title = find.descendant(
       of: find.byType(AnimatedSwitcher),
       matching: find.text('Scanning…'),
     );
-    expect(tester.getTopLeft(title).dx - orbRight, closeTo(16, 1));
+    expect(tester.getTopLeft(title).dx - robotLeft, closeTo(8, 1));
   });
 
   testWidgets('idle state tells the user to tap Scan devices', (tester) async {
@@ -177,11 +178,12 @@ void main() {
   testWidgets('empty device list stays compact', (tester) async {
     await pumpPage(tester, const BleConnectionCoordinatorState());
 
-    final panel = find.ancestor(
-      of: find.text('No robots found yet'),
-      matching: find.byType(GlassPanel),
+    final panel = find.byKey(const ValueKey('ble-robot-list-empty'));
+    expect(
+      find.descendant(of: panel, matching: find.text('No robots found yet')),
+      findsOneWidget,
     );
-    expect(tester.getSize(panel).height, lessThan(240));
+    expect(tester.getSize(panel).height, lessThan(160));
   });
 
   testWidgets('last device shows Connected instead of Connect when in use', (
@@ -294,5 +296,83 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.text('Connect'), findsOneWidget);
     expect(find.text('Last used'), findsOneWidget);
+  });
+
+  testWidgets('opened to scan, it goes back once the robot is ready', (
+    tester,
+  ) async {
+    var connected = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () => Navigator.of(context).push<void>(
+              MaterialPageRoute<void>(
+                builder: (_) => BluetoothBlePage(
+                  coordinator: coordinator,
+                  isBleConnected: () => connected,
+                  enableBlePlatformBindings: false,
+                  popOnConnect: true,
+                ),
+              ),
+            ),
+            child: const Text('Open'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    expect(find.byType(BluetoothBlePage), findsOneWidget);
+
+    // Linked but still checking: stay.
+    connected = true;
+    coordinator.debugEmitForTesting(
+      const BleConnectionCoordinatorState(
+        securityState: BleControlSecurityState.authenticating,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(BluetoothBlePage), findsOneWidget);
+
+    coordinator.debugEmitForTesting(
+      const BleConnectionCoordinatorState(
+        securityState: BleControlSecurityState.ready,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(BluetoothBlePage), findsNothing);
+    expect(find.text('Open'), findsOneWidget);
+  });
+
+  testWidgets('opened while connected, it stays open', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () => Navigator.of(context).push<void>(
+              MaterialPageRoute<void>(
+                builder: (_) => BluetoothBlePage(
+                  coordinator: coordinator,
+                  isBleConnected: () => true,
+                  enableBlePlatformBindings: false,
+                  popOnConnect: true,
+                ),
+              ),
+            ),
+            child: const Text('Open'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    coordinator.debugEmitForTesting(
+      const BleConnectionCoordinatorState(
+        securityState: BleControlSecurityState.ready,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(BluetoothBlePage), findsOneWidget);
   });
 }

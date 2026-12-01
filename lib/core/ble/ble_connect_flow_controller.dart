@@ -79,16 +79,17 @@ class BleConnectFlowController extends ChangeNotifier {
     onCoordinatorState?.call(state);
   }
 
-  /// Holds the coordinator for this screen, loads the saved device and
-  /// reconnects to it when nothing is connected.
-  Future<void> start() async {
+  /// Holds the coordinator for this screen, loads the saved device and,
+  /// with [connectLast], reconnects to it when nothing is connected. A
+  /// screen opened to scan passes false: the user asked for a scan.
+  Future<void> start({bool connectLast = true}) async {
     if (_acquired || _disposed) return;
     _acquired = true;
     coordinator.acquire();
     await coordinator.initialize();
     if (_disposed) return;
     applyState(coordinator.state);
-    _queueAutoConnectLast();
+    if (connectLast) _queueAutoConnectLast();
   }
 
   void _queueAutoConnectLast() {

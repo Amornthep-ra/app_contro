@@ -1,7 +1,5 @@
 // lib/features/home/home_page.dart
 import 'dart:async';
-import 'dart:ui' as ui;
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -13,26 +11,28 @@ import '../../core/ble/ble_manager.dart';
 import '../../core/ble/ble_presentation_state.dart';
 import '../../core/ui/ambient_motion.dart';
 import '../../core/ui/clean_palette.dart';
+import '../../core/ui/clean_tokens.dart';
 import '../../core/ui/control_mode.dart';
 import '../../core/ui/control_mode_preference.dart';
 import '../../core/routes/app_routes.dart';
 import '../../core/utils/orientation_utils.dart';
 import '../../core/widgets/ble_connection_status.dart';
+import '../../core/widgets/ble_robot_status.dart';
+import '../../core/widgets/clean_chrome.dart';
 import '../../core/widgets/clean_widgets.dart';
 import '../../core/widgets/pairing_code_dialog.dart';
-import '../../core/widgets/pb_logo_mark.dart';
+import '../../core/widgets/robot_scan_illustration.dart';
 import '../../core/widgets/signal_bars.dart';
 import '../bluetooth/bluetooth_ble_page.dart';
 import '../gamepad/gamepad_4_button_page.dart';
 import '../gamepad/gamepad_mode_edit.dart';
 import '../joystick/joystick/presentation/joystick.dart';
 import '../linesonic/linesonic_page.dart';
-import 'widgets/robot_scan_illustration.dart';
 
 const double _kToolbarHeight = 68;
-const double _kPagePadding = 20;
-const double _kContentMaxWidth = 560;
-const double _kSectionGap = 18;
+const double _kPagePadding = CleanSpace.page;
+const double _kContentMaxWidth = CleanSpace.contentMaxWidth;
+const double _kSectionGap = CleanSpace.section;
 
 class HomePage extends StatefulWidget {
   const HomePage({
@@ -308,14 +308,18 @@ class _HomePageState extends State<HomePage>
     setState(() => _rssi = value);
   }
 
-  Future<void> _openBlePage() async {
+  /// Scan devices opens the Bluetooth page scanning, and it comes back here
+  /// once the robot is ready; Manage connection opens it as it is.
+  Future<void> _openBlePage({bool scan = false}) async {
     // Same guard as the tiles: a second tap must not push a second page.
     if (_openingPage) return;
     setState(() => _openingPage = true);
     try {
       await Navigator.of(context).push(
         MaterialPageRoute(
-          builder: widget.blePageBuilder ?? (_) => const BluetoothBlePage(),
+          builder:
+              widget.blePageBuilder ??
+              (_) => BluetoothBlePage(scanOnOpen: scan, popOnConnect: scan),
         ),
       );
     } finally {
@@ -387,23 +391,7 @@ class _HomePageState extends State<HomePage>
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(
-            msg,
-            style: const TextStyle(
-              color: Colors.white,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          backgroundColor: CleanPalette.ink.withValues(alpha: 0.94),
-          behavior: SnackBarBehavior.floating,
-          margin: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-          ),
-        ),
-      );
+      ..showSnackBar(cleanSnackBar(msg));
   }
 
   bool get _hasLastDevice => _lastDeviceId != null && _lastDeviceId!.isNotEmpty;
@@ -440,19 +428,19 @@ class _HomePageState extends State<HomePage>
       backgroundColor: CleanPalette.canvas,
       appBar: AppBar(
         toolbarHeight: _kToolbarHeight,
-        title: const _BrandHeader(),
+        title: const PbBrandHeader(),
         centerTitle: false,
         titleSpacing: _kPagePadding,
         automaticallyImplyLeading: false,
         actions: [
-          _StatusPill(presentation: presentation),
+          BleStatusPill(presentation: presentation),
           const SizedBox(width: _kPagePadding),
         ],
         elevation: 0,
         backgroundColor: Colors.transparent,
         surfaceTintColor: Colors.transparent,
         scrolledUnderElevation: 0,
-        flexibleSpace: _PlainBarBackground(visible: _scrolled),
+        flexibleSpace: CleanBarBackground(visible: _scrolled),
         systemOverlayStyle: Theme.of(context).brightness == Brightness.dark
             ? SystemUiOverlayStyle.light
             : SystemUiOverlayStyle.dark,
@@ -538,20 +526,6 @@ class _HomePageState extends State<HomePage>
     };
   }
 
-  static RobotScanMood _robotMood(BlePresentationKind kind) => switch (kind) {
-    BlePresentationKind.scanning ||
-    BlePresentationKind.connecting ||
-    BlePresentationKind.reconnecting ||
-    BlePresentationKind.turningOn ||
-    BlePresentationKind.checking => RobotScanMood.searching,
-    BlePresentationKind.connected => RobotScanMood.connected,
-    BlePresentationKind.bluetoothOff ||
-    BlePresentationKind.permissionNeeded ||
-    BlePresentationKind.unavailable ||
-    BlePresentationKind.reconnectFailed => RobotScanMood.unavailable,
-    _ => RobotScanMood.idle,
-  };
-
   Widget _buildConnectionCard(BlePresentationState presentation) {
     final connected = presentation.isConnected;
     final failure = presentation.tone == BlePresentationTone.failure;
@@ -581,11 +555,7 @@ class _HomePageState extends State<HomePage>
             connected ? name! : presentation.label,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 24,
-              height: 1.2,
-              fontWeight: FontWeight.w700,
-              letterSpacing: -.3,
+            style: CleanText.display.copyWith(
               color: failure ? CleanPalette.danger : CleanPalette.ink,
             ),
           ),
@@ -594,7 +564,7 @@ class _HomePageState extends State<HomePage>
             // Linked is not the same as usable: say when the board still
             // needs its PIN or is being checked.
             if (_controlUnlocked)
-              _ConnectedLine(rssi: _rssi)
+              BleConnectedLine(rssi: _rssi)
             else
               Row(
                 children: [
@@ -609,11 +579,7 @@ class _HomePageState extends State<HomePage>
               hint,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                color: CleanPalette.inkSoft,
-                fontSize: 14.5,
-                height: 1.35,
-              ),
+              style: CleanText.body,
             ),
           ],
         ],
@@ -623,17 +589,17 @@ class _HomePageState extends State<HomePage>
     final scan = CleanPrimaryButton(
       label: 'Scan devices',
       icon: Icons.bluetooth_searching_rounded,
-      onPressed: _openingPage ? null : _openBlePage,
+      onPressed: _openingPage ? null : () => _openBlePage(scan: true),
     );
 
     return CleanCard(
-      radius: 24,
-      padding: const EdgeInsets.all(12),
+      radius: CleanRadius.xl,
+      padding: const EdgeInsets.all(CleanSpace.md),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           RobotScanIllustration(
-            mood: _robotMood(presentation.kind),
+            mood: robotScanMoodFor(presentation.kind),
             animate: _motionEnabled,
             height: 132,
           ),
@@ -648,7 +614,9 @@ class _HomePageState extends State<HomePage>
                     children: [
                       Expanded(child: status),
                       const SizedBox(width: 8),
-                      _ManageButton(
+                      CleanIconButton(
+                        icon: Icons.tune_rounded,
+                        tooltip: 'Manage connection',
                         onPressed: _openingPage ? null : _openBlePage,
                       ),
                     ],
@@ -699,7 +667,7 @@ class _HomePageState extends State<HomePage>
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const CleanSectionLabel('CONTROL MODES'),
-        _ModeRow(
+        CleanNavRow(
           icon: Icons.sports_esports_outlined,
           title: 'Controller',
           subtitle: 'Gamepad and joystick',
@@ -707,7 +675,7 @@ class _HomePageState extends State<HomePage>
           onTap: _openLastControl,
         ),
         const SizedBox(height: 10),
-        _ModeRow(
+        CleanNavRow(
           icon: Icons.show_chart_rounded,
           title: 'LineSonic',
           subtitle: 'PID tuning and live sensors',
@@ -723,16 +691,16 @@ class _HomePageState extends State<HomePage>
   // ---------------------------------------------------------------------------
 
   Widget _buildResources() {
-    final guide = _ResourceTile(
-      actionKey: const ValueKey('home-guide-action'),
+    final guide = CleanLinkTile(
+      semanticsKey: const ValueKey('home-guide-action'),
       icon: Icons.menu_book_outlined,
       title: 'Guide',
       subtitle: 'Examples on GitHub',
       enabled: !_openingPage,
       onTap: () => _openExternal(_guideUri, 'Unable to open the guide.'),
     );
-    final tutorial = _ResourceTile(
-      actionKey: const ValueKey('home-tutorial-action'),
+    final tutorial = CleanLinkTile(
+      semanticsKey: const ValueKey('home-tutorial-action'),
       icon: Icons.play_circle_outline_rounded,
       title: 'How to use',
       subtitle: 'Watch on YouTube',
@@ -742,8 +710,8 @@ class _HomePageState extends State<HomePage>
         'Unable to open the tutorial video.',
       ),
     );
-    final library = _ResourceTile(
-      actionKey: const ValueKey('home-arduino-library-action'),
+    final library = CleanLinkTile(
+      semanticsKey: const ValueKey('home-arduino-library-action'),
       icon: Icons.memory_rounded,
       title: 'Arduino library',
       subtitle: 'Download from GitHub',
@@ -751,8 +719,8 @@ class _HomePageState extends State<HomePage>
       onTap: () =>
           _openExternal(_arduinoLibraryUri, 'Unable to open the library link.'),
     );
-    final contact = _ResourceTile(
-      actionKey: const ValueKey('home-contact-action'),
+    final contact = CleanLinkTile(
+      semanticsKey: const ValueKey('home-contact-action'),
       icon: Icons.chat_bubble_outline_rounded,
       title: 'Contact',
       subtitle: 'Follow us on Facebook',
@@ -808,140 +776,6 @@ class _HomePageState extends State<HomePage>
   }
 }
 
-// -----------------------------------------------------------------------------
-// Header
-// -----------------------------------------------------------------------------
-
-class _BrandHeader extends StatelessWidget {
-  const _BrandHeader();
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        ClipRRect(
-          borderRadius: BorderRadius.circular(11),
-          child: const SizedBox.square(
-            dimension: 40,
-            child: PbLogoMark(showWordmark: false),
-          ),
-        ),
-        const SizedBox(width: 12),
-        const Flexible(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'PB Controller',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 19,
-                  height: 1.15,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: -.2,
-                  color: CleanPalette.ink,
-                ),
-              ),
-              SizedBox(height: 2),
-              Text(
-                'PRINCEBOT',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 11,
-                  height: 1.2,
-                  fontWeight: FontWeight.w600,
-                  letterSpacing: 1.6,
-                  color: CleanPalette.inkSoft,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-/// The app bar's background once the page scrolls: the canvas colour and a
-/// hairline, nothing frosted.
-class _PlainBarBackground extends StatelessWidget {
-  const _PlainBarBackground({required this.visible});
-
-  final bool visible;
-
-  @override
-  Widget build(BuildContext context) {
-    return IgnorePointer(
-      child: AnimatedOpacity(
-        opacity: visible ? 1 : 0,
-        duration: const Duration(milliseconds: 180),
-        child: const DecoratedBox(
-          decoration: BoxDecoration(
-            color: CleanPalette.canvas,
-            border: Border(bottom: BorderSide(color: CleanPalette.border)),
-          ),
-          child: SizedBox.expand(),
-        ),
-      ),
-    );
-  }
-}
-
-/// ONLINE / SEARCHING / OFFLINE in the app bar. The card below says the
-/// same in full, so screen readers skip this.
-class _StatusPill extends StatelessWidget {
-  const _StatusPill({required this.presentation});
-
-  final BlePresentationState presentation;
-
-  @override
-  Widget build(BuildContext context) {
-    final (label, color) = switch (presentation.tone) {
-      BlePresentationTone.connected => ('ONLINE', CleanPalette.success),
-      BlePresentationTone.busy => ('SEARCHING', CleanPalette.accent),
-      BlePresentationTone.failure => ('OFFLINE', CleanPalette.danger),
-      BlePresentationTone.neutral => ('OFFLINE', CleanPalette.inkMuted),
-    };
-    return ExcludeSemantics(
-      child: Center(
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-          decoration: ShapeDecoration(
-            color: CleanPalette.surface,
-            shape: StadiumBorder(
-              side: const BorderSide(color: CleanPalette.border),
-            ),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 7,
-                height: 7,
-                decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-              ),
-              const SizedBox(width: 7),
-              Text(
-                label,
-                style: const TextStyle(
-                  color: CleanPalette.ink,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  letterSpacing: 1.2,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class _Reveal extends StatelessWidget {
   const _Reveal({required this.animation, required this.child});
 
@@ -959,242 +793,6 @@ class _Reveal extends StatelessWidget {
         builder: (context, child) => Transform.translate(
           offset: Offset(0, 18 * (1 - animation.value)),
           child: child,
-        ),
-      ),
-    );
-  }
-}
-
-// -----------------------------------------------------------------------------
-// Connection pieces
-// -----------------------------------------------------------------------------
-
-class _ConnectedLine extends StatelessWidget {
-  const _ConnectedLine({required this.rssi});
-
-  final int? rssi;
-
-  @override
-  Widget build(BuildContext context) {
-    final value = rssi;
-    return Row(
-      children: [
-        Container(
-          width: 8,
-          height: 8,
-          decoration: const BoxDecoration(
-            color: CleanPalette.success,
-            shape: BoxShape.circle,
-          ),
-        ),
-        const SizedBox(width: 6),
-        const Text(
-          'Connected',
-          style: TextStyle(
-            color: CleanPalette.success,
-            fontSize: 13.5,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        const SizedBox(width: 10),
-        SignalBars(rssi: value),
-        const SizedBox(width: 6),
-        Flexible(
-          child: Text(
-            value != null ? '$value dBm' : '-- dBm',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              color: CleanPalette.inkSoft,
-              fontSize: 12.5,
-              fontFeatures: [ui.FontFeature.tabularFigures()],
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _ManageButton extends StatelessWidget {
-  const _ManageButton({required this.onPressed});
-
-  final VoidCallback? onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    return Tooltip(
-      message: 'Manage connection',
-      child: Material(
-        color: CleanPalette.well,
-        shape: const CircleBorder(),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onPressed,
-          child: const SizedBox.square(
-            dimension: 44,
-            child: Icon(Icons.tune_rounded, size: 21, color: CleanPalette.ink),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-// -----------------------------------------------------------------------------
-// Control modes and resources
-// -----------------------------------------------------------------------------
-
-class _IconWell extends StatelessWidget {
-  const _IconWell({required this.icon});
-
-  final IconData icon;
-  static const double size = 48;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        color: CleanPalette.well,
-        borderRadius: BorderRadius.circular(size * .27),
-      ),
-      child: Icon(icon, size: size * .5, color: CleanPalette.ink),
-    );
-  }
-}
-
-class _ModeRow extends StatelessWidget {
-  const _ModeRow({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.enabled,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final bool enabled;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      enabled: enabled,
-      label: '$title. $subtitle',
-      excludeSemantics: true,
-      child: CleanCard(
-        padding: const EdgeInsets.fromLTRB(10, 10, 14, 10),
-        onTap: enabled ? onTap : null,
-        child: Row(
-          children: [
-            _IconWell(icon: icon),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    title,
-                    style: const TextStyle(
-                      color: CleanPalette.ink,
-                      fontSize: 16.5,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    subtitle,
-                    style: const TextStyle(
-                      color: CleanPalette.inkSoft,
-                      fontSize: 13.5,
-                      height: 1.3,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 8),
-            const Icon(
-              Icons.chevron_right_rounded,
-              size: 24,
-              color: CleanPalette.inkMuted,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _ResourceTile extends StatelessWidget {
-  const _ResourceTile({
-    required this.actionKey,
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.enabled,
-    required this.onTap,
-  });
-
-  final Key actionKey;
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final bool enabled;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      key: actionKey,
-      button: true,
-      enabled: enabled,
-      label: '$title. $subtitle',
-      excludeSemantics: true,
-      child: CleanCard(
-        radius: 18,
-        padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
-        onTap: enabled ? onTap : null,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(icon, size: 24, color: CleanPalette.ink),
-                const Spacer(),
-                const Icon(
-                  Icons.arrow_outward_rounded,
-                  size: 18,
-                  color: CleanPalette.inkMuted,
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            Text(
-              title,
-              style: const TextStyle(
-                color: CleanPalette.ink,
-                fontSize: 15,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              subtitle,
-              style: const TextStyle(
-                color: CleanPalette.inkSoft,
-                fontSize: 12.5,
-                height: 1.3,
-              ),
-            ),
-          ],
         ),
       ),
     );

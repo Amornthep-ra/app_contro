@@ -1,10 +1,10 @@
-// lib/features/home/widgets/robot_scan_illustration.dart
+// lib/core/widgets/robot_scan_illustration.dart
 import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import '../../../core/ui/clean_palette.dart';
+import '../ui/clean_palette.dart';
 
 /// What the robot on Home is doing.
 enum RobotScanMood {

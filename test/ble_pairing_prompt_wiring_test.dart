@@ -126,11 +126,10 @@ void main() {
             coordinator: coordinator,
             isBleConnected: () => true,
             enableBlePlatformBindings: false,
-            pairingPromptLauncher:
-                ({required context, coordinator}) async {
-                  calls++;
-                  return true;
-                },
+            pairingPromptLauncher: ({required context, coordinator}) async {
+              calls++;
+              return true;
+            },
           ),
         ),
       ),
@@ -162,11 +161,10 @@ void main() {
             isBleConnected: () => true,
             isControlSessionActive: () => false,
             enableBlePlatformBindings: false,
-            pairingPromptLauncher:
-                ({required context, coordinator}) async {
-                  calls++;
-                  return true;
-                },
+            pairingPromptLauncher: ({required context, coordinator}) async {
+              calls++;
+              return true;
+            },
           ),
         ),
       ),
@@ -201,11 +199,10 @@ void main() {
             coordinator: coordinator,
             isBleConnected: () => true,
             enableBlePlatformBindings: false,
-            pairingPromptLauncher:
-                ({required context, coordinator}) async {
-                  calls++;
-                  return true;
-                },
+            pairingPromptLauncher: ({required context, coordinator}) async {
+              calls++;
+              return true;
+            },
           ),
         ),
       ),
@@ -244,11 +241,10 @@ void main() {
                 coordinator: coordinator,
                 isBleConnected: () => true,
                 enableBlePlatformBindings: false,
-                pairingPromptLauncher:
-                    ({required context, coordinator}) async {
-                      calls++;
-                      return true;
-                    },
+                pairingPromptLauncher: ({required context, coordinator}) async {
+                  calls++;
+                  return true;
+                },
               ),
             ),
           ),
@@ -280,11 +276,10 @@ void main() {
             coordinator: coordinator,
             isBleConnected: () => true,
             enableBlePlatformBindings: false,
-            pairingPromptLauncher:
-                ({required context, coordinator}) async {
-                  promptCalls++;
-                  return null;
-                },
+            pairingPromptLauncher: ({required context, coordinator}) async {
+              promptCalls++;
+              return null;
+            },
           ),
         ),
       );
@@ -314,11 +309,10 @@ void main() {
             coordinator: coordinator,
             isBleConnected: () => true,
             enableBlePlatformBindings: false,
-            pairingPromptLauncher:
-                ({required context, coordinator}) async {
-                  promptCalls++;
-                  return null;
-                },
+            pairingPromptLauncher: ({required context, coordinator}) async {
+              promptCalls++;
+              return null;
+            },
           ),
         ),
       );
@@ -352,11 +346,10 @@ void main() {
               isControlSessionActive: () => false,
               enableBlePlatformBindings: false,
               pairingTransitionDelay: Duration.zero,
-              pairingPromptLauncher:
-                  ({required context, coordinator}) async {
-                    promptCalls++;
-                    return null;
-                  },
+              pairingPromptLauncher: ({required context, coordinator}) async {
+                promptCalls++;
+                return null;
+              },
             ),
           ),
         ),
@@ -393,11 +386,10 @@ void main() {
               isControlSessionActive: () => false,
               enableBlePlatformBindings: false,
               pairingTransitionDelay: Duration.zero,
-              pairingPromptLauncher:
-                  ({required context, coordinator}) async {
-                    promptCalls++;
-                    return null;
-                  },
+              pairingPromptLauncher: ({required context, coordinator}) async {
+                promptCalls++;
+                return null;
+              },
             ),
           ),
         ),
@@ -405,7 +397,9 @@ void main() {
 
       await tester.tap(find.byType(ConnectionStatusBadge));
       await tester.pump();
-      final pairCodeButton = find.byTooltip('Enter PIN');
+      // The sheet reads the coordinator after its first frame.
+      await tester.pump();
+      final pairCodeButton = find.text('Enter PIN');
       await tester.ensureVisible(pairCodeButton);
       await tester.pumpAndSettle();
       await tester.tap(pairCodeButton);
@@ -433,11 +427,10 @@ void main() {
           coordinator: coordinator,
           isBleConnected: () => true,
           enableBlePlatformBindings: false,
-          pairingPromptLauncher:
-              ({required context, coordinator}) async {
-                promptCalls++;
-                return null;
-              },
+          pairingPromptLauncher: ({required context, coordinator}) async {
+            promptCalls++;
+            return null;
+          },
         ),
       ),
     );
@@ -459,11 +452,10 @@ void main() {
             isControlSessionActive: () => false,
             enableBlePlatformBindings: false,
             pairingTransitionDelay: Duration.zero,
-            pairingPromptLauncher:
-                ({required context, coordinator}) async {
-                  promptCalls++;
-                  return null;
-                },
+            pairingPromptLauncher: ({required context, coordinator}) async {
+              promptCalls++;
+              return null;
+            },
           ),
         ),
       ),
@@ -471,13 +463,11 @@ void main() {
     await tester.tap(find.byType(ConnectionStatusBadge));
     await tester.pumpAndSettle();
 
-    final pairedIcon = find.byTooltip('Paired');
-    expect(pairedIcon, findsOneWidget);
-    final pairedIconButton = find.ancestor(
-      of: pairedIcon,
-      matching: find.byType(IconButton),
-    );
-    expect(tester.widget<IconButton>(pairedIconButton).onPressed, isNull);
+    // The sheet says the same: "Paired" is a label, Enter PIN is gone.
+    expect(find.text('Paired'), findsOneWidget);
+    expect(find.text('Enter PIN'), findsNothing);
+    await tester.tap(find.text('Paired'), warnIfMissed: false);
+    await tester.pump();
     expect(promptCalls, 0);
 
     await tester.pumpWidget(const SizedBox());
@@ -499,11 +489,10 @@ void main() {
               isControlSessionActive: () => false,
               pairingTransitionDelay: const Duration(milliseconds: 200),
               enableBlePlatformBindings: false,
-              pairingPromptLauncher:
-                  ({required context, coordinator}) async {
-                    promptCalls++;
-                    return null;
-                  },
+              pairingPromptLauncher: ({required context, coordinator}) async {
+                promptCalls++;
+                return null;
+              },
             ),
           ),
         ),

@@ -156,6 +156,20 @@ void main() {
     expect(coordinator.releases, 1);
   });
 
+  test('a screen opened to scan does not reconnect on its own', () async {
+    final coordinator = _RecordingCoordinator()
+      ..initialState = const BleConnectionCoordinatorState(
+        lastDeviceId: 'AA',
+        lastDeviceName: 'PrinceBot',
+      );
+    final flow = controllerFor(coordinator);
+    await flow.start(connectLast: false);
+    expect(coordinator.acquires, 1);
+    expect(coordinator.autoConnects, isEmpty);
+    expect(flow.lastDeviceId, 'AA');
+    flow.dispose();
+  });
+
   test('start with no saved device does not reconnect', () async {
     final coordinator = _RecordingCoordinator();
     final flow = controllerFor(coordinator);

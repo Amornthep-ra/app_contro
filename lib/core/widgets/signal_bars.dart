@@ -1,7 +1,7 @@
 // lib/core/widgets/signal_bars.dart
 import 'package:flutter/material.dart';
 
-import '../ui/lavender_glass.dart';
+import '../ui/clean_palette.dart';
 
 /// 0–4 bars for a BLE RSSI value (dBm).
 int bleSignalLevel(int? rssi) {
@@ -13,12 +13,12 @@ int bleSignalLevel(int? rssi) {
   return 0;
 }
 
-/// Green when strong, amber when usable, coral only when really weak.
+/// Green when strong, amber when usable, red only when really weak.
 Color bleSignalColor(int? rssi) {
-  if (rssi == null) return LavenderPalette.inkMuted;
-  if (rssi >= -65) return LavenderPalette.success;
-  if (rssi >= -80) return LavenderPalette.warning;
-  return LavenderPalette.coral;
+  if (rssi == null) return CleanPalette.inkMuted;
+  if (rssi >= -65) return CleanPalette.success;
+  if (rssi >= -80) return CleanPalette.warning;
+  return CleanPalette.danger;
 }
 
 String bleSignalLabel(int rssi) => switch (bleSignalLevel(rssi)) {

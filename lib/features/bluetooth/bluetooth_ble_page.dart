@@ -1,7 +1,6 @@
 // lib/features/bluetooth/bluetooth_ble_page.dart
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 
 import '../../core/ble/ble_adapter_observation.dart';
@@ -9,14 +8,16 @@ import '../../core/ble/ble_connect_flow_controller.dart';
 import '../../core/ble/ble_manager.dart';
 import '../../core/ble/ble_connection_coordinator.dart';
 import '../../core/ble/ble_presentation_state.dart';
-import '../../core/ui/lavender_glass.dart';
+import '../../core/ui/ambient_motion.dart';
+import '../../core/ui/clean_palette.dart';
+import '../../core/ui/clean_tokens.dart';
+import '../../core/widgets/ble_connection_panel.dart';
 import '../../core/widgets/ble_connection_status.dart';
 import '../../core/widgets/ble_device_row.dart';
-import '../../core/widgets/ble_status_orb.dart';
 import '../../core/widgets/bluetooth_off_prompt.dart';
-import '../../core/widgets/cat_back_button.dart';
+import '../../core/widgets/clean_chrome.dart';
+import '../../core/widgets/clean_widgets.dart';
 import '../../core/widgets/pairing_code_dialog.dart';
-import '../../core/widgets/portrait_background.dart';
 
 export '../../core/widgets/ble_connection_status.dart'
     show resolveBleConnectedDeviceName;
@@ -29,9 +30,7 @@ bool isCurrentBleDeviceId({
   String? currentDeviceId,
 }) => candidateDeviceId == currentDeviceId;
 
-const double _kToolbarHeight = 56;
-const double _kPagePadding = 20;
-const double _kContentMaxWidth = 560;
+const double _kToolbarHeight = 64;
 
 class BluetoothBlePage extends StatefulWidget {
   const BluetoothBlePage({
@@ -40,6 +39,8 @@ class BluetoothBlePage extends StatefulWidget {
     this.isBleConnected,
     this.pairingPromptLauncher = promptForBlePairingCode,
     this.enableBlePlatformBindings = true,
+    this.scanOnOpen = false,
+    this.popOnConnect = false,
   });
 
   final BleConnectionCoordinator? coordinator;
@@ -49,6 +50,13 @@ class BluetoothBlePage extends StatefulWidget {
   /// Test seam that leaves production BLE subscriptions and initialization off.
   @visibleForTesting
   final bool enableBlePlatformBindings;
+
+  /// Opened from "Scan devices": scan at once and do not reconnect to the
+  /// last robot on its own (Home's Reconnect does that).
+  final bool scanOnOpen;
+
+  /// Go back once a robot this page connected is ready to control.
+  final bool popOnConnect;
 
   @override
   State<BluetoothBlePage> createState() => _BluetoothBlePageState();
@@ -107,6 +115,7 @@ class _BluetoothBlePageState extends State<BluetoothBlePage>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _openedDisconnected = !_isBleConnected;
     _flow = BleConnectFlowController(
       coordinator: _bleCoordinator,
       initialSource: 'bluetooth_page_initial',
@@ -122,7 +131,7 @@ class _BluetoothBlePageState extends State<BluetoothBlePage>
       );
       _bindConnectionGuard();
       _bindAdapterState();
-      unawaited(_flow.start());
+      unawaited(_open());
     } else {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _flow.applyState(_bleCoordinator.state);
@@ -130,8 +139,35 @@ class _BluetoothBlePageState extends State<BluetoothBlePage>
     }
   }
 
+  Future<void> _open() async {
+    await _flow.start(connectLast: !widget.scanOnOpen);
+    if (mounted && widget.scanOnOpen && !_isBleConnected) await _startScan();
+  }
+
+  /// Whether the page opened without a robot: [BluetoothBlePage.popOnConnect]
+  /// only closes the page for a connection made here.
+  bool _openedDisconnected = false;
+  bool _poppedOnConnect = false;
+
   void _onFlowChanged() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    setState(() {});
+    _popIfReady();
+  }
+
+  void _popIfReady() {
+    if (!widget.popOnConnect || _poppedOnConnect || !_openedDisconnected) {
+      return;
+    }
+    if (!_isBleConnected || _securityState != BleControlSecurityState.ready) {
+      return;
+    }
+    // Not while a dialog (PIN, Forget) is on top.
+    if (ModalRoute.of(context)?.isCurrent != true) return;
+    _poppedOnConnect = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) Navigator.of(context).maybePop();
+    });
   }
 
   void _onCoordinatorState(BleConnectionCoordinatorState state) {
@@ -217,17 +253,10 @@ class _BluetoothBlePageState extends State<BluetoothBlePage>
   }
 
   Future<void> _confirmForgetLastDevice(String name, bool connected) async {
-    final confirmed = await showLavenderConfirmDialog(
+    final confirmed = await confirmForgetBleRobot(
       context: context,
-      icon: Icons.delete_outline_rounded,
-      title: 'Forget $name?',
-      message: connected
-          ? 'This disconnects the robot and removes it from quick reconnect. '
-                'You can pair it again any time.'
-          : 'It will be removed from quick reconnect. '
-                'You can pair it again any time.',
-      confirmLabel: 'Forget',
-      destructive: true,
+      name: name,
+      connected: connected,
     );
     if (confirmed) await _bleCoordinator.forgetLastDevice();
   }
@@ -247,9 +276,7 @@ class _BluetoothBlePageState extends State<BluetoothBlePage>
     if (!_isBleConnected) {
       if (automatic) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Connect to your robot before entering the PIN.'),
-        ),
+        cleanSnackBar('Connect to your robot before entering the PIN.'),
       );
       return;
     }
@@ -328,83 +355,64 @@ class _BluetoothBlePageState extends State<BluetoothBlePage>
 
     return Scaffold(
       extendBodyBehindAppBar: true,
-      backgroundColor: LavenderPalette.background,
-      appBar: AppBar(
-        automaticallyImplyLeading: false,
+      backgroundColor: CleanPalette.canvas,
+      appBar: cleanAppBar(
+        context: context,
+        title: const CleanPageTitle('BLE Connection'),
+        scrolled: _scrolled,
+        showBack: Navigator.of(context).canPop(),
         toolbarHeight: _kToolbarHeight,
-        leadingWidth: CatBackButton.leadingWidthFor(_kPagePadding),
-        leading: Navigator.of(context).canPop()
-            ? CatBackButton.leading()
-            : null,
-        centerTitle: true,
-        title: const Text(
-          'BLE Connection',
-          style: TextStyle(
-            fontFamily: LavenderPalette.displayFont,
-            fontSize: 21,
-            fontWeight: FontWeight.w700,
-            color: LavenderPalette.ink,
-          ),
-        ),
-        elevation: 0,
-        backgroundColor: Colors.transparent,
-        surfaceTintColor: Colors.transparent,
-        shadowColor: Colors.transparent,
-        scrolledUnderElevation: 0,
-        flexibleSpace: FrostedBarBackground(visible: _scrolled),
-        systemOverlayStyle: Theme.of(context).brightness == Brightness.dark
-            ? SystemUiOverlayStyle.light
-            : SystemUiOverlayStyle.dark,
       ),
-      body: PortraitBackground(
-        child: StreamBuilder<bool>(
-          stream: BleManager.instance.connectionStream,
-          initialData: BleManager.instance.isConnected,
-          builder: (context, snap) {
-            final connected = widget.isBleConnected != null
-                ? _isBleConnected
-                : snap.data ?? false;
-            return BackdropGroup(
-              child: NotificationListener<ScrollNotification>(
-                onNotification: _handleScroll,
-                child: ListView(
-                  padding: EdgeInsets.fromLTRB(
-                    _kPagePadding,
-                    media.padding.top + _kToolbarHeight + 12,
-                    _kPagePadding,
-                    24 + media.padding.bottom,
-                  ),
-                  children: [
-                    Center(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(
-                          maxWidth: _kContentMaxWidth,
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            _buildStatusCard(connected),
-                            if (_lastDeviceId != null) ...[
-                              const SizedBox(height: 14),
-                              _buildLastDeviceCard(
-                                connected: connected,
-                                connectedDeviceId: connectedDeviceId,
-                              ),
-                            ],
-                            const SizedBox(height: 24),
-                            _buildDevicesHeader(results.length),
-                            const SizedBox(height: 10),
-                            _buildDevicesPanel(results),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
+      body: StreamBuilder<bool>(
+        stream: BleManager.instance.connectionStream,
+        initialData: BleManager.instance.isConnected,
+        builder: (context, snap) {
+          final connected = widget.isBleConnected != null
+              ? _isBleConnected
+              : snap.data ?? false;
+          return NotificationListener<ScrollNotification>(
+            onNotification: _handleScroll,
+            child: ListView(
+              padding: EdgeInsets.fromLTRB(
+                CleanSpace.page,
+                media.padding.top + _kToolbarHeight + 4,
+                CleanSpace.page,
+                CleanSpace.xxl + media.padding.bottom,
               ),
-            );
-          },
-        ),
+              children: [
+                Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      maxWidth: CleanSpace.contentMaxWidth,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _buildStatusCard(connected),
+                        if (_lastDeviceId != null) ...[
+                          const SizedBox(height: CleanSpace.md),
+                          _buildLastDeviceRow(
+                            connected: connected,
+                            connectedDeviceId: connectedDeviceId,
+                          ),
+                        ],
+                        const SizedBox(height: CleanSpace.section),
+                        BleRobotList(
+                          results: results,
+                          scanning: _scanning,
+                          lastDeviceId: _lastDeviceId,
+                          connectingDeviceId: _connectingDeviceId,
+                          enabled: !_connecting && _connectingDeviceId == null,
+                          onConnect: _connect,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
       ),
     );
   }
@@ -446,165 +454,48 @@ class _BluetoothBlePageState extends State<BluetoothBlePage>
         : _scanning
         ? 'Scanning…'
         : 'Not connected';
+    final target = _connectingTargetName;
+    final hint = connecting
+        ? (target != null ? 'Connecting to $target' : 'Connecting to robot')
+        : _scanning
+        ? 'Keep your robot close to the phone.'
+        : 'Turn on your robot, then tap Scan devices.';
 
-    final Widget detail;
-    if (connected) {
-      detail = BleSecurityLine(state: _securityState);
-    } else {
-      final target = _connectingTargetName;
-      final hint = connecting
-          ? (target != null ? 'Connecting to $target' : 'Connecting to robot')
-          : _scanning
-          ? 'Keep your robot close to the phone.'
-          : 'Turn on your robot, then tap Scan devices.';
-      detail = Text(
-        hint,
-        maxLines: 2,
-        overflow: TextOverflow.ellipsis,
-        style: const TextStyle(
-          color: LavenderPalette.inkSoft,
-          fontSize: 13,
-          height: 1.3,
-        ),
-      );
-    }
-
-    return GlassPanel(
-      radius: 28,
-      padding: const EdgeInsets.all(18),
-      tint: LavenderPalette.violetBright,
-      tintStrength: 0.08,
+    return CleanCard(
+      radius: CleanRadius.xl,
+      padding: const EdgeInsets.all(CleanSpace.md),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Semantics(
-            container: true,
-            liveRegion: true,
-            label: connected
-                ? 'Bluetooth connection: Connected, $title'
-                : 'Bluetooth connection: $title',
-            excludeSemantics: true,
-            child: Row(
-              children: [
-                BleStatusOrb(
-                  presentation: presentation,
-                  animate:
-                      !(MediaQuery.maybeDisableAnimationsOf(context) ?? false),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 220),
-                    // Keep text left-aligned next to the orb while it
-                    // cross-fades (the default centres the child).
-                    layoutBuilder: (current, previous) => Stack(
-                      alignment: Alignment.centerLeft,
-                      children: [...previous, ?current],
-                    ),
-                    child: Column(
-                      key: ValueKey('$title/$connected/$_securityState'),
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontFamily: LavenderPalette.displayFont,
-                            fontSize: 21,
-                            height: 1.25,
-                            fontWeight: FontWeight.w700,
-                            color: LavenderPalette.ink,
-                          ),
-                        ),
-                        const SizedBox(height: 3),
-                        detail,
-                      ],
-                    ),
-                  ),
-                ),
-              ],
+          BleStatusSummary(
+            presentation: presentation,
+            title: title,
+            hint: hint,
+            connected: connected,
+            securityState: _securityState,
+            animate: AmbientMotion.enabledFor(context),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              CleanSpace.sm,
+              CleanSpace.lg,
+              CleanSpace.sm,
+              6,
+            ),
+            child: BleConnectionActions(
+              connected: connected,
+              securityState: _securityState,
+              scanning: _scanning,
+              scanSecondsLeft: _scanSecondsLeft,
+              connecting: connecting,
+              onScan: () => unawaited(_startScan()),
+              onStop: () => unawaited(_stopScan()),
+              onDisconnect: () => unawaited(_disconnect()),
+              onEnterPin: () => unawaited(_enterPairingCode()),
             ),
           ),
-          const SizedBox(height: 18),
-          _buildStatusActions(connected, connecting),
         ],
       ),
-    );
-  }
-
-  Widget _buildStatusActions(bool connected, bool connecting) {
-    if (connected) {
-      final disconnect = GlassActionButton(
-        label: 'Disconnect',
-        icon: Icons.link_off_rounded,
-        accent: LavenderPalette.coral,
-        onPressed: _disconnect,
-      );
-      if (requiresBlePairingCode(_securityState)) {
-        return Row(
-          children: [
-            Expanded(
-              flex: 5,
-              child: GradientActionButton(
-                label: 'Enter PIN',
-                icon: Icons.password_rounded,
-                onPressed: () => _enterPairingCode(),
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(flex: 4, child: disconnect),
-          ],
-        );
-      }
-      return Row(
-        children: [
-          if (_securityState == BleControlSecurityState.ready)
-            const LavenderChip(
-              label: 'Paired',
-              icon: Icons.verified_rounded,
-              color: LavenderPalette.success,
-            ),
-          const Spacer(),
-          SizedBox(width: 168, child: disconnect),
-        ],
-      );
-    }
-
-    if (_scanning) {
-      return Row(
-        children: [
-          Expanded(
-            flex: 5,
-            child: GlassActionButton(
-              label: _scanSecondsLeft > 0
-                  ? 'Scanning ${_scanSecondsLeft}s'
-                  : 'Scanning',
-              icon: Icons.search_rounded,
-              busy: true,
-              onPressed: null,
-            ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            flex: 3,
-            child: GlassActionButton(
-              label: 'Stop',
-              icon: Icons.stop_rounded,
-              accent: LavenderPalette.coral,
-              onPressed: _stopScan,
-            ),
-          ),
-        ],
-      );
-    }
-
-    return GradientActionButton(
-      label: connecting ? 'Connecting' : 'Scan devices',
-      icon: Icons.search_rounded,
-      busy: connecting,
-      onPressed: connecting ? null : _startScan,
     );
   }
 
@@ -612,7 +503,7 @@ class _BluetoothBlePageState extends State<BluetoothBlePage>
   // Last device
   // ---------------------------------------------------------------------------
 
-  Widget _buildLastDeviceCard({
+  Widget _buildLastDeviceRow({
     required bool connected,
     required String? connectedDeviceId,
   }) {
@@ -620,247 +511,14 @@ class _BluetoothBlePageState extends State<BluetoothBlePage>
     final name = _resolveLastDeviceName(lastId) ?? lastId;
     final isCurrent =
         connected && (connectedDeviceId == null || connectedDeviceId == lastId);
-    final busy = _pendingConnectLast || _connectingDeviceId == lastId;
-
-    Widget trailing({required bool stacked}) {
-      if (isCurrent) {
-        return const LavenderChip(
-          label: 'Connected',
-          icon: Icons.check_rounded,
-          color: LavenderPalette.success,
-        );
-      }
-      return SizedBox(
-        width: stacked ? 200 : 124,
-        child: GlassActionButton(
-          label: busy ? 'Connecting' : 'Connect',
-          icon: Icons.link_rounded,
-          height: 44,
-          busy: busy,
-          onPressed:
-              (busy || _connecting || _scanning || _connectingDeviceId != null)
-              ? null
-              : _connectLastDevice,
-        ),
-      );
-    }
-
-    final menu = PopupMenuButton<String>(
-      tooltip: 'More options',
-      icon: const Icon(Icons.more_vert_rounded, color: LavenderPalette.inkSoft),
-      color: const Color(0xFFFBF8FF),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      onSelected: (value) {
-        if (value == 'forget') {
-          unawaited(_confirmForgetLastDevice(name, isCurrent));
-        }
-      },
-      itemBuilder: (_) => const [
-        PopupMenuItem(
-          value: 'forget',
-          child: Row(
-            children: [
-              Icon(
-                Icons.delete_outline_rounded,
-                size: 20,
-                color: LavenderPalette.coral,
-              ),
-              SizedBox(width: 10),
-              Text(
-                'Forget device',
-                style: TextStyle(
-                  color: LavenderPalette.coral,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-
-    final info = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        const Text(
-          'Last robot',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            color: LavenderPalette.inkSoft,
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        Text(
-          name,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
-            color: LavenderPalette.ink,
-            fontSize: 16,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        Text(
-          lastId,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
-            color: LavenderPalette.inkMuted,
-            fontSize: 11.5,
-          ),
-        ),
-      ],
-    );
-
-    return GlassPanel(
-      radius: 24,
-      padding: const EdgeInsets.fromLTRB(16, 12, 4, 12),
-      shadowStrength: 0.8,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          // Put the action under the name when a single row would squeeze
-          // the device name (small phones or large text).
-          final stacked =
-              constraints.maxWidth <
-              340 * MediaQuery.textScalerOf(context).scale(1);
-          final header = Row(
-            children: [
-              const BleRoundIcon(icon: Icons.history_rounded),
-              const SizedBox(width: 12),
-              Expanded(child: info),
-              if (!stacked) ...[
-                const SizedBox(width: 8),
-                trailing(stacked: false),
-              ],
-              menu,
-            ],
-          );
-          if (!stacked) return header;
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              header,
-              const SizedBox(height: 10),
-              Padding(
-                padding: const EdgeInsets.only(right: 12),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: trailing(stacked: true),
-                ),
-              ),
-            ],
-          );
-        },
-      ),
-    );
-  }
-
-  // ---------------------------------------------------------------------------
-  // Discovered devices
-  // ---------------------------------------------------------------------------
-
-  Widget _buildDevicesHeader(int count) {
-    return Padding(
-      padding: const EdgeInsets.only(left: 6),
-      child: Row(
-        children: [
-          const Flexible(
-            child: Text(
-              'Discovered devices',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: LavenderPalette.inkSoft,
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 0.6,
-              ),
-            ),
-          ),
-          if (count > 0) ...[
-            const SizedBox(width: 8),
-            LavenderChip(label: '$count'),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _buildDevicesPanel(List<ScanResult> results) {
-    if (results.isEmpty) {
-      return GlassPanel(
-        radius: 24,
-        shadowStrength: 0.75,
-        padding: const EdgeInsets.fromLTRB(24, 24, 24, 26),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            BleRoundIcon(
-              icon: _scanning
-                  ? Icons.bluetooth_searching_rounded
-                  : Icons.smart_toy_outlined,
-              size: 52,
-            ),
-            const SizedBox(height: 12),
-            Text(
-              _scanning ? 'Looking for robots…' : 'No robots found yet',
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: LavenderPalette.ink,
-                fontSize: 15,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              _scanning
-                  ? 'Keep your robot powered on and close to this phone.'
-                  : 'Make sure your robot is on and nearby, then tap Scan.',
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: LavenderPalette.inkSoft,
-                fontSize: 13,
-                height: 1.35,
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-
-    final rows = <Widget>[];
-    for (var i = 0; i < results.length; i++) {
-      if (i > 0) {
-        rows.add(
-          Divider(
-            height: 1,
-            thickness: 1,
-            indent: 70,
-            endIndent: 16,
-            color: LavenderPalette.ink.withValues(alpha: 0.07),
-          ),
-        );
-      }
-      final result = results[i];
-      final id = result.device.remoteId.str;
-      rows.add(
-        BleDeviceRow(
-          name: bleScanResultName(result),
-          rssi: result.rssi,
-          lastUsed: id == _lastDeviceId,
-          connecting: _connectingDeviceId == id,
-          enabled: !_connecting && _connectingDeviceId == null,
-          onTap: () => _connect(result),
-        ),
-      );
-    }
-    return GlassPanel(
-      radius: 24,
-      shadowStrength: 0.75,
-      child: Column(mainAxisSize: MainAxisSize.min, children: rows),
+    return BleLastRobotRow(
+      name: name,
+      id: lastId,
+      isCurrent: isCurrent,
+      busy: _pendingConnectLast || _connectingDeviceId == lastId,
+      canConnect: !_connecting && !_scanning && _connectingDeviceId == null,
+      onConnect: _connectLastDevice,
+      onForget: () => unawaited(_confirmForgetLastDevice(name, isCurrent)),
     );
   }
 }

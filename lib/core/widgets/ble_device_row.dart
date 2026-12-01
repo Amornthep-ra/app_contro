@@ -2,7 +2,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 
-import '../ui/lavender_glass.dart';
+import '../ui/clean_palette.dart';
+import '../ui/clean_tokens.dart';
+import 'clean_widgets.dart';
 import 'signal_bars.dart';
 
 /// Display name for a scan result: platform name, then advertised name,
@@ -29,35 +31,6 @@ List<ScanResult> sortBleScanResults(Iterable<ScanResult> results) {
     return a.device.remoteId.str.compareTo(b.device.remoteId.str);
   });
   return sorted;
-}
-
-/// Soft violet → cyan circle with an icon, used for robots and empty states.
-class BleRoundIcon extends StatelessWidget {
-  const BleRoundIcon({super.key, required this.icon, this.size = 42});
-
-  final IconData icon;
-  final double size;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            LavenderPalette.violetBright.withValues(alpha: 0.18),
-            LavenderPalette.cyan.withValues(alpha: 0.14),
-          ],
-        ),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.9)),
-      ),
-      child: Icon(icon, size: size * 0.52, color: LavenderPalette.violet),
-    );
-  }
 }
 
 /// One discovered robot: name, "Last used", signal, and a chevron or a
@@ -95,16 +68,19 @@ class BleDeviceRow extends StatelessWidget {
           type: MaterialType.transparency,
           child: InkWell(
             onTap: enabled ? onTap : null,
-            splashColor: LavenderPalette.violet.withValues(alpha: 0.10),
-            highlightColor: LavenderPalette.violet.withValues(alpha: 0.05),
+            splashColor: CleanPalette.ink.withValues(alpha: .06),
+            highlightColor: CleanPalette.ink.withValues(alpha: .03),
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 64),
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 14, 12),
+                padding: const EdgeInsets.fromLTRB(12, 10, 14, 10),
                 child: Row(
                   children: [
-                    const BleRoundIcon(icon: Icons.smart_toy_outlined),
-                    const SizedBox(width: 12),
+                    const CleanIconWell(
+                      icon: Icons.smart_toy_outlined,
+                      size: 44,
+                    ),
+                    const SizedBox(width: CleanSpace.md),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -117,32 +93,29 @@ class BleDeviceRow extends StatelessWidget {
                                   name,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    color: LavenderPalette.ink,
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w700,
+                                  style: CleanText.headline.copyWith(
+                                    fontSize: 15.5,
                                   ),
                                 ),
                               ),
                               if (lastUsed) ...[
-                                const SizedBox(width: 8),
-                                const LavenderChip(label: 'Last used'),
+                                const SizedBox(width: CleanSpace.sm),
+                                const CleanChip(label: 'Last used'),
                               ],
                             ],
                           ),
-                          const SizedBox(height: 4),
+                          const SizedBox(height: CleanSpace.xs),
                           Row(
                             children: [
                               SignalBars(rssi: rssi, height: 12),
-                              const SizedBox(width: 8),
+                              const SizedBox(width: CleanSpace.sm),
                               Flexible(
                                 child: Text(
                                   '${bleSignalLabel(rssi)} · $rssi dBm',
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    color: LavenderPalette.inkSoft,
-                                    fontSize: 12.5,
+                                  style: CleanText.bodySmall.copyWith(
+                                    fontFeatures: CleanText.tabular,
                                   ),
                                 ),
                               ),
@@ -151,19 +124,19 @@ class BleDeviceRow extends StatelessWidget {
                         ],
                       ),
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: CleanSpace.sm),
                     if (connecting)
                       const SizedBox.square(
                         dimension: 22,
                         child: CircularProgressIndicator(
                           strokeWidth: 2.4,
-                          color: LavenderPalette.violet,
+                          color: CleanPalette.ink,
                         ),
                       )
                     else
                       const Icon(
                         Icons.chevron_right_rounded,
-                        color: LavenderPalette.inkMuted,
+                        color: CleanPalette.inkMuted,
                       ),
                   ],
                 ),

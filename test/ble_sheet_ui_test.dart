@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -7,8 +8,9 @@ import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pb_controller/core/ble/ble_connection_coordinator.dart';
 import 'package:pb_controller/core/ble/ble_presentation_state.dart';
-import 'package:pb_controller/core/ui/lavender_glass.dart';
+import 'package:pb_controller/core/widgets/ble_connection_panel.dart';
 import 'package:pb_controller/core/widgets/ble_connection_sheet.dart';
+import 'package:pb_controller/core/widgets/clean_widgets.dart';
 import 'package:pb_controller/core/widgets/connection_status_badge.dart';
 import 'package:pb_controller/core/widgets/ble_device_row.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -262,7 +264,7 @@ void main() {
     );
 
     expect(find.text('Cancel'), findsNothing);
-    final close = find.widgetWithText(GlassActionButton, 'Close');
+    final close = find.widgetWithText(CleanSecondaryButton, 'Close');
     final rect = tester.getRect(close);
     expect(rect.top, greaterThanOrEqualTo(0));
     expect(rect.bottom, lessThanOrEqualTo(_landscape.height));
@@ -273,7 +275,7 @@ void main() {
     expect(find.byType(BleConnectionSheet), findsNothing);
   });
 
-  testWidgets('rows: names, strongest first, Last used, Connect <name>', (
+  testWidgets('rows: names, strongest first, Last used, last robot', (
     tester,
   ) async {
     await openSheet(
@@ -288,11 +290,26 @@ void main() {
 
     final names = ['PB-Robot-01', 'PB-Robot-04', 'PB-Robot-02', 'LineSonic-A'];
     final tops = [
-      for (final name in names) tester.getTopLeft(find.text(name)).dy,
+      for (final name in names)
+        tester
+            .getTopLeft(
+              find.descendant(
+                of: find.byType(BleDeviceRow),
+                matching: find.text(name),
+              ),
+            )
+            .dy,
     ];
     expect(tops, orderedEquals([...tops]..sort()));
-    // Advertised names, not MAC addresses.
-    expect(find.textContaining('C8:2E:18'), findsNothing);
+    // Advertised names, not MAC addresses (only the last robot card
+    // shows its id under the name).
+    expect(
+      find.descendant(
+        of: find.byType(BleDeviceRow),
+        matching: find.textContaining('C8:2E:18'),
+      ),
+      findsNothing,
+    );
     expect(find.textContaining('RSSI'), findsNothing);
 
     final lastRow = find.widgetWithText(BleDeviceRow, 'PB-Robot-02');
@@ -302,14 +319,34 @@ void main() {
     );
     expect(find.text('Last used'), findsOneWidget);
 
-    expect(find.text('Connect PB-Robot-02'), findsOneWidget);
-    // Narrow sheet: Scan shortens so the robot name stays readable.
-    expect(find.text('Scan'), findsOneWidget);
+    final lastRobot = find.byType(BleLastRobotRow);
+    expect(
+      find.descendant(of: lastRobot, matching: find.text('PB-Robot-02')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: lastRobot, matching: find.text('Connect')),
+      findsOneWidget,
+    );
+    expect(find.text('Scan devices'), findsOneWidget);
   });
 
-  testWidgets('Connect names the remembered robot when it is not in range', (
+  testWidgets('the remembered robot shows when it is not in range', (
     tester,
   ) async {
+    // Real glyph widths: the default test font is far wider than Roboto.
+    await tester.runAsync(() async {
+      final loader = FontLoader('Roboto');
+      for (final path in [
+        'assets/fonts/Roboto/static/Roboto-Regular.ttf',
+        'assets/fonts/Roboto/static/Roboto-Bold.ttf',
+      ]) {
+        loader.addFont(
+          Future.value(ByteData.view(File(path).readAsBytesSync().buffer)),
+        );
+      }
+      await loader.load();
+    });
     await openSheet(
       tester,
       const BleConnectionCoordinatorState(
@@ -317,10 +354,16 @@ void main() {
         lastDeviceName: 'PB-Robot-02',
       ),
     );
-    expect(find.text('Connect PB-Robot-02'), findsOneWidget);
-    // A phone's landscape sheet is not wide enough for "Scan devices" too:
-    // the status title would be cut to "Not conn…".
-    expect(find.text('Scan'), findsOneWidget);
+    final lastRobot = find.byType(BleLastRobotRow);
+    expect(
+      find.descendant(of: lastRobot, matching: find.text('PB-Robot-02')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: lastRobot, matching: find.text('Connect')),
+      findsOneWidget,
+    );
+    // Scan devices beside the status must not cut the title.
     final title = tester.renderObject<RenderParagraph>(
       _inSheet(find.text('Not connected')),
     );
@@ -432,6 +475,9 @@ void main() {
     expect(find.text('Forget'), findsNothing);
 
     Future<void> chooseForget() async {
+      // The last robot sits under the list: scroll to it.
+      await tester.ensureVisible(find.byTooltip('More options'));
+      await tester.pump();
       await tester.tap(find.byTooltip('More options'));
       await settle(tester);
       await tester.tap(find.text('Forget device'));
@@ -550,10 +596,8 @@ void main() {
 
     expect(find.byType(BleConnectionSheet), findsOneWidget);
     expect(_inSheet(find.text('Disconnect')), findsOneWidget);
-    final pairCode = tester.widget<IconButton>(
-      find.widgetWithIcon(IconButton, Icons.password_rounded),
-    );
-    expect(pairCode.onPressed, isNull);
+    // This page does not prompt, so the sheet offers no PIN entry.
+    expect(find.text('Enter PIN'), findsNothing);
   });
 
   testWidgets('no Forget menu without a remembered robot', (tester) async {
@@ -607,9 +651,9 @@ void main() {
         ),
         size: size,
       );
-      expectTall(find.widgetWithText(GlassActionButton, 'Connect PB-Robot-02'));
-      expectTall(find.byType(GradientActionButton));
-      expectTall(find.widgetWithText(GlassActionButton, 'Close'));
+      expectTall(find.widgetWithText(CleanSecondaryButton, 'Connect'));
+      expectTall(find.widgetWithText(CleanPrimaryButton, 'Scan devices'));
+      expectTall(find.widgetWithText(CleanSecondaryButton, 'Close'));
       expectTall(textButton('Diagnostics'));
       expectTall(find.byType(PopupMenuButton<String>));
       for (final row in tester.widgetList(find.byType(BleDeviceRow))) {
@@ -628,8 +672,8 @@ void main() {
         const BleConnectionCoordinatorState(scanning: true, scanSecondsLeft: 5),
       );
       await tester.pump();
-      expectTall(find.widgetWithText(GlassActionButton, 'Scanning 5s'));
-      expectTall(find.widgetWithText(GlassActionButton, 'Stop'));
+      expectTall(find.widgetWithText(CleanSecondaryButton, 'Scanning 5s'));
+      expectTall(find.widgetWithText(CleanSecondaryButton, 'Stop'));
     });
   }
 
@@ -645,15 +689,15 @@ void main() {
       connected: true,
       badge: BlePresentationKind.connected,
     );
-    // The tooltip sits inside the button's 48 px tap padding.
-    final pairCode = find.ancestor(
-      of: find.byTooltip('Enter PIN'),
-      matching: find.byType(IconButton),
-    );
-    expect(tester.getSize(pairCode).height, greaterThanOrEqualTo(48));
     expect(
       tester
-          .getSize(find.widgetWithText(GlassActionButton, 'Disconnect'))
+          .getSize(find.widgetWithText(CleanPrimaryButton, 'Enter PIN'))
+          .height,
+      greaterThanOrEqualTo(48),
+    );
+    expect(
+      tester
+          .getSize(find.widgetWithText(CleanSecondaryButton, 'Disconnect'))
           .height,
       greaterThanOrEqualTo(48),
     );

@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:permission_handler/permission_handler.dart';
 
-import '../ui/lavender_glass.dart';
+import 'clean_chrome.dart';
 
 const _bluetoothSettingsChannel = MethodChannel(
   'com.pbcontroller.app/bluetooth_settings',
@@ -13,7 +13,7 @@ const _bluetoothSettingsChannel = MethodChannel(
 /// they chose Open settings (the system Bluetooth panel on Android, the
 /// app's settings elsewhere), false when they closed the dialog.
 Future<bool> promptToTurnOnBluetooth(BuildContext context) async {
-  final openSettings = await showLavenderConfirmDialog(
+  final openSettings = await showCleanConfirmDialog(
     context: context,
     icon: Icons.bluetooth_disabled_rounded,
     title: 'Bluetooth is off',

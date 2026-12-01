@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pb_controller/core/widgets/clean_chrome.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:pb_controller/core/ui/app_assets.dart';
 import 'package:pb_controller/core/ui/lavender_glass.dart';
@@ -524,17 +525,9 @@ void main() {
     await tester.tap(find.text('Scan devices'));
     await tester.pumpAndSettle();
     expect(find.text('BLE Connection'), findsOneWidget);
-    expect(find.text('Discovered devices'), findsOneWidget);
-    final backImage = tester.widget<Image>(
-      find.byWidgetPredicate(
-        (widget) =>
-            widget is Image &&
-            widget.image is AssetImage &&
-            (widget.image as AssetImage).assetName == AppAssets.controlBack,
-      ),
-    );
-    expect(backImage.width, 40);
-    expect(backImage.height, 40);
+    expect(find.text('ROBOTS NEARBY'), findsOneWidget);
+    expect(find.byType(CleanBackButton), findsOneWidget);
+    expect(tester.getSize(find.byType(CleanBackButton)), const Size(48, 48));
   });
 
   testWidgets('LineSonic uses Cat Glass navigation and the shared back asset', (
