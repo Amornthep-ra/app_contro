@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../ui/clean_palette.dart';
 import '../ui/gamepad_components.dart';
+import 'clean_chrome.dart';
 import 'gamepad_app_bar.dart';
 import 'gamepad_edit_shared.dart';
 
@@ -64,6 +67,23 @@ class GamepadEditToolbar extends StatelessWidget {
     required this.onReset,
     required this.onDelete,
   });
+
+  /// Reset puts every button back where it started, so it asks first
+  /// (Undo can still bring the old layout back).
+  Future<void> _confirmReset(BuildContext context) async {
+    final confirmed = await showCleanConfirmDialog(
+      context: context,
+      title: resetTitle,
+      message: resetMessage,
+      confirmLabel: 'Reset',
+      icon: Icons.restart_alt,
+      destructive: true,
+    );
+    if (confirmed && context.mounted) onReset();
+  }
+
+  static const resetTitle = 'Reset your buttons?';
+  static const resetMessage = 'They go back to where they started.';
 
   @override
   Widget build(BuildContext context) {
@@ -134,7 +154,11 @@ class GamepadEditToolbar extends StatelessWidget {
         tool(Icons.redo_rounded, 'Redo', canRedo ? tap(onRedo) : null),
       ],
       [
-        tool(Icons.restart_alt, 'Reset', tap(onReset)),
+        tool(
+          Icons.restart_alt,
+          'Reset',
+          tap(() => unawaited(_confirmReset(context))),
+        ),
         tool(
           Icons.delete_outline,
           'Delete',

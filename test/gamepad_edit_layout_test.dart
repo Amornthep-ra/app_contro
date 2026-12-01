@@ -11,6 +11,7 @@ import 'package:pb_controller/core/utils/orientation_utils.dart';
 import 'package:pb_controller/features/gamepad/gamepad_page.dart';
 import 'package:pb_controller/core/widgets/gamepad_controls_sheet.dart';
 import 'package:pb_controller/core/widgets/gamepad_edit_shared.dart';
+import 'package:pb_controller/core/widgets/gamepad_edit_toolbar.dart';
 import 'package:pb_controller/features/joystick/joystick/joystick_view.dart';
 import 'package:pb_controller/features/joystick/joystick/presentation/joystick.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -524,6 +525,39 @@ void main() {
         await tester.tap(_sheetDone);
         await tester.pumpAndSettle();
 
+        expect(controls, findsNWidgets(count));
+        expect(tester.takeException(), isNull);
+        await closePage(tester);
+      });
+    }
+
+    for (final page in _pages.entries) {
+      testWidgets('${page.key}: Reset asks first; Cancel keeps the layout', (
+        tester,
+      ) async {
+        await openEditor(tester, page.value.build());
+        final controls = _byTypeName(page.value.controlType);
+        final count = controls.evaluate().length;
+        await tester.tap(controls.first);
+        await tester.pumpAndSettle();
+        await tester.tap(find.byTooltip('Delete'));
+        await tester.pumpAndSettle();
+        expect(controls, findsNWidgets(count - 1));
+
+        await tester.tap(find.byTooltip('Reset'));
+        await tester.pumpAndSettle();
+        expect(find.text(GamepadEditToolbar.resetTitle), findsOneWidget);
+        await tester.tap(find.text('Cancel'));
+        await tester.pumpAndSettle();
+        expect(find.text(GamepadEditToolbar.resetTitle), findsNothing);
+        expect(controls, findsNWidgets(count - 1));
+
+        await tester.tap(find.byTooltip('Reset'));
+        await tester.pumpAndSettle();
+        // The dialog's red Reset (the tool's name is only a tooltip).
+        expect(find.text('Reset'), findsOneWidget);
+        await tester.tap(find.text('Reset'));
+        await tester.pumpAndSettle();
         expect(controls, findsNWidgets(count));
         expect(tester.takeException(), isNull);
         await closePage(tester);
