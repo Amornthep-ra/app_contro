@@ -1,9 +1,10 @@
 import 'dart:convert';
 
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../ui/gamepad_components.dart';
+import 'clean_chrome.dart';
 import 'control_preset_dialog.dart';
 import 'layout_name_dialog.dart';
 
@@ -42,7 +43,8 @@ String? readControlPresetName(String raw) {
 
 /// Opens the preset dialog of a control page whose presets are stored in
 /// SharedPreferences under [presetKey]. Saving asks for a name first;
-/// clearing removes the stored preset. The page saves and loads its own data.
+/// Delete asks first, then removes the stored preset. The page saves and
+/// loads its own data.
 Future<void> showControlPresetSheet({
   required BuildContext context,
   required String Function(int slot) presetKey,
@@ -87,6 +89,15 @@ Future<void> showControlPresetSheet({
       await onLoad(slot.slot);
     },
     onClear: (slot) async {
+      final sure = await showCleanConfirmDialog(
+        context: context,
+        title: 'Delete this layout?',
+        message: '"${slot.name}" will be gone for good.',
+        confirmLabel: 'Delete',
+        icon: Icons.delete_outline_rounded,
+        destructive: true,
+      );
+      if (!sure) return slot;
       gamepadBuzz();
       await prefs.remove(presetKey(slot.slot));
       return ControlPresetSlot(

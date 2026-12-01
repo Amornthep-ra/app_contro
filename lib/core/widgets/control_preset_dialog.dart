@@ -301,20 +301,21 @@ class _PresetRow extends StatelessWidget {
         _RowButton(
           label: ControlPresetText.use,
           primary: true,
+          // Save and Delete open a question first, so only Use spins.
           busy: busy == _SlotAction.use,
           onPressed: idle ? onUse : null,
         ),
       _RowButton(
         label: saved ? ControlPresetText.saveHere : ControlPresetText.save,
         primary: !saved,
-        busy: busy == _SlotAction.save,
+        busy: false,
         onPressed: idle ? onSave : null,
       ),
       if (saved)
         _RowButton(
           label: ControlPresetText.delete,
           tone: CleanPalette.danger,
-          busy: busy == _SlotAction.delete,
+          busy: false,
           onPressed: idle ? onDelete : null,
         ),
     ];
