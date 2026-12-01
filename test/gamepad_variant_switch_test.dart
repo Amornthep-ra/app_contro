@@ -15,9 +15,9 @@ import 'package:pb_controller/core/ui/control_mode_preference.dart';
 import 'package:pb_controller/core/ui/gamepad_components.dart';
 import 'package:pb_controller/core/utils/orientation_utils.dart';
 import 'package:pb_controller/core/widgets/gamepad_appbar_controls.dart';
-import 'package:pb_controller/features/gamepad/gamepad_4_button_page.dart';
-import 'package:pb_controller/features/gamepad/gamepad_mode_edit.dart';
+import 'package:pb_controller/features/gamepad/gamepad_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'support/gamepad_finders.dart';
 
 typedef _Sink = void Function(JoystickPacket, Set<int>, bool);
 
@@ -76,24 +76,15 @@ void main() {
     await tester.pump(const Duration(seconds: 4));
   }
 
-  for (final (from, to, fromType, toType, page) in [
-    (
-      '4 buttons',
-      '8 buttons',
-      Gamepad4ButtonPage,
-      GamepadModeEdit,
-      (Future<int?> Function() acquire, _Sink sink) =>
-          Gamepad4ButtonPage(acquireControl: acquire, sendControlPacket: sink),
-    ),
-    (
-      '8 buttons',
-      '4 buttons',
-      GamepadModeEdit,
-      Gamepad4ButtonPage,
-      (Future<int?> Function() acquire, _Sink sink) =>
-          GamepadModeEdit(acquireControl: acquire, sendControlPacket: sink),
-    ),
+  for (final (from, to, fromVariant, toVariant) in [
+    ('4 buttons', '8 buttons', GamepadVariant.four, GamepadVariant.eight),
+    ('8 buttons', '4 buttons', GamepadVariant.eight, GamepadVariant.four),
   ]) {
+    Widget page(Future<int?> Function() acquire, _Sink sink) => GamepadPage(
+      variant: fromVariant,
+      acquireControl: acquire,
+      sendControlPacket: sink,
+    );
     testWidgets('$from → $to while driving: stops, hands BLE over, the old '
         'page goes quiet', (tester) async {
       int? owner;
@@ -113,8 +104,8 @@ void main() {
 
       await switchTo(tester, to);
       await finger.up();
-      expect(find.byType(fromType), findsNothing);
-      expect(find.byType(toType), findsOneWidget);
+      expect(findGamepad(fromVariant), findsNothing);
+      expect(findGamepad(toVariant), findsOneWidget);
 
       // D4: driving stopped; Start is needed again.
       expect(find.bySemanticsLabel('Start control'), findsOneWidget);
@@ -153,13 +144,13 @@ void main() {
       'gp8_active_left': jsonEncode(['L:up', 'L:down', 'L:left', 'L:right']),
       'gp8_active_right': jsonEncode(['R:circle']),
     });
-    await open(tester, const Gamepad4ButtonPage());
+    await open(tester, const GamepadPage(variant: GamepadVariant.four));
     final fourUp = tester.getCenter(_pad('F'));
     expect(_pad('L'), findsNothing);
     expect(_pad('C'), findsNothing);
 
     await switchTo(tester, '8 buttons');
-    expect(find.byType(GamepadModeEdit), findsOneWidget);
+    expect(findGamepad(GamepadVariant.eight), findsOneWidget);
     final eightUp = tester.getCenter(_pad('F'));
     expect(_pad('L'), findsOneWidget);
     expect(_pad('C'), findsOneWidget);
@@ -167,7 +158,7 @@ void main() {
     expect((eightUp - fourUp).distance, greaterThan(100));
 
     await switchTo(tester, '4 buttons');
-    expect(find.byType(Gamepad4ButtonPage), findsOneWidget);
+    expect(findGamepad(GamepadVariant.four), findsOneWidget);
     expect(tester.getCenter(_pad('F')), fourUp);
     expect(_pad('L'), findsNothing);
 

@@ -14,8 +14,7 @@ import 'package:pb_controller/core/ui/control_speed.dart';
 import 'package:pb_controller/core/utils/orientation_utils.dart';
 import 'package:pb_controller/core/widgets/control_speed_panel.dart';
 import 'package:pb_controller/core/widgets/gamepad_appbar_controls.dart';
-import 'package:pb_controller/features/gamepad/gamepad_4_button_page.dart';
-import 'package:pb_controller/features/gamepad/gamepad_mode_edit.dart';
+import 'package:pb_controller/features/gamepad/gamepad_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 typedef _Sent = (JoystickPacket packet, Set<int> buttons);
@@ -23,12 +22,16 @@ typedef _Page =
     Widget Function(void Function(JoystickPacket, Set<int>, bool) sink);
 
 final _pages = <String, _Page>{
-  '4 BTN': (sink) => Gamepad4ButtonPage(
+  '4 BTN': (sink) => GamepadPage(
+    variant: GamepadVariant.four,
     acquireControl: () async => 1,
     sendControlPacket: sink,
   ),
-  '8 BTN': (sink) =>
-      GamepadModeEdit(acquireControl: () async => 1, sendControlPacket: sink),
+  '8 BTN': (sink) => GamepadPage(
+    variant: GamepadVariant.eight,
+    acquireControl: () async => 1,
+    sendControlPacket: sink,
+  ),
 };
 
 Future<void> _loadRoboto() async {

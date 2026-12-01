@@ -1,5 +1,7 @@
 # Plan — merge 4 BTN and 8 BTN into one "Gamepad" mode (2026-12-01)
 
+> **Status: done** (P0–P4 on branch `gamepad-merge`, see `docs/UI_HANDOFF.md` section 15). P3 needed no code: the existing mode switch already does D4.
+
 > **สรุปสั้น (ไทย):** รวมหน้า 4 BTN กับ 8 BTN เป็นหน้า `GamepadPage` เดียว มีแบบ "4 buttons" / "8 buttons" เลือกใน Settings
 > เจ้าของอนุมัติ "ตามที่แนะนำ" ทั้ง D1–D5: แต่ละแบบเก็บ layout + Saved layouts ของตัวเอง · สลับใน Settings เท่านั้น · ข้อความ CMD คงเดิมของแต่ละแบบ · สลับแล้วหยุดขับ (กด Start ใหม่) · รูปใน Settings ใช้แมวของ 8 BTN ไปก่อน
 > ไม่เปลี่ยน packet, button ID, ปุ่มความเร็ว 9/10/11, ข้อความ CMD/DRV/TRN (กฎ Arduino) และ **ไม่ต้องย้ายข้อมูลผู้ใช้** (key เดิมทั้งหมด)

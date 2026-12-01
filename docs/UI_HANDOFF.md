@@ -8,7 +8,8 @@
 > ทดสอบมือถือรอบ 2 (หัวข้อ 10): ปุ่ม △✕□○ ของ Joystick เลือก/ลาก/ลบได้แล้ว, ปุ่มที่เพิ่มใหม่ไปวางที่ว่าง, เมนู Buttons แบบ Lavender ใช้ร่วมกันทุกโหมด (มีใน 4 BTN/8 BTN ด้วย), ปุ่ม Start/Stop เหลือแต่รูป, Settings เลือกโหมดแล้วกด Edit layout/Saved layouts ไปโหมดนั้นเลย
 > test ผ่าน 331 ตัว และ `flutter analyze` ไม่เจอปัญหา
 > **รอบล่าสุดบน `main` (หัวข้อ 11):** ทำ design system กลางสไตล์ clean (`clean_tokens.dart`, `clean_widgets.dart`, `clean_chrome.dart`) แล้วหน้า BLE กับ BLE sheet ใช้ panel กลางชุดเดียวกัน (หุ่นยนต์แบบ Home, ROBOTS NEARBY, แถว Last robot) · กด Scan devices ที่ Home = เปิดหน้า BLE แล้วสแกนทันที ไม่ต่อตัวเก่าเอง และกลับ Home เองเมื่อพร้อมใช้ · ป้าย Bluetooth ในเมนู LineSonic เปิด sheet · test ผ่าน 560 ตัว
-> **ต่อจากนั้นบน `main` (หัวข้อ 12–14):** หน้ากรอก PIN แบบ clean (12) · แถบเครื่องมือหน้า Controller: Back/Settings วงกลม, Start/Stop แคปซูล `▶ Start`/`■ Stop`, ป้ายตัวเลขสีเทา, แจ้งเตือนการ์ดขาวใต้แถบพร้อมข้อความภาษาง่าย, ลบป้าย "Tap Start to drive" ใต้แถบ (13) · แผง Speed ร่วม 4 BTN/8 BTN: Lo/Med/Hi = 25/50/100 + slider Drive/Turn, ค่าความเร็วเดียวกันทั้งสองหน้า, 4 BTN ส่ง lx/rx และ 8 BTN ส่งปุ่มระดับ (14) · ต่อมา: ปุ่ม −/+ ปรับทีละ 1 (เดิม 5) และแผง Speed อยู่กลางแถบเครื่องมือเมื่อเริ่มใต้ปุ่ม Speed ไม่พอดี จึงอยู่ตำแหน่งเดียวกันไม่ว่าหันกล้องหน้าไปฝั่งไหน (14) · test ผ่าน 602 ตัว
+> **ต่อจากนั้นบน `main` (หัวข้อ 12–14):** หน้ากรอก PIN แบบ clean (12) · แถบเครื่องมือหน้า Controller: Back/Settings วงกลม, Start/Stop แคปซูล `▶ Start`/`■ Stop`, ป้ายตัวเลขสีเทา, แจ้งเตือนการ์ดขาวใต้แถบพร้อมข้อความภาษาง่าย, ลบป้าย "Tap Start to drive" ใต้แถบ (13) · แผง Speed ร่วม 4 BTN/8 BTN: Lo/Med/Hi = 25/50/100 + slider Drive/Turn, ค่าความเร็วเดียวกันทั้งสองหน้า, 4 BTN ส่ง lx/rx และ 8 BTN ส่งปุ่มระดับ (14) · ต่อมา: ปุ่ม −/+ ปรับทีละ 1 (เดิม 5) และแผง Speed อยู่กลางแถบเครื่องมือเมื่อเริ่มใต้ปุ่ม Speed ไม่พอดี จึงอยู่ตำแหน่งเดียวกันไม่ว่าหันกล้องหน้าไปฝั่งไหน (14)
+> **รวม 4 BTN + 8 BTN เป็นโหมด Gamepad (หัวข้อ 15, branch `gamepad-merge`):** หน้าเดียว `GamepadPage(variant: four | eight)`; Settings เหลือ Gamepad (เลือก `4 buttons` / `8 buttons`) กับ Joystick; packet, button ID, ข้อความ CMD และค่าที่บันทึกของผู้ใช้เหมือนเดิมทั้งหมด; ภาพก่อน/หลังตรงกันทุก pixel · test ผ่าน 616 ตัว
 > **สำคัญ:** `main` ยังไม่มี 27 commits สุดท้ายของ PR #2 (LineSonic Lavender, ระยะปุ่ม 4dp, editor leftovers, backend fix 2 ข้อ) — เจ้าของเลือกว่า LineSonic จะทำใหม่เป็น clean ภายหลัง ส่วนที่เหลือยังไม่ได้ port (ดูหัวข้อ 0)
 > **กฎจากเจ้าของ:** ห้ามแก้อะไรที่กระทบ Arduino Library (ดูหัวข้อ 0)
 
@@ -75,7 +76,7 @@
 
 ### Suggested next steps
 0. Owner device test of sections 11–14 on the phone (Home → Scan devices → connect → back to Home; the BLE sheet; PIN dialog with the keyboard; control toolbar, notices; Speed panel sliders while driving).
-0. Plan merging 4 BTN and 8 BTN into one "Gamepad" mode with "4 buttons" / "8 buttons" presets (owner's idea, section 14): review → plan → owner's OK first.
+0. Owner device test of the Gamepad mode (section 15): Settings → Gamepad 4 / 8 buttons → Joystick and back, switching while driving, each layout keeping its arrangement and Saved layouts.
 0. Port the PR #2 leftovers above: spacing, then editor (backend done).
 0. Move the next pages to the clean style with the shared widgets: Controller chrome left (Settings page, Buttons sheet, editor toolbar; the play toolbar and Speed panel are done, sections 13-14), LineSonic (PIN dialog done, section 12); then delete `lavender_glass.dart` once nothing imports it.
 1. **Owner re-test on the phone** of section 9 and the BLE status sheet (section 7), Android and iOS (the iOS sheet path uses `showCupertinoModalPopup`). The owner has a device checklist artifact (65 checks, copyable report).
@@ -359,7 +360,7 @@ Owner approved "ตามที่แนะนำ" (clean Back/Settings, Start/S
 
 ## 14. Shared Speed panel (4 BTN / 8 BTN) — DONE
 
-Owner approved the mockup ("เริ่มทำเลย"): one panel for both pages, Lo / Med / Hi plus fine sliders, one shared speed. Next idea (not started): merge 4 BTN and 8 BTN into one "Gamepad" mode with "4 buttons" / "8 buttons" presets (owner asked; plan it separately).
+Owner approved the mockup ("เริ่มทำเลย"): one panel for both pages, Lo / Med / Hi plus fine sliders, one shared speed. The follow-up idea, one "Gamepad" mode with "4 buttons" / "8 buttons", is section 15.
 
 - Library check (github.com/Amornthep-ra/PB-BLE): `PB_GetDriveSpeed()` / `PB_GetTurnSpeed()` read LX / RX 0..100 "in 4BTN/8BTN" (README); `PB_GetSpeedLevel()` reads buttons 9/10/11 as 1/2/4; `PB_SpeedFromLevel()` maps 25/50/100. The library does not drive motors: sketches map the 0..100 values themselves. Before this change 4 BTN sent LX/RX = 0 and 8 BTN sent no level button.
 - `lib/core/ui/control_speed.dart`: `ControlSpeed` (drive, turn 0..100), `ControlSpeedLevel` Lo/Med/Hi = 25/50/100 with buttons 9/10/11; the level sent is the one nearest Drive (<=37 Lo, <=75 Med, else Hi); `exactLevel` / `shortLabel` ("Med" or "60"); `ControlSpeedStore` keys `control_drive_speed` / `control_turn_speed`, Med at first, reads 8 BTN's old `gp8_*_speed` once.
@@ -371,3 +372,35 @@ Owner approved the mockup ("เริ่มทำเลย"): one panel for both
 - Note for users of custom sketches: in 4 BTN mode LX/RX are no longer 0 (they carry Drive/Turn as the README says).
 - Not yet verified on a real device (slider drag feel, panel over the pad while driving).
 
+---
+
+## 15. Gamepad mode: 4 BTN + 8 BTN merged — DONE (branch `gamepad-merge`)
+
+Plan: `docs/GAMEPAD_MERGE_PLAN.md`. Owner approved "ตามที่แนะนำ" for D1–D5 (each layout keeps its own arrangement and Saved layouts; switch only in Settings; CMD text kept per layout; switching stops driving; Settings uses the 8 BTN cat art until it moves to the clean style). One commit per phase:
+
+| Commit | Phase |
+|---|---|
+| `383be7c` | P0: parity tests on the old pages (`test/gamepad_variant_parity_test.dart`, fixture `test/fixtures/gamepad_variant_layouts.json`, regenerate with `--dart-define=UPDATE_GAMEPAD_PARITY=true`) + the plan |
+| `3264000` | P1a: `GamepadPage` built from the 8 BTN page, per-layout settings in `GamepadVariantSpec` |
+| `22bd7dc` | P1b: 4 BTN on the same page (~1,900 copied lines gone) |
+| `7467d2f` | P2: Settings shows Gamepad + Joystick with a `[4 buttons \| 8 buttons]` choice |
+| `63b8eeb` | P3: switching tests (`test/gamepad_variant_switch_test.dart`) |
+| (this) | P4: routes and Home build `GamepadPage`; `gamepad_4_button_page.dart` / `gamepad_mode_edit.dart` deleted; tests use `findGamepad(variant)` (`test/support/gamepad_finders.dart`) |
+
+### Code
+- `lib/features/gamepad/gamepad_page.dart`: `GamepadPage(variant:)`. Held buttons are one set of command letters; CMD letters, packets and the send loop are shared.
+- `lib/features/gamepad/gamepad_variant.dart`: `GamepadVariant { four, eight }`, `GamepadVariantSpec` (button groups and their prefs / preset keys, layout key, 8 BTN's old half layouts, Saved layouts store, CMD text + measured sample, default layout, owner name, press limit) and the command letters / BLE buttons.
+- Kept per layout because a user can notice them (options on the spec, candidates to unify later with the owner's OK): 4 = Saved layouts store the Lo/Med/Hi label and old ones load from it, a packet after the speed loads, near-collision warning in the editor, whole-square taps in the editor, snap guides under the buttons; 8 = at most two presses at once (a third finger is ignored with a click), light tap before the buzz, edit toolbar buzz, pinch-resize in the editor.
+- Made the same with no visible change: undo/redo clears the warning highlight, a drag redraws at once, reset clears held input; 4 BTN's clamp of a centre to the pad was dropped (layouts are fitted first).
+- Internal names unchanged: `ControlMode.fourButton` / `eightButton`, `last_control_mode` values, routes `/gamepad-4-button` / `/gamepad-8-button`, mode-switch log sources, owner names `gamepad_4` / `gamepad_8`, every `gp4_*` / `gp8_*` key. **No user data migration.** New key `last_gamepad_mode` (the layout Gamepad offers when coming from Joystick).
+- Names users see: `controlModeName` = "Gamepad · 4 buttons" / "Gamepad · 8 buttons" / "Joystick"; Settings section "Layout · Gamepad · 8 buttons".
+
+### Verified
+Parity tests (packets, CMD text, default layouts at 800x360 / 914x411 / 640x360, keys and payloads) pass after every phase; renders of both layouts (play + editor, 3 sizes) and Settings (3 modes, 4 sizes) are pixel-identical to before P4 (Settings changed on purpose in P2). `flutter test` 616 passing, `flutter analyze lib test` clean.
+
+### Not yet verified on a real device
+Settings → 4 / 8 buttons → Joystick and back; switching while driving (Start needed again, robot stays connected); each layout keeping its arrangement and Saved layouts; three fingers on 8 buttons.
+
+### Next
+- PR #2 leftovers (spacing `4b8276d`, editor commits) now port once, into `gamepad_page.dart` (+ Joystick).
+- Settings, Buttons sheet and the editor toolbar are still Lavender; the Gamepad tile gets its own art when Settings moves to the clean style.

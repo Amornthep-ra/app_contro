@@ -13,7 +13,7 @@ import 'package:pb_controller/core/widgets/portrait_background.dart';
 import 'package:pb_controller/features/bluetooth/bluetooth_ble_page.dart';
 import 'package:pb_controller/features/home/home_page.dart';
 import 'package:pb_controller/features/gamepad/control_mode_settings_page.dart';
-import 'package:pb_controller/features/gamepad/gamepad_4_button_page.dart';
+import 'package:pb_controller/features/gamepad/gamepad_page.dart';
 import 'package:pb_controller/features/linesonic/linesonic_page.dart';
 import 'package:pb_controller/features/joystick/joystick/presentation/joystick.dart';
 import 'package:pb_controller/core/widgets/gamepad_edit_shared.dart';
@@ -23,6 +23,7 @@ import 'package:pb_controller/core/widgets/control_preset_dialog.dart';
 import 'package:pb_controller/core/widgets/cat_glass_popup.dart';
 import 'package:pb_controller/core/widgets/connection_status_badge.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'support/gamepad_finders.dart';
 
 void main() {
   setUp(OrientationUtils.resetForTesting);
@@ -283,9 +284,9 @@ void main() {
     await tester.tap(find.text('Controller'));
     await tester.pumpAndSettle();
 
-    expect(find.byType(Gamepad4ButtonPage), findsOneWidget);
+    expect(findGamepad(GamepadVariant.four), findsOneWidget);
     expect(find.text('Control Modes'), findsNothing);
-    Navigator.of(tester.element(find.byType(Gamepad4ButtonPage))).pop();
+    Navigator.of(tester.element(findGamepad(GamepadVariant.four))).pop();
     await tester.pumpAndSettle();
     await tester.runAsync(
       () => OrientationUtils.request(AppOrientation.portrait),

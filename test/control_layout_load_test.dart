@@ -6,8 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pb_controller/core/ble/ble_manager.dart';
 import 'package:pb_controller/core/utils/orientation_utils.dart';
 import 'package:pb_controller/core/widgets/control_page_mixin.dart';
-import 'package:pb_controller/features/gamepad/gamepad_4_button_page.dart';
-import 'package:pb_controller/features/gamepad/gamepad_mode_edit.dart';
+import 'package:pb_controller/features/gamepad/gamepad_page.dart';
 import 'package:pb_controller/features/joystick/joystick/presentation/joystick.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
@@ -40,8 +39,8 @@ void main() {
   tearDown(() => SharedPreferences.setMockInitialValues({}));
 
   final pages = <String, Widget Function()>{
-    'four-button': () => const Gamepad4ButtonPage(),
-    'eight-button': () => const GamepadModeEdit(),
+    'four-button': () => const GamepadPage(variant: GamepadVariant.four),
+    'eight-button': () => const GamepadPage(variant: GamepadVariant.eight),
     'joystick': () => const JoystickPage(),
   };
 

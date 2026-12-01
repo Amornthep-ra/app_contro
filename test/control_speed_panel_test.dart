@@ -11,8 +11,7 @@ import 'package:pb_controller/core/ble/ble_manager.dart';
 import 'package:pb_controller/core/ui/gamepad_components.dart';
 import 'package:pb_controller/core/utils/orientation_utils.dart';
 import 'package:pb_controller/core/widgets/gamepad_control_toolbar.dart';
-import 'package:pb_controller/features/gamepad/gamepad_4_button_page.dart';
-import 'package:pb_controller/features/gamepad/gamepad_mode_edit.dart';
+import 'package:pb_controller/features/gamepad/gamepad_page.dart';
 import 'package:pb_controller/features/joystick/joystick/presentation/joystick.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -78,8 +77,8 @@ void main() {
   );
 
   final speedPages = <String, Widget Function()>{
-    'four-button': () => const Gamepad4ButtonPage(),
-    'eight-button': () => const GamepadModeEdit(),
+    'four-button': () => const GamepadPage(variant: GamepadVariant.four),
+    'eight-button': () => const GamepadPage(variant: GamepadVariant.eight),
   };
 
   for (final page in speedPages.entries) {
@@ -169,7 +168,11 @@ void main() {
   }
 
   testWidgets('4 BTN Speed button shows the level it sends', (tester) async {
-    await mount(tester, const Gamepad4ButtonPage(), _screens.values.first);
+    await mount(
+      tester,
+      const GamepadPage(variant: GamepadVariant.four),
+      _screens.values.first,
+    );
     final speedButton = find.byKey(const ValueKey('gamepad-control-slot-2'));
     expect(
       find.descendant(of: speedButton, matching: find.text('Speed · Med')),

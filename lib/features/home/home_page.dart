@@ -24,8 +24,7 @@ import '../../core/widgets/pairing_code_dialog.dart';
 import '../../core/widgets/robot_scan_illustration.dart';
 import '../../core/widgets/signal_bars.dart';
 import '../bluetooth/bluetooth_ble_page.dart';
-import '../gamepad/gamepad_4_button_page.dart';
-import '../gamepad/gamepad_mode_edit.dart';
+import '../gamepad/gamepad_page.dart';
 import '../joystick/joystick/presentation/joystick.dart';
 import '../linesonic/linesonic_page.dart';
 
@@ -349,8 +348,12 @@ class _HomePageState extends State<HomePage>
       final mode = await ControlModePreference.load();
       if (!mounted) return;
       final page = switch (mode) {
-        ControlMode.fourButton => const Gamepad4ButtonPage(),
-        ControlMode.eightButton => const GamepadModeEdit(),
+        ControlMode.fourButton => const GamepadPage(
+          variant: GamepadVariant.four,
+        ),
+        ControlMode.eightButton => const GamepadPage(
+          variant: GamepadVariant.eight,
+        ),
         ControlMode.joystick => const JoystickPage(),
       };
       modeSwitched =

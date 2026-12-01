@@ -7,7 +7,7 @@ import 'package:pb_controller/core/utils/orientation_utils.dart';
 import 'package:pb_controller/core/widgets/gamepad_app_bar.dart';
 import 'package:pb_controller/core/widgets/gamepad_appbar_controls.dart';
 import 'package:pb_controller/core/widgets/gamepad_control_toolbar.dart';
-import 'package:pb_controller/features/gamepad/gamepad_4_button_page.dart';
+import 'package:pb_controller/features/gamepad/gamepad_page.dart';
 
 void main() {
   testWidgets(
@@ -182,7 +182,7 @@ void main() {
               ).copyWith(textScaler: TextScaler.linear(scale)),
               child: child!,
             ),
-            home: const Gamepad4ButtonPage(),
+            home: const GamepadPage(variant: GamepadVariant.four),
           ),
         );
         await tester.pump();

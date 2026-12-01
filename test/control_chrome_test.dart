@@ -3,8 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pb_controller/core/ui/lavender_glass.dart';
 import 'package:pb_controller/core/widgets/control_background.dart';
 import 'package:pb_controller/core/widgets/gamepad_edit_hint.dart';
-import 'package:pb_controller/features/gamepad/gamepad_4_button_page.dart';
-import 'package:pb_controller/features/gamepad/gamepad_mode_edit.dart';
+import 'package:pb_controller/features/gamepad/gamepad_page.dart';
 import 'package:pb_controller/features/joystick/joystick/presentation/joystick.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -20,8 +19,8 @@ void main() {
   }
 
   for (final mode in <String, Widget Function()>{
-    'four-button': () => const Gamepad4ButtonPage(),
-    'eight-button': () => const GamepadModeEdit(),
+    'four-button': () => const GamepadPage(variant: GamepadVariant.four),
+    'eight-button': () => const GamepadPage(variant: GamepadVariant.eight),
     'joystick': () => const JoystickPage(),
   }.entries) {
     testWidgets('${mode.key}: layout editor explains what to do', (
@@ -75,7 +74,7 @@ void main() {
   testWidgets('8-button speed panel: Lo / Med / Hi, Drive and Turn', (
     tester,
   ) async {
-    await mount(tester, const GamepadModeEdit());
+    await mount(tester, const GamepadPage(variant: GamepadVariant.eight));
     expect(find.text('Drive'), findsNothing);
 
     await tester.tap(find.byKey(const ValueKey('gamepad-control-slot-2')));
@@ -98,7 +97,9 @@ void main() {
     tester.view.physicalSize = const Size(914, 411);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(const MaterialApp(home: Gamepad4ButtonPage()));
+    await tester.pumpWidget(
+      const MaterialApp(home: GamepadPage(variant: GamepadVariant.four)),
+    );
     await tester.pumpAndSettle();
 
     final background = tester.widget<ColoredBox>(

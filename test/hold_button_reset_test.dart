@@ -5,8 +5,7 @@ import 'package:pb_controller/core/ble/ble_manager.dart';
 import 'package:pb_controller/core/ui/gamepad_components.dart';
 import 'package:pb_controller/core/widgets/control_start_stop.dart';
 import 'package:pb_controller/core/utils/orientation_utils.dart';
-import 'package:pb_controller/features/gamepad/gamepad_4_button_page.dart';
-import 'package:pb_controller/features/gamepad/gamepad_mode_edit.dart';
+import 'package:pb_controller/features/gamepad/gamepad_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// When the page clears input (Stop, a connection change, suspend), a
@@ -23,8 +22,10 @@ void main() {
       BleManager.instance.claimTrafficMode(BleTrafficMode.controlBinary);
 
   final pages = <String, Widget Function()>{
-    'four-button': () => Gamepad4ButtonPage(acquireControl: acquire),
-    'eight-button': () => GamepadModeEdit(acquireControl: acquire),
+    'four-button': () =>
+        GamepadPage(variant: GamepadVariant.four, acquireControl: acquire),
+    'eight-button': () =>
+        GamepadPage(variant: GamepadVariant.eight, acquireControl: acquire),
   };
 
   double scaleOf(WidgetTester tester, Finder button) => tester

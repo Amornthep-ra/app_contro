@@ -7,8 +7,7 @@ import 'package:pb_controller/core/utils/orientation_utils.dart';
 import 'package:pb_controller/core/widgets/control_start_stop.dart';
 import 'package:pb_controller/core/widgets/gamepad_appbar_controls.dart';
 import 'package:pb_controller/features/gamepad/control_mode_settings_page.dart';
-import 'package:pb_controller/features/gamepad/gamepad_4_button_page.dart';
-import 'package:pb_controller/features/gamepad/gamepad_mode_edit.dart';
+import 'package:pb_controller/features/gamepad/gamepad_page.dart';
 import 'package:pb_controller/features/joystick/joystick/presentation/joystick.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -25,8 +24,10 @@ void main() {
       BleManager.instance.claimTrafficMode(BleTrafficMode.controlBinary);
 
   final pages = <String, Widget Function(Future<int?> Function() acquire)>{
-    'four-button': (acquire) => Gamepad4ButtonPage(acquireControl: acquire),
-    'eight-button': (acquire) => GamepadModeEdit(acquireControl: acquire),
+    'four-button': (acquire) =>
+        GamepadPage(variant: GamepadVariant.four, acquireControl: acquire),
+    'eight-button': (acquire) =>
+        GamepadPage(variant: GamepadVariant.eight, acquireControl: acquire),
     'joystick': (acquire) => JoystickPage(acquireControl: acquire),
   };
   final modes = {

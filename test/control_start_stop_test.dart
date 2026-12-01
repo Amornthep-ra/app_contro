@@ -12,10 +12,10 @@ import 'package:pb_controller/core/utils/orientation_utils.dart';
 import 'package:pb_controller/core/widgets/control_start_stop.dart';
 import 'package:pb_controller/core/widgets/gamepad_appbar_controls.dart';
 import 'package:pb_controller/core/widgets/gamepad_control_toolbar.dart';
-import 'package:pb_controller/features/gamepad/gamepad_4_button_page.dart';
-import 'package:pb_controller/features/gamepad/gamepad_mode_edit.dart';
+import 'package:pb_controller/features/gamepad/gamepad_page.dart';
 import 'package:pb_controller/features/joystick/joystick/presentation/joystick.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'support/gamepad_finders.dart';
 
 Future<void> _loadRoboto() async {
   // Real glyph widths, so toolbar fitting matches a phone (the default test
@@ -59,8 +59,8 @@ void main() {
   }
 
   final modes = <String, Widget Function()>{
-    'four-button': () => const Gamepad4ButtonPage(),
-    'eight-button': () => const GamepadModeEdit(),
+    'four-button': () => const GamepadPage(variant: GamepadVariant.four),
+    'eight-button': () => const GamepadPage(variant: GamepadVariant.eight),
     'joystick': () => const JoystickPage(),
   };
 
@@ -111,8 +111,10 @@ void main() {
   }
 
   for (final mode in <String, Widget Function(Future<int?> Function())>{
-    'four-button': (acquire) => Gamepad4ButtonPage(acquireControl: acquire),
-    'eight-button': (acquire) => GamepadModeEdit(acquireControl: acquire),
+    'four-button': (acquire) =>
+        GamepadPage(variant: GamepadVariant.four, acquireControl: acquire),
+    'eight-button': (acquire) =>
+        GamepadPage(variant: GamepadVariant.eight, acquireControl: acquire),
     'joystick': (acquire) => JoystickPage(acquireControl: acquire),
   }.entries) {
     testWidgets('${mode.key}: Start turns into Emergency Stop', (tester) async {
@@ -207,7 +209,7 @@ void main() {
         'speed': 'Med',
       }),
     });
-    await mount(tester, const Gamepad4ButtonPage());
+    await mount(tester, const GamepadPage(variant: GamepadVariant.four));
     expect(tester.getSize(find.byType(ControlStartStopButton)).height, 48);
 
     await tester.tap(find.byTooltip('Settings'));
@@ -306,7 +308,7 @@ void main() {
   testWidgets('before Start, tapping the pad says "Tap Start to drive"', (
     tester,
   ) async {
-    await mount(tester, const Gamepad4ButtonPage());
+    await mount(tester, const GamepadPage(variant: GamepadVariant.four));
     // Pad buttons size themselves from their images; decode them first.
     for (final element in find.byType(Image).evaluate().toList()) {
       final image = (element.widget as Image).image;
@@ -358,7 +360,7 @@ void main() {
       );
       expect(rows.layout.rows, hasLength(rowCount));
       showGamepadTopNotice(
-        tester.element(find.byType(GamepadModeEdit)),
+        tester.element(findGamepad(GamepadVariant.eight)),
         message: 'Tap Stop first, then open Bluetooth.',
         style: GamepadNoticeStyle.ble,
       );

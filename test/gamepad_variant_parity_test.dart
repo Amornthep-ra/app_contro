@@ -20,8 +20,7 @@ import 'package:pb_controller/core/ui/gamepad_components.dart';
 import 'package:pb_controller/core/utils/orientation_utils.dart';
 import 'package:pb_controller/core/widgets/gamepad_appbar_controls.dart';
 import 'package:pb_controller/core/widgets/gamepad_telemetry_chip.dart';
-import 'package:pb_controller/features/gamepad/gamepad_4_button_page.dart';
-import 'package:pb_controller/features/gamepad/gamepad_mode_edit.dart';
+import 'package:pb_controller/features/gamepad/gamepad_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 typedef _Sent = (JoystickPacket packet, Set<int> buttons);
@@ -31,12 +30,16 @@ const _update = bool.fromEnvironment('UPDATE_GAMEPAD_PARITY');
 const _fixture = 'test/fixtures/gamepad_variant_layouts.json';
 
 final _variants = <String, Widget Function(_Sink sink)>{
-  '4 BTN': (sink) => Gamepad4ButtonPage(
+  '4 BTN': (sink) => GamepadPage(
+    variant: GamepadVariant.four,
     acquireControl: () async => 1,
     sendControlPacket: sink,
   ),
-  '8 BTN': (sink) =>
-      GamepadModeEdit(acquireControl: () async => 1, sendControlPacket: sink),
+  '8 BTN': (sink) => GamepadPage(
+    variant: GamepadVariant.eight,
+    acquireControl: () async => 1,
+    sendControlPacket: sink,
+  ),
 };
 
 const _sizes = <Size>[Size(800, 360), Size(914, 411), Size(640, 360)];

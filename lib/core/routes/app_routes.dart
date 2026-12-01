@@ -3,8 +3,7 @@ import 'package:flutter/material.dart';
 import '../../features/home/home_page.dart';
 import '../../features/linesonic/linesonic_page.dart';
 import '../../features/bluetooth/bluetooth_ble_page.dart';
-import '../../features/gamepad/gamepad_4_button_page.dart';
-import '../../features/gamepad/gamepad_mode_edit.dart';
+import '../../features/gamepad/gamepad_page.dart';
 import '../../features/joystick/joystick/presentation/joystick.dart';
 import '../../features/splash/power_on_splash.dart';
 import '../ui/control_mode.dart';
@@ -52,18 +51,24 @@ class AppRoutes {
         return MaterialPageRoute(builder: (_) => const BluetoothBlePage());
 
       case gamepad:
-        return MaterialPageRoute(builder: (_) => const Gamepad4ButtonPage());
+        return MaterialPageRoute(
+          builder: (_) => const GamepadPage(variant: GamepadVariant.four),
+        );
 
       case gamepad4Button:
         return MaterialPageRoute(
-          builder: (_) =>
-              Gamepad4ButtonPage(openOnArrival: _openOnArrival(settings)),
+          builder: (_) => GamepadPage(
+            variant: GamepadVariant.four,
+            openOnArrival: _openOnArrival(settings),
+          ),
         );
 
       case gamepad8Button:
         return MaterialPageRoute(
-          builder: (_) =>
-              GamepadModeEdit(openOnArrival: _openOnArrival(settings)),
+          builder: (_) => GamepadPage(
+            variant: GamepadVariant.eight,
+            openOnArrival: _openOnArrival(settings),
+          ),
         );
 
       case dualJoystickMode1:
@@ -76,5 +81,3 @@ class AppRoutes {
     }
   }
 }
-
-

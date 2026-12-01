@@ -9,8 +9,7 @@ import 'package:pb_controller/core/ble/ble_manager.dart';
 import 'package:pb_controller/core/routes/app_routes.dart';
 import 'package:pb_controller/core/utils/orientation_utils.dart';
 import 'package:pb_controller/core/widgets/gamepad_appbar_controls.dart';
-import 'package:pb_controller/features/gamepad/gamepad_4_button_page.dart';
-import 'package:pb_controller/features/gamepad/gamepad_mode_edit.dart';
+import 'package:pb_controller/features/gamepad/gamepad_page.dart';
 import 'package:pb_controller/features/joystick/joystick/presentation/joystick.dart';
 import 'package:pb_controller/features/linesonic/linesonic_pid_page.dart';
 
@@ -51,8 +50,14 @@ void main() {
               MaterialPageRoute(
                 builder: (_) => switch (mode) {
                   'joystick' => JoystickPage(acquireControl: acquire),
-                  'eight' => GamepadModeEdit(acquireControl: acquire),
-                  _ => Gamepad4ButtonPage(acquireControl: acquire),
+                  'eight' => GamepadPage(
+                    variant: GamepadVariant.eight,
+                    acquireControl: acquire,
+                  ),
+                  _ => GamepadPage(
+                    variant: GamepadVariant.four,
+                    acquireControl: acquire,
+                  ),
                 },
               ),
             ),
@@ -98,8 +103,10 @@ void main() {
   // Switching mode from Settings while Start is still connecting must give
   // the pending owner back, on every control page.
   final pages = <String, Widget Function(Future<int?> Function())>{
-    '4 BTN': (acquire) => Gamepad4ButtonPage(acquireControl: acquire),
-    '8 BTN': (acquire) => GamepadModeEdit(acquireControl: acquire),
+    '4 BTN': (acquire) =>
+        GamepadPage(variant: GamepadVariant.four, acquireControl: acquire),
+    '8 BTN': (acquire) =>
+        GamepadPage(variant: GamepadVariant.eight, acquireControl: acquire),
     'Joystick': (acquire) => JoystickPage(acquireControl: acquire),
   };
   for (final page in pages.entries) {
@@ -126,10 +133,7 @@ void main() {
 
       final initial = page.value(acquire);
       await tester.pumpWidget(
-        MaterialApp(
-          onGenerateRoute: AppRoutes.onGenerateRoute,
-          home: initial,
-        ),
+        MaterialApp(onGenerateRoute: AppRoutes.onGenerateRoute, home: initial),
       );
       await tester.pumpAndSettle();
       await tester.tap(find.byType(GamepadStartStopControlButton));

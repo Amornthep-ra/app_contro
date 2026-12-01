@@ -8,10 +8,10 @@ import 'package:pb_controller/core/ble/ble_manager.dart';
 import 'package:pb_controller/core/routes/app_routes.dart';
 import 'package:pb_controller/core/utils/orientation_utils.dart';
 import 'package:pb_controller/core/widgets/gamepad_appbar_controls.dart';
-import 'package:pb_controller/features/gamepad/gamepad_4_button_page.dart';
-import 'package:pb_controller/features/gamepad/gamepad_mode_edit.dart';
+import 'package:pb_controller/features/gamepad/gamepad_page.dart';
 import 'package:pb_controller/features/home/home_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'support/gamepad_finders.dart';
 
 void main() {
   late List<List<Object?>> orientationCalls;
@@ -77,7 +77,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Controller'));
     await tester.pumpAndSettle();
-    expect(find.byType(Gamepad4ButtonPage), findsOneWidget);
+    expect(findGamepad(GamepadVariant.four), findsOneWidget);
 
     // Settings → 8 BTN → Back: 4 BTN is replaced by 8 BTN.
     await tester.tap(find.byTooltip('Settings'));
@@ -86,14 +86,14 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.bySemanticsLabel('Back'));
     await tester.pumpAndSettle();
-    expect(find.byType(GamepadModeEdit), findsOneWidget);
+    expect(findGamepad(GamepadVariant.eight), findsOneWidget);
     expect(orientationCalls.last, isNot(portrait));
 
     // Back on the 8 BTN page returns to Home, which must be portrait.
     await tester.tap(find.byType(GamepadAppBarBackButton));
     await tester.pumpAndSettle();
     expect(find.byType(HomePage), findsOneWidget);
-    expect(find.byType(GamepadModeEdit), findsNothing);
+    expect(findGamepad(GamepadVariant.eight), findsNothing);
     expect(orientationCalls.last, portrait);
 
     await tester.pumpWidget(const SizedBox());

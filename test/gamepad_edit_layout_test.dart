@@ -8,8 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pb_controller/core/ble/ble_manager.dart';
 import 'package:pb_controller/core/ui/gamepad_edit_metrics.dart';
 import 'package:pb_controller/core/utils/orientation_utils.dart';
-import 'package:pb_controller/features/gamepad/gamepad_4_button_page.dart';
-import 'package:pb_controller/features/gamepad/gamepad_mode_edit.dart';
+import 'package:pb_controller/features/gamepad/gamepad_page.dart';
 import 'package:pb_controller/core/widgets/gamepad_controls_sheet.dart';
 import 'package:pb_controller/core/widgets/gamepad_edit_shared.dart';
 import 'package:pb_controller/features/joystick/joystick/joystick_view.dart';
@@ -46,12 +45,12 @@ class _Page {
 
 final _pages = <String, _Page>{
   'four-button': _Page(
-    () => const Gamepad4ButtonPage(),
+    () => const GamepadPage(variant: GamepadVariant.four),
     '_EditableButton',
     panelType: '_EditablePadPanel',
   ),
   'eight-button': _Page(
-    () => const GamepadModeEdit(),
+    () => const GamepadPage(variant: GamepadVariant.eight),
     '_EditableButton',
     panelType: '_EditablePadPanel',
   ),
@@ -825,7 +824,9 @@ void main() {
       tester.view.physicalSize = const Size(914, 411);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      await tester.pumpWidget(const MaterialApp(home: GamepadModeEdit()));
+      await tester.pumpWidget(
+        const MaterialApp(home: GamepadPage(variant: GamepadVariant.eight)),
+      );
       await tester.pumpAndSettle();
 
       final buttons = find.byWidgetPredicate(
@@ -939,7 +940,7 @@ void main() {
       // The arrows' design box is taller than wide on 4:3-ish pads.
       await openEditor(
         tester,
-        const Gamepad4ButtonPage(),
+        const GamepadPage(variant: GamepadVariant.four),
         size: const Size(1180, 820),
       );
       final panel = tester.getRect(_byTypeName('_EditablePadPanel'));

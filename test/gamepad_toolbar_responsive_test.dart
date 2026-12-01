@@ -5,8 +5,7 @@ import 'package:pb_controller/core/utils/orientation_utils.dart';
 import 'package:pb_controller/core/widgets/connection_status_badge.dart';
 import 'package:pb_controller/core/widgets/gamepad_app_bar.dart';
 import 'package:pb_controller/core/widgets/gamepad_appbar_controls.dart';
-import 'package:pb_controller/features/gamepad/gamepad_4_button_page.dart';
-import 'package:pb_controller/features/gamepad/gamepad_mode_edit.dart';
+import 'package:pb_controller/features/gamepad/gamepad_page.dart';
 import 'package:pb_controller/core/widgets/gamepad_telemetry_chip.dart';
 import 'package:pb_controller/features/joystick/joystick/presentation/joystick.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -321,8 +320,8 @@ void main() {
   }
 
   for (final mode in <String, Widget Function()>{
-    'four-button': () => const Gamepad4ButtonPage(),
-    'eight-button': () => const GamepadModeEdit(),
+    'four-button': () => const GamepadPage(variant: GamepadVariant.four),
+    'eight-button': () => const GamepadPage(variant: GamepadVariant.eight),
     'joystick': () => const JoystickPage(),
   }.entries) {
     testWidgets('${mode.key} toolbar remains usable across target layouts', (
@@ -379,8 +378,8 @@ void main() {
   }
 
   for (final mode in <String, Widget Function()>{
-    'four-button': () => const Gamepad4ButtonPage(),
-    'eight-button': () => const GamepadModeEdit(),
+    'four-button': () => const GamepadPage(variant: GamepadVariant.four),
+    'eight-button': () => const GamepadPage(variant: GamepadVariant.eight),
     'joystick': () => const JoystickPage(),
   }.entries) {
     testWidgets(
@@ -463,8 +462,8 @@ void main() {
   }
 
   for (final mode in <String, Widget Function()>{
-    'four-button': () => const Gamepad4ButtonPage(),
-    'eight-button': () => const GamepadModeEdit(),
+    'four-button': () => const GamepadPage(variant: GamepadVariant.four),
+    'eight-button': () => const GamepadPage(variant: GamepadVariant.eight),
     'joystick': () => const JoystickPage(),
   }.entries) {
     testWidgets(

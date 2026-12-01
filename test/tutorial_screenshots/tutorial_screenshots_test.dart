@@ -27,13 +27,13 @@ import 'package:pb_controller/core/widgets/connection_status_badge.dart';
 import 'package:pb_controller/core/widgets/control_start_stop.dart';
 import 'package:pb_controller/features/bluetooth/bluetooth_ble_page.dart';
 import 'package:pb_controller/core/widgets/pairing_code_dialog.dart';
-import 'package:pb_controller/features/gamepad/gamepad_4_button_page.dart';
-import 'package:pb_controller/features/gamepad/gamepad_mode_edit.dart';
+import 'package:pb_controller/features/gamepad/gamepad_page.dart';
 import 'package:pb_controller/features/home/home_page.dart';
 import 'package:pb_controller/features/joystick/joystick/joystick_view.dart';
 import 'package:pb_controller/features/joystick/joystick/presentation/joystick.dart';
 import 'package:pb_controller/main.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../support/gamepad_finders.dart';
 
 const _outDir = String.fromEnvironment('SHOT_DIR');
 const _dpr = 2.625;
@@ -350,8 +350,8 @@ void main() {
           coordinator: coordinator,
           isBleConnected: () => false,
           enableBlePlatformBindings: false,
-          pairingPromptLauncher:
-              ({required context, coordinator}) async => null,
+          pairingPromptLauncher: ({required context, coordinator}) async =>
+              null,
         ),
       );
       await _shot(tester, '02_ble_page_robots_found');
@@ -376,8 +376,8 @@ void main() {
           coordinator: coordinator,
           isBleConnected: () => true,
           enableBlePlatformBindings: false,
-          pairingPromptLauncher:
-              ({required context, coordinator}) async => null,
+          pairingPromptLauncher: ({required context, coordinator}) async =>
+              null,
         ),
       );
       await _shot(tester, '04_ble_page_connected');
@@ -388,7 +388,13 @@ void main() {
     // ---------------------------------------------------------- landscape
     testWidgets('05-06 sheet: robots found, connecting', (tester) async {
       await _mountApp(tester, landscape: true);
-      await _open(tester, Gamepad4ButtonPage(acquireControl: () async => 1));
+      await _open(
+        tester,
+        GamepadPage(
+          variant: GamepadVariant.four,
+          acquireControl: () async => 1,
+        ),
+      );
       // The sheet scans on open; show the result that scan would bring.
       await _openSheet(tester);
       unawaited(BleConnectionCoordinator.instance.stopScan());
@@ -430,8 +436,14 @@ void main() {
         ),
       );
       await _mountApp(tester, landscape: true);
-      await _open(tester, Gamepad4ButtonPage(acquireControl: () async => 1));
-      final context = tester.element(find.byType(Gamepad4ButtonPage));
+      await _open(
+        tester,
+        GamepadPage(
+          variant: GamepadVariant.four,
+          acquireControl: () async => 1,
+        ),
+      );
+      final context = tester.element(findGamepad(GamepadVariant.four));
       unawaited(
         showDialog<Object?>(
           context: context,
@@ -471,7 +483,13 @@ void main() {
         state: _connectedState,
       );
       await _mountApp(tester, landscape: true);
-      await _open(tester, Gamepad4ButtonPage(acquireControl: () async => 1));
+      await _open(
+        tester,
+        GamepadPage(
+          variant: GamepadVariant.four,
+          acquireControl: () async => 1,
+        ),
+      );
       await _openSheet(tester);
       await _shot(tester, '10_sheet_connected');
       await _unmount(tester);
@@ -486,7 +504,13 @@ void main() {
         state: _connectedState,
       );
       await _mountApp(tester, landscape: true);
-      await _open(tester, Gamepad4ButtonPage(acquireControl: () async => 1));
+      await _open(
+        tester,
+        GamepadPage(
+          variant: GamepadVariant.four,
+          acquireControl: () async => 1,
+        ),
+      );
       await _shot(tester, '11_4btn_connected');
 
       await _start(tester);
@@ -519,7 +543,13 @@ void main() {
         state: _connectedState,
       );
       await _mountApp(tester, landscape: true);
-      await _open(tester, GamepadModeEdit(acquireControl: () async => 1));
+      await _open(
+        tester,
+        GamepadPage(
+          variant: GamepadVariant.eight,
+          acquireControl: () async => 1,
+        ),
+      );
       await _start(tester);
 
       final buttons = _padButtons(tester);
@@ -583,7 +613,13 @@ void main() {
 
     testWidgets('17 Start without a robot', (tester) async {
       await _mountApp(tester, landscape: true);
-      await _open(tester, Gamepad4ButtonPage(acquireControl: () async => null));
+      await _open(
+        tester,
+        GamepadPage(
+          variant: GamepadVariant.four,
+          acquireControl: () async => null,
+        ),
+      );
       await tester.tap(find.byType(ControlStartStopButton));
       await _settle(tester, frames: 4);
       await _shot(tester, '17_start_without_robot');
@@ -594,7 +630,13 @@ void main() {
     testWidgets('18-19 link lost: reconnecting, then failed', (tester) async {
       _present(BleConnectionStatus.reconnecting, state: _connectedState);
       await _mountApp(tester, landscape: true);
-      await _open(tester, Gamepad4ButtonPage(acquireControl: () async => 1));
+      await _open(
+        tester,
+        GamepadPage(
+          variant: GamepadVariant.four,
+          acquireControl: () async => 1,
+        ),
+      );
       await _shot(tester, '18_reconnecting');
 
       _present(
@@ -613,7 +655,13 @@ void main() {
 
     testWidgets('20 Bluetooth off', (tester) async {
       await _mountApp(tester, landscape: true);
-      await _open(tester, Gamepad4ButtonPage(acquireControl: () async => 1));
+      await _open(
+        tester,
+        GamepadPage(
+          variant: GamepadVariant.four,
+          acquireControl: () async => 1,
+        ),
+      );
       fakeBluetooth.adapter.add(
         BmBluetoothAdapterState(adapterState: BmAdapterStateEnum.off),
       );
