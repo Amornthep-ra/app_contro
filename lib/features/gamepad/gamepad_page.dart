@@ -1709,7 +1709,6 @@ class _EditableButtonState extends State<_EditableButton> {
             selectionMask: buildButtonVisual(),
             child: buildButtonVisual(),
           ),
-          if (widget.selected) const GamepadTouchAreaOutline(),
         ],
       ),
     );

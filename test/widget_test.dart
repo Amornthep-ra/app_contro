@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pb_controller/core/ui/clean_palette.dart';
 import 'package:pb_controller/core/widgets/clean_chrome.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:pb_controller/core/ui/app_assets.dart';
@@ -1010,7 +1011,7 @@ void main() {
     },
   );
 
-  testWidgets('Edit selection visual uses alpha glow and circular fallback', (
+  testWidgets('Edit selection: ink ring on the touch area, red glow warns', (
     WidgetTester tester,
   ) async {
     Widget subject({
@@ -1059,14 +1060,19 @@ void main() {
 
     expect(opacity.opacity, 1);
     expect(scale.scale, GamepadEditSelectionVisual.selectedScale);
-    expect(layers, hasLength(2));
-    expect(find.byKey(GamepadEditSelectionVisual.haloKey), findsNothing);
-    expect(layers[0].color, GamepadEditSelectionVisual.selectionColor);
-    expect(layers[0].blurSigma, GamepadEditSelectionVisual.outerGlowBlur);
-    expect(layers[0].opacity, GamepadEditSelectionVisual.outerGlowOpacity);
-    expect(layers[1].color, GamepadEditSelectionVisual.selectionColor);
-    expect(layers[1].blurSigma, GamepadEditSelectionVisual.innerGlowBlur);
-    expect(layers[1].opacity, GamepadEditSelectionVisual.innerGlowOpacity);
+    // No glow for a plain selection: a solid ink ring, not scaled, on the
+    // control's whole box (where a press counts).
+    expect(layers, isEmpty);
+    expect(GamepadEditSelectionVisual.selectionColor, CleanPalette.ink);
+    final ring = find.byKey(GamepadTouchAreaOutline.outlineKey);
+    expect(ring, findsOneWidget);
+    expect(tester.getSize(ring), const Size.square(100));
+    final ringBorder =
+        (tester.widget<DecoratedBox>(ring).decoration as BoxDecoration)
+            .border!
+            .top;
+    expect(ringBorder.color, CleanPalette.ink);
+    expect(ringBorder.width, GamepadEditSelectionVisual.haloBorderWidth);
 
     await tester.pumpWidget(
       subject(selected: false, dimmed: true, warning: false, withMask: true),
@@ -1093,19 +1099,28 @@ void main() {
       isTrue,
     );
 
+    expect(find.byKey(GamepadTouchAreaOutline.outlineKey), findsNothing);
+
     await tester.pumpWidget(
       subject(selected: true, dimmed: false, warning: false, withMask: false),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(GamepadEditAlphaGlowLayer), findsNothing);
+    expect(find.byKey(GamepadTouchAreaOutline.outlineKey), findsOneWidget);
+
+    await tester.pumpWidget(
+      subject(selected: true, dimmed: false, warning: true, withMask: false),
     );
     await tester.pumpAndSettle();
     final haloFinder = find.byKey(GamepadEditSelectionVisual.haloKey);
     final halo = tester.widget<AnimatedContainer>(haloFinder);
     final decoration = halo.decoration! as BoxDecoration;
-    expect(find.byType(GamepadEditAlphaGlowLayer), findsNothing);
     expect(tester.getSize(haloFinder), const Size.square(100));
     expect(
       decoration.border!.top.color,
-      GamepadEditSelectionVisual.selectionColor,
+      GamepadEditSelectionVisual.warningColor,
     );
+    expect(find.byKey(GamepadTouchAreaOutline.outlineKey), findsNothing);
   });
 
   test('Edit lock label names the action the button performs', () {

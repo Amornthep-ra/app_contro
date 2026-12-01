@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'dart:ui';
 import 'package:flutter/material.dart';
 
+import '../ui/clean_palette.dart';
 import '../ui/gamepad_edit_metrics.dart';
 
 class GamepadButtonLayout {
@@ -292,60 +293,11 @@ class GamepadEditGridPainter extends CustomPainter {
   }
 }
 
-class GamepadDashedCirclePainter extends CustomPainter {
-  final Color color;
-  final double strokeWidth;
-  final double dashLength;
-  final double gapLength;
-
-  const GamepadDashedCirclePainter({
-    required this.color,
-    required this.strokeWidth,
-    required this.dashLength,
-    required this.gapLength,
-  });
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = strokeWidth;
-
-    final center = Offset(size.width / 2, size.height / 2);
-    final radius = math.max(
-      0.0,
-      math.min(size.width, size.height) / 2 - strokeWidth,
-    );
-    final circumference = 2 * math.pi * radius;
-    final dashWithGap = dashLength + gapLength;
-    final count = math.max(1, (circumference / dashWithGap).floor());
-
-    for (int i = 0; i < count; i++) {
-      final startAngle = (i * dashWithGap / circumference) * 2 * math.pi;
-      final sweepAngle = (dashLength / circumference) * 2 * math.pi;
-      canvas.drawArc(
-        Rect.fromCircle(center: center, radius: radius),
-        startAngle,
-        sweepAngle,
-        false,
-        paint,
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant GamepadDashedCirclePainter oldDelegate) {
-    return oldDelegate.color != color ||
-        oldDelegate.strokeWidth != strokeWidth ||
-        oldDelegate.dashLength != dashLength ||
-        oldDelegate.gapLength != gapLength;
-  }
-}
-
-/// Faint dashed circle over a selected control in the layout editor,
-/// showing exactly where a press counts (the whole round box, which is a
-/// little larger than the button's drawn body).
+/// Solid ink ring (no shadow: a box shadow would grey the control under
+/// it) around a selected control in the layout editor, on
+/// exactly where a press counts (the whole round box, a little larger than
+/// the button's drawn body). Drawn by [GamepadEditSelectionVisual] outside
+/// its selected scale, so it matches the touch area.
 class GamepadTouchAreaOutline extends StatelessWidget {
   static const outlineKey = ValueKey<String>('gamepad-edit-touch-area');
 
@@ -353,13 +305,14 @@ class GamepadTouchAreaOutline extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => IgnorePointer(
-    child: CustomPaint(
+    child: DecoratedBox(
       key: outlineKey,
-      painter: GamepadDashedCirclePainter(
-        color: GamepadEditSelectionVisual.selectionColor.withValues(alpha: 0.7),
-        strokeWidth: 1.5,
-        dashLength: 6,
-        gapLength: 5,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        border: Border.all(
+          color: GamepadEditSelectionVisual.selectionColor,
+          width: GamepadEditSelectionVisual.haloBorderWidth,
+        ),
       ),
       child: const SizedBox.expand(),
     ),
@@ -468,7 +421,8 @@ class GamepadEditAlphaGlowLayer extends StatelessWidget {
 }
 
 class GamepadEditSelectionVisual extends StatelessWidget {
-  static const selectionColor = Color(0xFF00F0FF);
+  /// Ink of the clean style (was neon cyan, about 1.3:1 on the canvas).
+  static const selectionColor = CleanPalette.ink;
   static const warningColor = Color(0xFFEF4444);
   static const dimmedOpacity = 0.65;
   static const selectedScale = 1.03;
@@ -500,142 +454,144 @@ class GamepadEditSelectionVisual extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final showHalo = selected || warning;
-    final haloColor = warning ? warningColor : selectionColor;
+    // A warning glows red around the control's shape; a plain selection
+    // is the ink ring on the touch area (drawn unscaled, below).
+    final showHalo = warning;
+    const haloColor = warningColor;
     final fallbackShadows = !showHalo
         ? const <BoxShadow>[]
-        : warning
-        ? [
+        : [
             BoxShadow(
               color: warningColor.withValues(alpha: 0.46),
               blurRadius: 14,
               spreadRadius: 2,
             ),
-          ]
-        : [
-            BoxShadow(
-              color: selectionColor.withValues(alpha: 0.28),
-              blurRadius: 12,
-            ),
           ];
+
+    final scaled = AnimatedScale(
+      duration: animationDuration,
+      curve: Curves.easeOutCubic,
+      scale: selected ? selectedScale : 1,
+      child: Stack(
+        alignment: Alignment.center,
+        clipBehavior: Clip.none,
+        children: [
+          if (selectionMask != null)
+            Positioned.fill(
+              child: IgnorePointer(
+                child: AnimatedSwitcher(
+                  duration: animationDuration,
+                  switchInCurve: Curves.easeOutCubic,
+                  switchOutCurve: Curves.easeOutCubic,
+                  transitionBuilder: (child, animation) =>
+                      FadeTransition(opacity: animation, child: child),
+                  child: showHalo
+                      ? Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            GamepadEditAlphaGlowLayer(
+                              key: alphaGlowKey,
+                              mask: selectionMask!,
+                              color: haloColor,
+                              blurSigma: outerGlowBlur,
+                              opacity: outerGlowOpacity,
+                            ),
+                            GamepadEditAlphaGlowLayer(
+                              mask: selectionMask!,
+                              color: haloColor,
+                              blurSigma: innerGlowBlur,
+                              opacity: innerGlowOpacity,
+                            ),
+                          ],
+                        )
+                      : const SizedBox.shrink(
+                          key: ValueKey<String>('no-alpha-glow'),
+                        ),
+                ),
+              ),
+            )
+          else
+            Positioned.fill(
+              child: IgnorePointer(
+                child: AnimatedContainer(
+                  key: haloKey,
+                  duration: animationDuration,
+                  curve: Curves.easeOutCubic,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: showHalo
+                        ? Border.all(color: haloColor, width: 3)
+                        : null,
+                    boxShadow: fallbackShadows,
+                  ),
+                ),
+              ),
+            ),
+          ColorFiltered(
+            colorFilter: selected
+                ? const ColorFilter.matrix([
+                    1,
+                    0,
+                    0,
+                    0,
+                    16,
+                    0,
+                    1,
+                    0,
+                    0,
+                    16,
+                    0,
+                    0,
+                    1,
+                    0,
+                    16,
+                    0,
+                    0,
+                    0,
+                    1,
+                    0,
+                  ])
+                : const ColorFilter.matrix([
+                    1,
+                    0,
+                    0,
+                    0,
+                    0,
+                    0,
+                    1,
+                    0,
+                    0,
+                    0,
+                    0,
+                    0,
+                    1,
+                    0,
+                    0,
+                    0,
+                    0,
+                    0,
+                    1,
+                    0,
+                  ]),
+            child: child,
+          ),
+        ],
+      ),
+    );
 
     return AnimatedOpacity(
       duration: animationDuration,
       curve: Curves.easeOutCubic,
       opacity: dimmed ? dimmedOpacity : 1,
-      child: AnimatedScale(
-        duration: animationDuration,
-        curve: Curves.easeOutCubic,
-        scale: selected ? selectedScale : 1,
-        child: Stack(
-          alignment: Alignment.center,
-          clipBehavior: Clip.none,
-          children: [
-            if (selectionMask != null)
-              Positioned.fill(
-                child: IgnorePointer(
-                  child: AnimatedSwitcher(
-                    duration: animationDuration,
-                    switchInCurve: Curves.easeOutCubic,
-                    switchOutCurve: Curves.easeOutCubic,
-                    transitionBuilder: (child, animation) =>
-                        FadeTransition(opacity: animation, child: child),
-                    child: showHalo
-                        ? Stack(
-                            key: ValueKey<int>(haloColor.toARGB32()),
-                            fit: StackFit.expand,
-                            children: [
-                              GamepadEditAlphaGlowLayer(
-                                key: alphaGlowKey,
-                                mask: selectionMask!,
-                                color: haloColor,
-                                blurSigma: outerGlowBlur,
-                                opacity: outerGlowOpacity,
-                              ),
-                              GamepadEditAlphaGlowLayer(
-                                mask: selectionMask!,
-                                color: haloColor,
-                                blurSigma: innerGlowBlur,
-                                opacity: innerGlowOpacity,
-                              ),
-                            ],
-                          )
-                        : const SizedBox.shrink(
-                            key: ValueKey<String>('no-alpha-glow'),
-                          ),
-                  ),
-                ),
-              )
-            else
-              Positioned.fill(
-                child: IgnorePointer(
-                  child: AnimatedContainer(
-                    key: haloKey,
-                    duration: animationDuration,
-                    curve: Curves.easeOutCubic,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      border: showHalo
-                          ? Border.all(
-                              color: haloColor,
-                              width: warning ? 3 : haloBorderWidth,
-                            )
-                          : null,
-                      boxShadow: fallbackShadows,
-                    ),
-                  ),
-                ),
-              ),
-            ColorFiltered(
-              colorFilter: selected
-                  ? const ColorFilter.matrix([
-                      1,
-                      0,
-                      0,
-                      0,
-                      16,
-                      0,
-                      1,
-                      0,
-                      0,
-                      16,
-                      0,
-                      0,
-                      1,
-                      0,
-                      16,
-                      0,
-                      0,
-                      0,
-                      1,
-                      0,
-                    ])
-                  : const ColorFilter.matrix([
-                      1,
-                      0,
-                      0,
-                      0,
-                      0,
-                      0,
-                      1,
-                      0,
-                      0,
-                      0,
-                      0,
-                      0,
-                      1,
-                      0,
-                      0,
-                      0,
-                      0,
-                      0,
-                      1,
-                      0,
-                    ]),
-              child: child,
-            ),
-          ],
-        ),
+      child: Stack(
+        // The control's own constraints reach it unchanged.
+        fit: StackFit.passthrough,
+        clipBehavior: Clip.none,
+        children: [
+          scaled,
+          if (selected && !warning)
+            const Positioned.fill(child: GamepadTouchAreaOutline()),
+        ],
       ),
     );
   }
