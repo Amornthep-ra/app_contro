@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../ble/ble_presentation_state.dart';
+import '../ui/clean_palette.dart';
 
 TextStyle gamepadControlTextStyle(BuildContext context) =>
     (Theme.of(context).textTheme.bodyMedium ?? const TextStyle()).copyWith(
@@ -508,6 +509,9 @@ class GamepadControlPill extends StatelessWidget {
   }
 }
 
+/// A round icon-only toolbar button (Back, Settings) in the clean style: a
+/// 44 px grey disc with [fallback] inside a 48 px target. [asset] is the
+/// old cat artwork, kept only for callers that still pass it.
 class GamepadControlIcon extends StatelessWidget {
   const GamepadControlIcon({
     super.key,
@@ -523,16 +527,37 @@ class GamepadControlIcon extends StatelessWidget {
   final IconData fallback;
   final VoidCallback? onTap;
   @override
-  Widget build(BuildContext context) => IconButton(
-    tooltip: showTooltip ? label : null,
-    onPressed: onTap,
-    padding: EdgeInsets.zero,
-    constraints: const BoxConstraints.tightFor(width: 48, height: 48),
-    icon: Image.asset(
-      asset,
-      width: 48,
-      height: 48,
-      errorBuilder: (_, __, ___) => Icon(fallback, size: 48),
-    ),
-  );
+  Widget build(BuildContext context) {
+    final enabled = onTap != null;
+    final button = Semantics(
+      button: true,
+      enabled: enabled,
+      label: label,
+      excludeSemantics: true,
+      child: SizedBox.square(
+        dimension: 48,
+        child: Center(
+          child: Material(
+            color: CleanPalette.surface,
+            shape: const CircleBorder(
+              side: BorderSide(color: CleanPalette.border),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: onTap,
+              child: SizedBox.square(
+                dimension: 44,
+                child: Icon(
+                  fallback,
+                  size: 22,
+                  color: enabled ? CleanPalette.ink : CleanPalette.inkMuted,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    return showTooltip ? Tooltip(message: label, child: button) : button;
+  }
 }

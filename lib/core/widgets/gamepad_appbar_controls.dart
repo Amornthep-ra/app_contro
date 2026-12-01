@@ -745,7 +745,7 @@ class GamepadAppBarBackButton extends StatelessWidget {
         key: buttonKey,
         label: 'Back',
         asset: AppAssets.controlBack,
-        fallback: Icons.chevron_left_rounded,
+        fallback: Icons.arrow_back_rounded,
         onTap: onPressed,
       );
     }
