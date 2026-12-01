@@ -1,4 +1,4 @@
-# UI Handoff — PB Controller (updated 2026-12-01, clean style on main: Home, BLE, PIN, control toolbar, notices, Speed panel, Gamepad mode, Settings)
+# UI Handoff — PB Controller (updated 2026-12-01, clean style on main: Home, BLE, PIN, control toolbar, notices, Speed panel, Gamepad mode, Settings, Edit layout)
 
 > **สรุปสั้น (ไทย) — ประวัติช่วง PR #2 (ธีม Lavender ที่ตอนนี้กำลังเปลี่ยนเป็น clean):** ปรับ UI ทั้งแอปเป็นธีม "Lavender Glass" แล้ว 5 ส่วน คือ Splash, หน้า Home, หน้า BLE Connection, หน้า Controller (4 BTN / 8 BTN / Joystick) และ **BLE status sheet** (แผ่นที่เปิดจากปุ่ม Bluetooth บน toolbar)
 > รอบก่อน: แผงความเร็ว 4/8 BTN ลอยใต้ปุ่ม Speed, หน้า Edit layout (ปุ่มเครื่องมือกดได้เต็ม 48px, กริด 24dp ตรงจุด snap, ปุ่มห่างกันอย่างน้อย 6dp)
@@ -11,6 +11,7 @@
 > **ต่อจากนั้นบน `main` (หัวข้อ 12–14):** หน้ากรอก PIN แบบ clean (12) · แถบเครื่องมือหน้า Controller: Back/Settings วงกลม, Start/Stop แคปซูล `▶ Start`/`■ Stop`, ป้ายตัวเลขสีเทา, แจ้งเตือนการ์ดขาวใต้แถบพร้อมข้อความภาษาง่าย, ลบป้าย "Tap Start to drive" ใต้แถบ (13) · แผง Speed ร่วม 4 BTN/8 BTN: Lo/Med/Hi = 25/50/100 + slider Drive/Turn, ค่าความเร็วเดียวกันทั้งสองหน้า, 4 BTN ส่ง lx/rx และ 8 BTN ส่งปุ่มระดับ (14) · ต่อมา: ปุ่ม −/+ ปรับทีละ 1 (เดิม 5) และแผง Speed อยู่กลางแถบเครื่องมือเมื่อเริ่มใต้ปุ่ม Speed ไม่พอดี จึงอยู่ตำแหน่งเดียวกันไม่ว่าหันกล้องหน้าไปฝั่งไหน (14)
 > **รวม 4 BTN + 8 BTN เป็นโหมด Gamepad (หัวข้อ 15, อยู่บน `main` แล้ว):** หน้าเดียว `GamepadPage(variant: four | eight)`; Settings เหลือ Gamepad (เลือก `4 buttons` / `8 buttons`) กับ Joystick; packet, button ID, ข้อความ CMD และค่าที่บันทึกของผู้ใช้เหมือนเดิมทั้งหมด; ภาพก่อน/หลังตรงกันทุก pixel · test ผ่าน 616 ตัว
 > **หน้า Settings แบบ clean (หัวข้อ 16):** แถบหัวแบบหน้า BLE, หัวข้อสีเทา, การ์ดโหมดมีคำอธิบายสั้นๆ และปุ่ม `4 buttons | 8 buttons` แบบ Lo/Med/Hi, Edit layout / Saved layouts เป็น `CleanNavRow`; ไม่มีรูปแมว/เท้าแมวแล้ว · คำอธิบายใช้คำง่าย ไม่มีศัพท์คอมพิวเตอร์ ("Hold a button to drive.", "− / + to change size") · test ผ่าน 616 ตัว
+> **หน้า Edit layout แบบ clean (หัวข้อ 17):** แถบเครื่องมือเป็นวงกลมขาว + `✓ Done` แคปซูลสีเข้ม แบ่งกลุ่ม [Done] [Buttons] [Lock − +] [Grid] [Undo Redo] [Reset Delete] · Reset ถามก่อน · คำแนะนำด้านบนการ์ดขาว คำง่าย และจางหายตอนลากปุ่ม · ปุ่มที่เลือกมีวงสีเข้มทึบแทนแสงฟ้า neon · test ผ่าน 631 ตัว
 > **วิธีทำงานตอนนี้:** ทำบน branch สั้นจาก `main` → commit → เจ้าของสั่ง "Merge, push, ลบ" → fast-forward เข้า `main`, push `origin main`, ลบ branch (PR #2 เป็นประวัติเก่า ดูหัวข้อ 0) · กฎทั้งหมดอยู่ใน `CLAUDE.md` ที่ root (ทุก session/subagent อ่านเอง) · subagent เลือก model ตามงาน: Sonnet 5.5 งานทั่วไป, Opus 5.5 review/ลงมือทำ, Fable 5.2 เฉพาะงานยากเสี่ยงสูง · ก่อนขอ merge ให้ subagent ใหม่ review diff ก่อน
 > **สำคัญ:** `main` ยังไม่มี 27 commits สุดท้ายของ PR #2 (LineSonic Lavender, ระยะปุ่ม 4dp, editor leftovers, backend fix 2 ข้อ) — เจ้าของเลือกว่า LineSonic จะทำใหม่เป็น clean ภายหลัง ส่วนที่เหลือยังไม่ได้ port (ดูหัวข้อ 0)
 > **กฎจากเจ้าของ:** ห้ามแก้อะไรที่กระทบ Arduino Library (ดูหัวข้อ 0)
@@ -23,7 +24,7 @@
 |---|---|
 | Working branch | **`main`** (= `origin/main`, `99cb5cc` on 2026-12-01). Work on a short branch from `main`, commit, then on the owner's "Merge, push, ลบ": fast-forward into `main`, `git push origin main`, delete the branch. The short branch is never pushed. |
 | Rules file | `CLAUDE.md` at the repo root: every session and subagent loads it (owner rules, workflow, line endings, which model to use for subagents). Keep it short; details stay in this handoff. |
-| Tests | `flutter test` → 616 passing (12 skipped); `flutter analyze lib test` → no issues |
+| Tests | `flutter test` → 631 passing (12 skipped); `flutter analyze lib test` → no issues |
 | Flutter used | Owner's PC: 3.44.0 stable at `C:/flutter` (since section 11 work); cloud sessions used 3.47.9. `pubspec.lock` needs Flutter ≥ 3.44 |
 | PR #2 | Still open (`claude/admiring-tesla-o410lj` → `release/2.1.0-android`), history only: `main` already has its work up to `a2d6d12`; its last 27 commits are being ported or skipped one by one ("State on `main`" below). Do not push new work there. |
 | Old branches | `claude/home-lavender-glass`, `claude/quirky-albattani-uads8u`, `claude/clever-johnson-5fxeqr`: old copies, do not use. |
@@ -75,10 +76,10 @@
   - LineSonic Lavender commits stay skipped, but three are fixes to redo in the clean LineSonic: `388ea4a` (PID step cards painted a band across the screen), `3727f6c` (Undo after deleting a step, confirm before overwriting a preset), `492d29d` (Save preset field disposed before its dialog closed).
 
 ### Suggested next steps
-1. **Owner device test** on the phone of everything since section 11 that is "Not yet verified": Home → Scan devices → connect → back to Home; the BLE sheet; the PIN dialog with the keyboard; the control toolbar and notices; Speed panel −/+ (step 1) and its centring with the camera on either side; Gamepad 4 / 8 buttons ↔ Joystick in Settings, switching while driving, each layout keeping its arrangement; the new Settings page. Older device checks (sections 7, 9, 10) are still open too.
+1. **Owner device test** on the phone of everything since section 11 that is "Not yet verified": Home → Scan devices → connect → back to Home; the BLE sheet; the PIN dialog with the keyboard; the control toolbar and notices; the Edit layout toolbar, Reset dialog, tip and selection ring (section 17); Speed panel −/+ (step 1) and its centring with the camera on either side; Gamepad 4 / 8 buttons ↔ Joystick in Settings, switching while driving, each layout keeping its arrangement; the new Settings page. Older device checks (sections 7, 9, 10) are still open too.
 2. Port the PR #2 leftovers (spacing `4b8276d`, then the editor commits), each reviewed and approved first.
-3. Move the rest to the clean style: the Buttons sheet (`gamepad_controls_sheet.dart`), the layout editor toolbar and hint (`gamepad_edit_toolbar.dart`, `gamepad_edit_hint.dart`), the Saved layouts dialog (`control_preset_dialog.dart`), then LineSonic (render → review → plan → phases; redo the three LineSonic fixes listed above). Delete `lavender_glass.dart` and the unused `assets/` images (`AppAssets.settings*`, cat Back) once nothing uses them.
-4. **Layout editor leftovers** the owner has not picked yet (section 6, "Layout editor — not done"): group the edit toolbar, 12 px top edge, even 4 buttons default spacing.
+3. Move the rest to the clean style: the Buttons sheet (`gamepad_controls_sheet.dart`, opened from Edit layout), the Saved layouts dialog (`control_preset_dialog.dart`), then LineSonic (render → review → plan → phases; redo the three LineSonic fixes listed above). Delete `lavender_glass.dart` and the unused `assets/` images (`AppAssets.settings*`, cat Back) once nothing uses them.
+4. **Layout editor leftovers** the owner has not picked yet (section 6, "Layout editor — not done"): 12 px top edge (owner said "later" in section 17: it changes saved layouts), even 4 buttons default spacing.
 5. Candidates to make the same in both Gamepad layouts (section 15, "Kept per layout"), only with the owner's OK.
 
 ### How the owner likes to work
@@ -206,7 +207,7 @@ Files: `lib/features/gamepad/gamepad_page.dart` (4 BTN and 8 BTN, now the Gamepa
 - Layout editor spacing: each edit tool takes taps over its whole 48 px slot; the grid is a square `GamepadEditMetrics.gridStep` (24 dp) drawn by `GamepadEditGrid` over exactly the box controls snap in (`snapToGrid`, from the pad's top-left); `GamepadEditMetrics.crowdsNeighbour` keeps `minControlGap` (6 dp) between touch areas but always lets already-closer controls move apart (the Joystick's default face buttons are ~1 dp apart). Tests: `test/gamepad_edit_layout_test.dart`.
 
 ### Layout editor — not done (owner has not picked these yet)
-- Group the edit toolbar: [Done] | [Lock − +] | [Grid] | [Undo Redo] | [Reset Delete], 8 px inside a group, 16 px between groups (needs a group-gap option in `GamepadCenteredToolbar` / `GamepadToolbarLayout.calculate`). Reset sits next to Redo today and wipes the layout without asking (Undo can bring it back). Optional "Done" text label.
+- ~~Group the edit toolbar~~: done in section 17 (with "Done" label and a Reset confirmation).
 - Top edge: `GamepadEditMetrics.safeTopEdgePad` is 4 px vs 12 px on the other edges, so controls can sit right under the toolbar/hint (and, while driving, under the floating speed panel). Proposed: 12 px, clamp saved layouts on load for 4/8 BTN.
 - 4 BTN default spacing is uneven (914×411: ↑↓ 15 px apart vs ←→ 30 px; 640×360: 22.5 vs 13.6).
 
@@ -422,3 +423,22 @@ Owner approved "ตามที่แนะนำ" (S1 grey-disc Back like the B
 - Removed from the page: `lavender_glass` import, cat Back image, paws, `_CatSettingsTile`, `_SettingsSection`, `_SettingsHeader`. The `AppAssets.settings*` images are no longer used by any page (left in `assets/` for now).
 - Tests: `control_mode_settings_responsive_test.dart` now also checks 48 px Back / mode rows / layout rows and level cards at 5 sizes x 3 text scales; `widget_test.dart` follows the new labels.
 - Not yet verified on a real device.
+
+---
+
+## 17. Edit layout (layout editor) — DONE (clean style)
+
+Owner approved "ตามที่แนะนำ" (E1–E4; D1 Done keeps its word, D2 Reset asks, D3 12 px top edge later, D4 no layout name on the page). Branch `edit-layout-clean`, one commit each: `8c49562` (E1), `2a19094` (E2), `12a5cb6` (E3), `3945a29` (E4); after the branch review (Opus subagent): `352e5dd` (tip came back only after a drag ended normally: a drag cut off by Lock or Done kept it hidden; now Done, Lock and Delete clear the drag state) and `fd4646d` (Reset question fits Joystick).
+
+- Before (rendered 800×360, 914×411, 640×360, text ×1 and ×2): ten violet glass pills (36 px tall, 52–79 px wide by screen) with seven icon colours and no words, Done a tick like the rest, Reset next to Redo with no question; Grid off looked like on; disabled tools almost invisible (35 % ink × 0.5); the tip was Lavender, 12.5 px, "Tap a control to select it · Long-press a tool to see its name", and covered the top 36 px of the pad (y 62–96 at 800×360, touching ↑'s selection); the selected control glowed neon cyan `#00F0FF` (≈ 1.3:1 on the canvas) with a dashed cyan circle, almost invisible on Joystick.
+- Now:
+  - **Toolbar** (`gamepad_edit_toolbar.dart`): `GamepadEditDoneButton` = ink capsule "✓ Done" (48 px ✓ circle when narrow); `GamepadEditToolButton` = 44 px white disc, hairline, ink icon, 48 px slot taking taps over the whole slot; Delete red; active (Grid on, locked) = ink ring on grey; disabled = `inkMuted`. Groups [Done] [Buttons] [Lock − +] [Grid] [Undo Redo] [Reset Delete], gaps `roomyGaps` 6 / 16 px, else `tightGaps` 4 / 10 px, else Done drops its word. Fits one row with the word at 640×360 (Roboto), at text ×2 the ✓ only. Slot height comes from `GamepadToolbarLayout.calculate` as before, so the editor pad still equals the driving pad. `GamepadToolIconPill` removed.
+  - **Reset** asks: "Put everything back?" / "Everything goes back to where it started.", red Reset + Cancel (`showCleanConfirmDialog`). Undo still works after.
+  - **Tip** (`gamepad_edit_hint.dart`): white card, hairline, grey icon, 13 px ink text; "Tap a button to pick it." (Joystick: "Tap a joystick or button to pick it."), then "Drag to move it. Tap − or + to change size."; fades out while a control is dragged (Gamepad `_editDragging`, Joystick `_dragCount > 0`). 227–313 px wide instead of 400 px.
+  - **Selection** (`GamepadEditSelectionVisual`): solid 2.5 px ink ring (`GamepadTouchAreaOutline`) on the control's whole box, outside the 1.03 selected scale, on both pages; no shadow (a box shadow greyed the control under it). Warnings keep the red glow / ring. The dashed painter is gone.
+- Unchanged: tool order, tooltips and semantics labels, sizes and behaviour of every tool, the pad, the grid, the Arduino-facing data.
+- Tests: `gamepad_toolbar_responsive_test.dart` (groups and gaps; Done word at 800 and 640, ✓ at 640 text ×2), `gamepad_edit_layout_test.dart` (Reset asks; Cancel keeps; sheet Done scoped to the sheet), `control_chrome_test.dart` (new words, tip fades while dragging and comes back after a drag cut off by Lock or Done), `widget_test.dart` (ink ring, red warning).
+- Known limit: below about 546 px of toolbar width (smaller than the 640×360 minimum) the row would overflow; the old toolbar also stopped at 48 px slots.
+- Still Lavender in the editor: the Buttons sheet it opens (next candidate).
+- Not yet verified on a real device.
+
