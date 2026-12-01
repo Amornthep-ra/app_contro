@@ -187,11 +187,9 @@ class _GamepadNoticeState extends State<_GamepadNotice>
     _timer?.cancel();
     _timer = Timer(duration, () async {
       if (!mounted) return;
-      if (widget.animate) {
-        await _show.reverse();
-        // Shown again while it was leaving: stay.
-        if (!mounted || _timer?.isActive == true) return;
-      }
+      // Shown again while sliding out: restart() turns the slide around,
+      // which cancels this reverse, so onDone is not reached.
+      if (widget.animate) await _show.reverse();
       widget.onDone();
     });
   }

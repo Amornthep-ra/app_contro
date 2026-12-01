@@ -312,6 +312,8 @@ mixin ControlPageMixin<T extends StatefulWidget> on State<T> {
   void showStartFirstNotice() {
     // A light tap felt in the hand: "not yet".
     HapticFeedback.lightImpact();
+    // Start is already on its way: nothing to point at.
+    if (startInProgress) return;
     if (BleManager.instance.isConnected) {
       showGamepadTopNotice(
         context,

@@ -1,6 +1,8 @@
 // The ring that points at Start or Bluetooth after a tap on the locked
 // pad: shows for about a second, never takes touches, never moves the
 // control, and rings the right control for the connection state.
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -24,12 +26,13 @@ void main() {
     Future<int Function()> pumpRing(
       WidgetTester tester, {
       bool noAnimations = false,
+      Size screen = const Size(800, 600),
     }) async {
       var taps = 0;
       await tester.pumpWidget(
         MaterialApp(
           home: MediaQuery(
-            data: MediaQueryData(disableAnimations: noAnimations),
+            data: MediaQueryData(size: screen, disableAnimations: noAnimations),
             child: Scaffold(
               body: Center(
                 child: ControlAttentionRing(
@@ -98,6 +101,32 @@ void main() {
       expect(_ring, findsNothing);
     });
 
+    testWidgets('a new screen size drops the ring', (tester) async {
+      await pumpRing(tester);
+      signal.ping();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(_ring, findsOneWidget);
+      await pumpRing(tester, screen: const Size(600, 800));
+      await tester.pump();
+      expect(_ring, findsNothing);
+      await tester.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('leaving while the ring shows leaves nothing behind', (
+      tester,
+    ) async {
+      await pumpRing(tester);
+      signal.ping();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pumpWidget(const MaterialApp(home: SizedBox()));
+      await tester.pump();
+      expect(_ring, findsNothing);
+      expect(tester.takeException(), isNull);
+      await tester.pump(const Duration(seconds: 1));
+    });
+
     testWidgets('a second ping starts it again', (tester) async {
       await pumpRing(tester);
       signal.ping();
@@ -156,6 +185,38 @@ void main() {
       '8 BTN': () => const GamepadPage(variant: GamepadVariant.eight),
       'Joystick': () => const JoystickPage(),
     };
+
+    testWidgets('while Start is on its way, a locked tap points at nothing', (
+      tester,
+    ) async {
+      BleManager.instance.debugPresentConnectionForTesting(
+        status: BleConnectionStatus.connected,
+        connected: true,
+        deviceName: 'PB-Robot',
+      );
+      addTearDown(
+        () => BleManager.instance.debugPresentConnectionForTesting(
+          status: BleConnectionStatus.disconnected,
+          connected: null,
+        ),
+      );
+      final pending = Completer<int?>();
+      await mount(
+        tester,
+        GamepadPage(
+          variant: GamepadVariant.eight,
+          acquireControl: () => pending.future,
+        ),
+      );
+      await tester.tap(find.byType(ControlStartStopButton));
+      await tester.pump();
+      await lockedTap(tester);
+      expect(find.text('Tap Start to drive.'), findsNothing);
+      expect(_ring, findsNothing);
+      pending.complete(null);
+      await tester.pump();
+      await unmount(tester);
+    });
 
     for (final page in pages.entries) {
       testWidgets('${page.key}: no robot, the Bluetooth badge rings', (

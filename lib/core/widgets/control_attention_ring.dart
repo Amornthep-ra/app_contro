@@ -132,7 +132,21 @@ class _ControlAttentionRingState extends State<ControlAttentionRing>
   }
 
   @override
-  Widget build(BuildContext context) => widget.child;
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // The screen changed size (turned, window resized): the ring's spot is
+    // no longer the control's.
+    _stillTimer?.cancel();
+    _still = false;
+    _ring.stop();
+    _removeEntry();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    MediaQuery.sizeOf(context); // rebuild and drop the ring on a new size
+    return widget.child;
+  }
 }
 
 class _AttentionRingPainter extends CustomPainter {

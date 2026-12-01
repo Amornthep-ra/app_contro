@@ -409,6 +409,37 @@ void main() {
     await unmount(tester);
   });
 
+  // Shown again while sliding out: the card turns round and stays.
+  testWidgets('the same notice again while it slides out stays up', (
+    tester,
+  ) async {
+    await mount(tester, const GamepadPage(variant: GamepadVariant.four));
+    final context = tester.element(find.byType(GamepadPage));
+    void show() => showGamepadTopNotice(
+      context,
+      message: 'Hello robot.',
+      duration: const Duration(seconds: 2),
+      style: GamepadNoticeStyle.info,
+    );
+    show();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 1000));
+    await tester.pump(const Duration(milliseconds: 1000));
+    await tester.pump(const Duration(milliseconds: 100)); // sliding out
+    expect(noticeOpacity(tester), lessThan(1));
+    show();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Hello robot.'), findsOneWidget);
+    expect(noticeOpacity(tester), 1);
+    await tester.pump(const Duration(milliseconds: 1500));
+    expect(find.text('Hello robot.'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Hello robot.'), findsNothing);
+    await unmount(tester);
+  });
+
   testWidgets('Start takes the hint away at once', (tester) async {
     presentConnected();
     await mount(tester, const GamepadPage(variant: GamepadVariant.four));
