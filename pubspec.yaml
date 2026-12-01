@@ -63,11 +63,11 @@ flutter_native_splash:
   android: true
   ios: true
   web: false
-  # Plain dark: the power-on animation (PowerOnSplash) starts on this.
-  color: "#03080B"
+  # Plain navy: the first frame of the startup animation (PowerOnSplash).
+  color: "#0B1626"
 
   android_12:
-    color: "#03080B"
+    color: "#0B1626"
     # Android 12+ always draws an icon here, the launcher icon unless one is
     # given: a transparent one leaves the screen plain dark.
     image: tool/splash/android12_blank.png

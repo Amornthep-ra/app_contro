@@ -1,30 +1,14 @@
-import 'dart:convert';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pb_controller/features/splash/power_on_splash.dart';
-
-/// A 1x1 PNG stands in for the artwork.
-final _pixel = MemoryImage(
-  base64Decode(
-    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
-  ),
-);
 
 /// The startup animation plays once and hands over to Home; a tap or
 /// reduced motion skips it.
 void main() {
   Future<void> openSplash(
     WidgetTester tester, {
-    ImageProvider? artwork,
     bool reduceMotion = false,
   }) async {
-    final image = artwork ?? _pixel;
-    if (artwork == null) {
-      await tester.runAsync(
-        () => precacheImage(image, tester.binding.rootElement!),
-      );
-    }
     await tester.pumpWidget(
       MaterialApp(
         builder: (context, child) => MediaQuery(
@@ -34,7 +18,6 @@ void main() {
           child: child!,
         ),
         home: PowerOnSplash(
-          artwork: image,
           nextRoute: () =>
               fadeToPage(const Scaffold(body: Text('Home')), name: '/'),
         ),
@@ -43,7 +26,7 @@ void main() {
     await tester.pump();
   }
 
-  testWidgets('plays for 2.6 s, then fades into Home', (tester) async {
+  testWidgets('plays for 2 s, then fades into Home', (tester) async {
     await openSplash(tester);
     expect(
       find.byWidgetPredicate(
@@ -52,11 +35,11 @@ void main() {
       findsOneWidget,
     );
 
-    await tester.pump(const Duration(milliseconds: 2000));
+    await tester.pump(const Duration(milliseconds: 1600));
     expect(find.text('Home'), findsNothing);
 
-    await tester.pump(const Duration(milliseconds: 700));
-    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 200));
     await tester.pumpAndSettle();
     expect(find.text('Home'), findsOneWidget);
     expect(find.byType(PowerOnSplash), findsNothing);
@@ -78,15 +61,23 @@ void main() {
     expect(find.text('Home'), findsOneWidget);
   });
 
-  testWidgets('artwork that cannot load does not hold up the app', (
-    tester,
-  ) async {
-    await openSplash(tester, artwork: const AssetImage('missing.png'));
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 200)),
-    );
-    await tester.pumpAndSettle();
+  test('the scene follows the timeline and ends still', () {
+    final start = PowerOnScene.at(0);
+    expect(start.pbOpacity, 0);
+    expect(start.wordOpacity, 0);
 
-    expect(find.text('Home'), findsOneWidget);
+    // The D-pad is pressed at 0.99 s and back by 1.17 s.
+    expect(PowerOnScene.at(.99).padScale, closeTo(.975, 1e-6));
+    expect(PowerOnScene.at(1.17).padScale, closeTo(1, 1e-6));
+
+    // From 1.65 s every frame is the final one.
+    for (final t in [1.65, 1.8, 2.0]) {
+      final s = PowerOnScene.at(t);
+      expect(s.pbOpacity, closeTo(1, 1e-6));
+      expect(s.wordOpacity, closeTo(1, 1e-6));
+      expect(s.pbScale, closeTo(1, 1e-6));
+      expect(s.tracking, closeTo(0, 1e-6));
+      expect(s.sweepAlpha, closeTo(0, 1e-6));
+    }
   });
 }
