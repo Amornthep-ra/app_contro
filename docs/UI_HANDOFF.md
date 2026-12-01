@@ -75,7 +75,7 @@
 ### Suggested next steps
 0. Owner device test of section 11 (Home → Scan devices → connect → back to Home; Manage connection; the sheet on all controller pages and LineSonic, portrait and landscape).
 0. Port the PR #2 leftovers above: spacing, then editor (backend done).
-0. Move the next pages to the clean style with the shared widgets: Controller chrome left (speed panels, Settings page, Buttons sheet, editor toolbar; the play toolbar is done, section 13), LineSonic (PIN dialog done, section 12); then delete `lavender_glass.dart` once nothing imports it.
+0. Move the next pages to the clean style with the shared widgets: Controller chrome left (Settings page, Buttons sheet, editor toolbar; the play toolbar and Speed panel are done, sections 13-14), LineSonic (PIN dialog done, section 12); then delete `lavender_glass.dart` once nothing imports it.
 1. **Owner re-test on the phone** of section 9 and the BLE status sheet (section 7), Android and iOS (the iOS sheet path uses `showCupertinoModalPopup`). The owner has a device checklist artifact (65 checks, copyable report).
 2. Owner re-test of section 10 on the phone (Buttons sheet on all modes, selecting/moving Joystick buttons, Settings → other mode → Edit layout).
 3. **Layout editor leftovers** the owner did not pick yet (section 6, "Layout editor — not done"): group the edit toolbar, 12 px top edge, even 4 BTN default spacing.
@@ -352,4 +352,19 @@ Owner approved "ตามที่แนะนำ" (clean Back/Settings, Start/S
 - Unchanged: packets, speed buttons 9/10/11, telemetry text, Start/Stop semantics ("Start control", "Emergency Stop", "Starting control"), tooltips, Back stopping control, pad cat artwork, the "Tap Start to drive" notice on a locked tap.
 - Tests: `control_start_stop_test.dart` (capsule, 24 px gap, word vs ▶ by width, one row + 48 px at 800 and 640), `control_speed_panel_test.dart` (Speed level), `widget_test.dart`.
 - Not yet verified on a real device. Still Lavender in the control pages: the speed panels (4 BTN Lo/Med/Hi menu, 8 BTN DRV/TRN), the Settings page, the Buttons sheet, the layout editor toolbar.
+
+---
+
+## 14. Shared Speed panel (4 BTN / 8 BTN) — DONE
+
+Owner approved the mockup ("เริ่มทำเลย"): one panel for both pages, Lo / Med / Hi plus fine sliders, one shared speed. Next idea (not started): merge 4 BTN and 8 BTN into one "Gamepad" mode with "4 buttons" / "8 buttons" presets (owner asked; plan it separately).
+
+- Library check (github.com/Amornthep-ra/PB-BLE): `PB_GetDriveSpeed()` / `PB_GetTurnSpeed()` read LX / RX 0..100 "in 4BTN/8BTN" (README); `PB_GetSpeedLevel()` reads buttons 9/10/11 as 1/2/4; `PB_SpeedFromLevel()` maps 25/50/100. The library does not drive motors: sketches map the 0..100 values themselves. Before this change 4 BTN sent LX/RX = 0 and 8 BTN sent no level button.
+- `lib/core/ui/control_speed.dart`: `ControlSpeed` (drive, turn 0..100), `ControlSpeedLevel` Lo/Med/Hi = 25/50/100 with buttons 9/10/11; the level sent is the one nearest Drive (<=37 Lo, <=75 Med, else Hi); `exactLevel` / `shortLabel` ("Med" or "60"); `ControlSpeedStore` keys `control_drive_speed` / `control_turn_speed`, Med at first, reads 8 BTN's old `gp8_*_speed` once.
+- `lib/core/widgets/control_speed_panel.dart`: one 64 px row, `[Lo|Med|Hi]  Drive (-) slider (+) 50   Turn (-) slider (+) 50`; segments 52x42 in a 48 px box, -/+ 48 px (step 5), sliders 48 px tall; 734 px wide with -/+, 582 px without (below 734 px available); text scale clamped to 1.2. Picking Lo/Med/Hi closes the panel; sliders and -/+ keep it open.
+- Pages: both send LX = Drive, RX = Turn and the nearest level button; toolbar "Speed · Med" / "Speed · 60" (slot measured with "Speed · Med"); 4 BTN CMD pill shows the nearest level; 4 BTN presets save `speed` + `drive` / `turn` and old ones with only `speed` load as 25/25, 50/50, 100/100. Old cat tiles, DRV/TRN switcher and unused `cfgSpeed*` configs removed. `sendControlPacket` test seam on 4 BTN and 8 BTN.
+- Fixed on the way: the open Speed pill's 1.5 px border made "Speed · Med" wrap (border now 1 px open or closed).
+- Tests: `test/control_speed_shared_test.dart` (14), plus updates in `control_chrome_test.dart`, `gamepad_control_toolbar_test.dart`, `control_speed_panel_test.dart`.
+- Note for users of custom sketches: in 4 BTN mode LX/RX are no longer 0 (they carry Drive/Turn as the README says).
+- Not yet verified on a real device (slider drag feel, panel over the pad while driving).
 
