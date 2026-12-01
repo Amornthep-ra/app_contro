@@ -1,4 +1,4 @@
-# UI Handoff — PB Controller (updated 2026-12-01, clean style on main: Home, BLE, PIN, control toolbar, notices, Speed panel, Gamepad mode, Settings, Edit layout)
+# UI Handoff — PB Controller (updated 2026-12-01, clean style on main: Home, BLE, PIN, control toolbar, notices, Speed panel, Gamepad mode, Settings, Edit layout, Saved layouts)
 
 > **สรุปสั้น (ไทย) — ประวัติช่วง PR #2 (ธีม Lavender ที่ตอนนี้กำลังเปลี่ยนเป็น clean):** ปรับ UI ทั้งแอปเป็นธีม "Lavender Glass" แล้ว 5 ส่วน คือ Splash, หน้า Home, หน้า BLE Connection, หน้า Controller (4 BTN / 8 BTN / Joystick) และ **BLE status sheet** (แผ่นที่เปิดจากปุ่ม Bluetooth บน toolbar)
 > รอบก่อน: แผงความเร็ว 4/8 BTN ลอยใต้ปุ่ม Speed, หน้า Edit layout (ปุ่มเครื่องมือกดได้เต็ม 48px, กริด 24dp ตรงจุด snap, ปุ่มห่างกันอย่างน้อย 6dp)
@@ -12,6 +12,7 @@
 > **รวม 4 BTN + 8 BTN เป็นโหมด Gamepad (หัวข้อ 15, อยู่บน `main` แล้ว):** หน้าเดียว `GamepadPage(variant: four | eight)`; Settings เหลือ Gamepad (เลือก `4 buttons` / `8 buttons`) กับ Joystick; packet, button ID, ข้อความ CMD และค่าที่บันทึกของผู้ใช้เหมือนเดิมทั้งหมด; ภาพก่อน/หลังตรงกันทุก pixel · test ผ่าน 616 ตัว
 > **หน้า Settings แบบ clean (หัวข้อ 16):** แถบหัวแบบหน้า BLE, หัวข้อสีเทา, การ์ดโหมดมีคำอธิบายสั้นๆ และปุ่ม `4 buttons | 8 buttons` แบบ Lo/Med/Hi, Edit layout / Saved layouts เป็น `CleanNavRow`; ไม่มีรูปแมว/เท้าแมวแล้ว · คำอธิบายใช้คำง่าย ไม่มีศัพท์คอมพิวเตอร์ ("Hold a button to drive.", "− / + to change size") · test ผ่าน 616 ตัว
 > **หน้า Edit layout แบบ clean (หัวข้อ 17):** แถบเครื่องมือเป็นวงกลมขาว + `✓ Done` แคปซูลสีเข้ม แบ่งกลุ่ม [Done] [Buttons] [Lock − +] [Grid] [Undo Redo] [Reset Delete] · Reset ถามก่อน · คำแนะนำด้านบนการ์ดขาว คำง่าย และจางหายตอนลากปุ่ม · ปุ่มที่เลือกมีวงสีเข้มทึบแทนแสงฟ้า neon · test ผ่าน 631 ตัว
+> **หน้า Saved layouts แบบ clean (หัวข้อ 18):** การ์ดขาว หัวข้อ "Saved layouts" ตรงกับปุ่มใน Settings · แต่ละช่องเป็นแถว เลข + ชื่อ ("Empty" ถ้าว่าง) + ปุ่มมีคำ Use / Save here / Delete (ช่องว่าง = Save) กดได้เต็ม 48 px ทุกจอ · Delete ถามก่อน · หน้าใส่ชื่อ "Name this layout" ไม่ขึ้นสีแดงก่อนพิมพ์ และอยู่เหนือคีย์บอร์ดตอนถือแนวนอน (เป็นแถวเดียวแบบหน้า PIN) · test ผ่าน 642 ตัว
 > **วิธีทำงานตอนนี้:** ทำบน branch สั้นจาก `main` → commit → เจ้าของสั่ง "Merge, push, ลบ" → fast-forward เข้า `main`, push `origin main`, ลบ branch (PR #2 เป็นประวัติเก่า ดูหัวข้อ 0) · กฎทั้งหมดอยู่ใน `CLAUDE.md` ที่ root (ทุก session/subagent อ่านเอง) · subagent เลือก model ตามงาน: Sonnet 5.5 งานทั่วไป, Opus 5.5 review/ลงมือทำ, Fable 5.2 เฉพาะงานยากเสี่ยงสูง · ก่อนขอ merge ให้ subagent ใหม่ review diff ก่อน
 > **สำคัญ:** `main` ยังไม่มี 27 commits สุดท้ายของ PR #2 (LineSonic Lavender, ระยะปุ่ม 4dp, editor leftovers, backend fix 2 ข้อ) — เจ้าของเลือกว่า LineSonic จะทำใหม่เป็น clean ภายหลัง ส่วนที่เหลือยังไม่ได้ port (ดูหัวข้อ 0)
 > **กฎจากเจ้าของ:** ห้ามแก้อะไรที่กระทบ Arduino Library (ดูหัวข้อ 0)
@@ -25,7 +26,7 @@
 | Working branch | **`main`** (= `origin/main`, `99cb5cc` on 2026-12-01). Work on a short branch from `main`, commit, then on the owner's "Merge, push, ลบ": fast-forward into `main`, `git push origin main`, delete the branch. The short branch is never pushed. |
 | Rules file | `CLAUDE.md` at the repo root: every session and subagent loads it (owner rules, workflow, line endings, which model to use for subagents). Keep it short; details stay in this handoff. |
 | Skills | pstack (Lauren Tan's skills) is installed on the owner's PC since 2026-12-01; here its skills run only when the owner types them. See "pstack skills" in section 1. |
-| Tests | `flutter test` → 631 passing (12 skipped); `flutter analyze lib test` → no issues |
+| Tests | `flutter test` → 642 passing (12 skipped); `flutter analyze lib test` → no issues |
 | Flutter used | Owner's PC: 3.44.0 stable at `C:/flutter` (since section 11 work); cloud sessions used 3.47.9. `pubspec.lock` needs Flutter ≥ 3.44 |
 | PR #2 | Still open (`claude/admiring-tesla-o410lj` → `release/2.1.0-android`), history only: `main` already has its work up to `a2d6d12`; its last 27 commits are being ported or skipped one by one ("State on `main`" below). Do not push new work there. |
 | Old branches | `claude/home-lavender-glass`, `claude/quirky-albattani-uads8u`, `claude/clever-johnson-5fxeqr`: old copies, do not use. |
@@ -79,7 +80,7 @@
 ### Suggested next steps
 1. **Owner device test** on the phone of everything since section 11 that is "Not yet verified": Home → Scan devices → connect → back to Home; the BLE sheet; the PIN dialog with the keyboard; the control toolbar and notices; the Edit layout toolbar, Reset dialog, tip and selection ring (section 17); Speed panel −/+ (step 1) and its centring with the camera on either side; Gamepad 4 / 8 buttons ↔ Joystick in Settings, switching while driving, each layout keeping its arrangement; the new Settings page. Older device checks (sections 7, 9, 10) are still open too.
 2. Port the PR #2 leftovers (spacing `4b8276d`, then the editor commits), each reviewed and approved first.
-3. Move the rest to the clean style: the Buttons sheet (`gamepad_controls_sheet.dart`, opened from Edit layout), the Saved layouts dialog (`control_preset_dialog.dart`), then LineSonic (render → review → plan → phases; redo the three LineSonic fixes listed above). Delete `lavender_glass.dart` and the unused `assets/` images (`AppAssets.settings*`, cat Back) once nothing uses them.
+3. Move the rest to the clean style: the Buttons sheet (`gamepad_controls_sheet.dart`, opened from Edit layout; it is the last user of `cat_glass_popup.dart`), then LineSonic (render → review → plan → phases; redo the three LineSonic fixes listed above). Delete `lavender_glass.dart` and the unused `assets/` images (`AppAssets.settings*`, cat Back) once nothing uses them.
 4. **Layout editor leftovers** the owner has not picked yet (section 6, "Layout editor — not done"): 12 px top edge (owner said "later" in section 17: it changes saved layouts), even 4 buttons default spacing.
 5. Candidates to make the same in both Gamepad layouts (section 15, "Kept per layout"), only with the owner's OK.
 
@@ -330,7 +331,8 @@ Owner approved the plan "ตามที่แนะนำ" (round sizes to the 
 ### Trade-offs / notes
 - Landscape sheet at 800×360: the status with the robot is ~10 px taller than the old orb header and "ROBOTS NEARBY" adds a label, so about 1.5 robot rows show before scrolling (was ~2.5). Options if the owner wants more: hide the section label in the sheet, or a 1-line hint.
 - Under `flutter test` the modal bottom sheet shows a brown full-height layer behind the sheet in renders; it is the same before and after (harness artefact, not seen on devices so far).
-- Line endings: `core.autocrlf=true` here, and git blobs are mixed (many Dart files CRLF, others LF). Before committing, make each file match its HEAD blob (CRLF if `git cat-file -p HEAD:<file>` has ``, else LF; new files LF) and stage with `git -c core.autocrlf=false add <file>`; check `git diff --cached --stat` is small. A plain `git add` after `sed -i` or a mixed file can rewrite every line.
+- Line endings: `core.autocrlf=true` here, and git blobs are mixed (many Dart files CRLF, others LF). Before committing, make each file match its HEAD blob (CRLF if `git cat-file -p HEAD:<file>` has `
+`, else LF; new files LF) and stage with `git -c core.autocrlf=false add <file>`; check `git diff --cached --stat` is small. A plain `git add` after `sed -i` or a mixed file can rewrite every line.
 
 ### Not yet verified on a real device
 All of section 11: the scan-on-open flow with the Bluetooth-off dialog, auto return after PIN, the sheet in landscape on the owner's phone, iOS.
@@ -452,3 +454,19 @@ Owner approved "ตามที่แนะนำ" (E1–E4; D1 Done keeps its w
 - Still Lavender in the editor: the Buttons sheet it opens (next candidate).
 - Not yet verified on a real device.
 
+---
+
+## 18. Saved layouts (dialog + name dialog) — DONE (clean style)
+
+Owner approved "ตามที่แนะนำ" (D1 words Use / Save here / Delete, D2 Delete asks, D3 keep a centred dialog). Branch `saved-layouts-clean`: `80aea29` (dialog), `de1b74f` (name dialog + words), `f3a0e08` (Delete asks), `5bb6b74` (keyboard), `0df131c` (tests), `82d7a98` (fixes from the Opus branch review: one action at a time so two quick Use taps cannot close the control page, plainer words, name dialog cannot get stuck).
+
+- Before (rendered 800×360, 914×411, 640×360, 411×914, 1280×800, text ×1 / ×2): Lavender glass, title "Presets" while Settings says "Saved layouts"; below 600 px of height (every phone held sideways) Load / Replace / Save / Clear were 24×22 px icons with no words; Saved / Empty pills in 8 px text; text ×2 overflowed 19 px; 3.5 of 5 slots showed; Clear deleted at once; "Rename Preset" showed red "Enter a preset name…" before typing and the keyboard covered the field and Save sideways (field y 142–190, keyboard from y 160 at 800×360).
+- Now:
+  - **Dialog** (`control_preset_dialog.dart`): ink 32 % backdrop, white card (max 560 px), header = `CleanIconWell(bookmarks)` + "Saved layouts" (+ "Save your buttons. Use them again later." when the dialog is 480 px+ tall) + `Close`. Rows: number in a 32 px circle (ink when saved), name or grey "Empty", word pills Use (ink) / Save here / Delete (red word); an empty slot has Save (ink). Pills are 40 px drawn in a 48 px tap slot. One line from 440 px × text scale, else buttons go under the name (portrait, text ×2). The list scrolls; sideways it shows 4.5 rows. Only Use shows a spinner; one action at a time in the whole dialog. Words in `ControlPresetText`.
+  - **Name dialog** (`layout_name_dialog.dart`, `showLayoutNameDialog`; the old `showCatPresetNameDialog` is gone): "Name this layout", hint "For example: Race day", helper "Letters, numbers and spaces.", 24 letters max, Cancel / Save pills; Save waits for a name; errors only after typing: "Type a name.", "Use only letters, numbers, spaces, - and _.", "Add a letter or number.". It sits above the keyboard; under 230 px of room it is one row (field with "Name this layout" as hint, Cancel, Save), the field keeps focus across the switch (GlobalKey), as the PIN dialog does.
+  - **Delete** asks: "Delete this layout?" / "\"<name>\" will be deleted. You cannot get it back.", red Delete + Cancel (`showCleanConfirmDialog`).
+  - A saved layout without a stored name (older app) shows "Layout N" (was "Preset N").
+- Unchanged: what is saved and where (`gp4_preset_N`, `gp8_preset_N`, `joy_preset_N`, same JSON), five slots, the name rules, the flows from the toolbar and from Settings.
+- Tests: `saved_layouts_dialog_test.dart` (5 sizes × text ×1 / ×2: every button ≥ 48 px, no overflow, all slots reachable; 4 slots show sideways; name field / Cancel / Save above the keyboard and ≥ 48 px; focus kept; two quick Use taps), `control_preset_slots_test.dart` (Delete asks, Cancel keeps), `widget_test.dart` (dialog flow, name dialog waits for typing). Renders: `build/presets_review/before` and `after` (not committed).
+- Found while rendering, not fixed: with the keyboard up at 640×360 and text ×2 the Gamepad pad behind the dialog throws "BoxConstraints has NaN" in `CircularHoldDetector` (`gamepad_components.dart:764`) when the page gets about 160 px tall. Same before this branch; the dialog itself is fine.
+- Not yet verified on a real device.
