@@ -441,6 +441,34 @@ void main() {
     await unmount(tester);
   });
 
+  testWidgets('a locked tap gives one light haptic', (tester) async {
+    await mount(tester, const GamepadPage(variant: GamepadVariant.four));
+    final haptics = <Object?>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'HapticFeedback.vibrate') {
+          haptics.add(call.arguments);
+        }
+        return null;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      ),
+    );
+    await tester.tap(
+      find.byKey(const ValueKey('control-locked-tap')),
+      warnIfMissed: false,
+    );
+    await tester.pump();
+    expect(haptics, ['HapticFeedbackType.lightImpact']);
+    await tester.pump(const Duration(seconds: 1));
+    await unmount(tester);
+  });
+
   test('long notices stay 5 s, short ones 3 s', () {
     expect(
       gamepadNoticeDuration('Tap Start to drive.'),

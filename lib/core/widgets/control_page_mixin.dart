@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../ble/ble_connection_coordinator.dart';
@@ -309,6 +310,8 @@ mixin ControlPageMixin<T extends StatefulWidget> on State<T> {
   /// connected that is Start; without one it is Bluetooth (Start would
   /// only fail with the same words).
   void showStartFirstNotice() {
+    // A light tap felt in the hand: "not yet".
+    HapticFeedback.lightImpact();
     if (BleManager.instance.isConnected) {
       showGamepadTopNotice(
         context,
