@@ -301,14 +301,18 @@ mixin ControlPageMixin<T extends StatefulWidget> on State<T> {
   static const startHintDuration = Duration(seconds: 2);
 
   /// A tap on the locked pad: says what to do first. With a robot
-  /// connected that is Start; without one it is Bluetooth (Start would
-  /// only fail with the same words).
+  /// connected, or a last robot Start can connect to, that is Start;
+  /// otherwise Bluetooth (Start would only fail with the same words).
   void showStartFirstNotice() {
     // A light tap felt in the hand: "not yet".
     HapticFeedback.lightImpact();
     // Start is already on its way: nothing to point at.
     if (startInProgress) return;
-    if (BleManager.instance.isConnected) {
+    // Start also connects to the last robot by itself, so with one known
+    // the next step is Start, not Bluetooth.
+    final lastRobot =
+        BleConnectionCoordinator.instance.state.lastDeviceId ?? '';
+    if (BleManager.instance.isConnected || lastRobot.isNotEmpty) {
       showGamepadTopNotice(
         context,
         message: 'Tap Start to drive.',

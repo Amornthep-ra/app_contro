@@ -308,9 +308,27 @@ void main() {
     }
 
     for (final page in pages.entries) {
+      testWidgets('${page.key}: no robot but a last one known, Start rings', (
+        tester,
+      ) async {
+        _presentCoordinator((s) => s.copyWith(lastDeviceId: 'AA:BB:CC'));
+        await mount(tester, page.value());
+        await lockedTap(tester);
+        expect(find.text('Tap Start to drive.'), findsOneWidget);
+        expect(
+          tester
+              .getRect(_ring)
+              .contains(tester.getCenter(find.byType(ControlStartStopButton))),
+          isTrue,
+        );
+        await unmount(tester);
+      });
+
       testWidgets('${page.key}: no robot, the Bluetooth badge rings', (
         tester,
       ) async {
+        // No last robot either: only Bluetooth can help.
+        _presentCoordinator((s) => s.copyWith(lastDeviceId: ''));
         await mount(tester, page.value());
         await lockedTap(tester);
         expect(_ring, findsOneWidget);
