@@ -177,6 +177,12 @@ class _JoystickPageState extends State<JoystickPage>
 
   /// Margin the editor keeps between a control and the pad's edge.
   static const double _editEdgePad = 16.0;
+
+  /// Shortest pad side that holds a pressable control inside the editor's
+  /// edge margin: 16 + 48 + 16.
+  static const double _minFitPanelSide =
+      2 * _editEdgePad + GamepadEditMetrics.minTouchDiameter;
+
   static const _presets = ControlPresetStore('joy');
   @override
   bool editMode = false;
@@ -689,7 +695,12 @@ class _JoystickPageState extends State<JoystickPage>
       editMode = !editMode;
       // A drag cut off by Done never ends; the tip must show next time.
       _forgetDrags();
-      if (editMode && _panelSize != null) {
+      // On a pad too short for a control (large text, split screen) the
+      // fitted spots would stack every control on one line: keep the
+      // saved layout and fit only what is drawn.
+      if (editMode &&
+          _panelSize != null &&
+          _panelSize!.shortestSide >= _minFitPanelSide) {
         final defaults = _defaultLayout(_panelSize!, _activeIds);
         // Edit what the pad shows, already fitted to this screen.
         _layout = Map<String, GamepadButtonLayout>.from(
