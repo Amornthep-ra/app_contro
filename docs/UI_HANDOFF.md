@@ -1,16 +1,17 @@
-# UI Handoff — PB Controller (updated 2026-12-01, clean style on main: Home, BLE, PIN, control toolbar, notices, Speed panel)
+# UI Handoff — PB Controller (updated 2026-12-01, clean style on main: Home, BLE, PIN, control toolbar, notices, Speed panel, Gamepad mode, Settings)
 
-> **สรุปสั้น (ไทย):** ปรับ UI ทั้งแอปเป็นธีม "Lavender Glass" แล้ว 5 ส่วน คือ Splash, หน้า Home, หน้า BLE Connection, หน้า Controller (4 BTN / 8 BTN / Joystick) และ **BLE status sheet** (แผ่นที่เปิดจากปุ่ม Bluetooth บน toolbar)
+> **สรุปสั้น (ไทย) — ประวัติช่วง PR #2 (ธีม Lavender ที่ตอนนี้กำลังเปลี่ยนเป็น clean):** ปรับ UI ทั้งแอปเป็นธีม "Lavender Glass" แล้ว 5 ส่วน คือ Splash, หน้า Home, หน้า BLE Connection, หน้า Controller (4 BTN / 8 BTN / Joystick) และ **BLE status sheet** (แผ่นที่เปิดจากปุ่ม Bluetooth บน toolbar)
 > รอบก่อน: แผงความเร็ว 4/8 BTN ลอยใต้ปุ่ม Speed, หน้า Edit layout (ปุ่มเครื่องมือกดได้เต็ม 48px, กริด 24dp ตรงจุด snap, ปุ่มห่างกันอย่างน้อย 6dp)
 > รอบล่าสุด: ทำ BLE status sheet ตามแผนหัวข้อ 7 ครบทุกข้อ (หัวข้อตรงกับ badge, Scanning Ns + Stop, Close เห็นเสมอ, แถวหุ่นยนต์แบบหน้า BLE, Diagnostics แบบ A, Forget อยู่ในเมนู ⋯ และถามก่อน, ปุ่ม 48px)
 > จากการทดสอบบนมือถือจริงของเจ้าของ แก้แล้ว 4 ข้อ (หัวข้อ 9): ปุ่ม Start/Stop ไม่ลอยค้างตอนเปลี่ยนโหมด, วงไฮไลต์ Start/Stop ตรงกลางวงกลมจริง, กล่อง Pair Code ใช้ได้ตอนแป้นพิมพ์ขึ้นในแนวนอน, คืนปุ่ม Buttons ใน Edit layout ของ Joystick (ค่าเริ่มต้นยังเป็นจอยซ้าย+ขวา ตามที่เจ้าของเลือก)
 > งานทั้งหมดอยู่ใน **PR #2** (`claude/admiring-tesla-o410lj` → `release/2.1.0-android`); `claude/quirky-albattani-uads8u` เป็นสำเนาเดียวกัน
 > ทดสอบมือถือรอบ 2 (หัวข้อ 10): ปุ่ม △✕□○ ของ Joystick เลือก/ลาก/ลบได้แล้ว, ปุ่มที่เพิ่มใหม่ไปวางที่ว่าง, เมนู Buttons แบบ Lavender ใช้ร่วมกันทุกโหมด (มีใน 4 BTN/8 BTN ด้วย), ปุ่ม Start/Stop เหลือแต่รูป, Settings เลือกโหมดแล้วกด Edit layout/Saved layouts ไปโหมดนั้นเลย
-> test ผ่าน 331 ตัว และ `flutter analyze` ไม่เจอปัญหา
+> (ตอนนั้น) test ผ่าน 331 ตัว และ `flutter analyze` ไม่เจอปัญหา
 > **รอบล่าสุดบน `main` (หัวข้อ 11):** ทำ design system กลางสไตล์ clean (`clean_tokens.dart`, `clean_widgets.dart`, `clean_chrome.dart`) แล้วหน้า BLE กับ BLE sheet ใช้ panel กลางชุดเดียวกัน (หุ่นยนต์แบบ Home, ROBOTS NEARBY, แถว Last robot) · กด Scan devices ที่ Home = เปิดหน้า BLE แล้วสแกนทันที ไม่ต่อตัวเก่าเอง และกลับ Home เองเมื่อพร้อมใช้ · ป้าย Bluetooth ในเมนู LineSonic เปิด sheet · test ผ่าน 560 ตัว
 > **ต่อจากนั้นบน `main` (หัวข้อ 12–14):** หน้ากรอก PIN แบบ clean (12) · แถบเครื่องมือหน้า Controller: Back/Settings วงกลม, Start/Stop แคปซูล `▶ Start`/`■ Stop`, ป้ายตัวเลขสีเทา, แจ้งเตือนการ์ดขาวใต้แถบพร้อมข้อความภาษาง่าย, ลบป้าย "Tap Start to drive" ใต้แถบ (13) · แผง Speed ร่วม 4 BTN/8 BTN: Lo/Med/Hi = 25/50/100 + slider Drive/Turn, ค่าความเร็วเดียวกันทั้งสองหน้า, 4 BTN ส่ง lx/rx และ 8 BTN ส่งปุ่มระดับ (14) · ต่อมา: ปุ่ม −/+ ปรับทีละ 1 (เดิม 5) และแผง Speed อยู่กลางแถบเครื่องมือเมื่อเริ่มใต้ปุ่ม Speed ไม่พอดี จึงอยู่ตำแหน่งเดียวกันไม่ว่าหันกล้องหน้าไปฝั่งไหน (14)
-> **รวม 4 BTN + 8 BTN เป็นโหมด Gamepad (หัวข้อ 15, branch `gamepad-merge`):** หน้าเดียว `GamepadPage(variant: four | eight)`; Settings เหลือ Gamepad (เลือก `4 buttons` / `8 buttons`) กับ Joystick; packet, button ID, ข้อความ CMD และค่าที่บันทึกของผู้ใช้เหมือนเดิมทั้งหมด; ภาพก่อน/หลังตรงกันทุก pixel · test ผ่าน 616 ตัว
-> **หน้า Settings แบบ clean (หัวข้อ 16):** แถบหัวแบบหน้า BLE, หัวข้อสีเทา, การ์ดโหมดมีคำอธิบายสั้นๆ และปุ่ม `4 buttons | 8 buttons` แบบ Lo/Med/Hi, Edit layout / Saved layouts เป็น `CleanNavRow`; ไม่มีรูปแมว/เท้าแมวแล้ว
+> **รวม 4 BTN + 8 BTN เป็นโหมด Gamepad (หัวข้อ 15, อยู่บน `main` แล้ว):** หน้าเดียว `GamepadPage(variant: four | eight)`; Settings เหลือ Gamepad (เลือก `4 buttons` / `8 buttons`) กับ Joystick; packet, button ID, ข้อความ CMD และค่าที่บันทึกของผู้ใช้เหมือนเดิมทั้งหมด; ภาพก่อน/หลังตรงกันทุก pixel · test ผ่าน 616 ตัว
+> **หน้า Settings แบบ clean (หัวข้อ 16):** แถบหัวแบบหน้า BLE, หัวข้อสีเทา, การ์ดโหมดมีคำอธิบายสั้นๆ และปุ่ม `4 buttons | 8 buttons` แบบ Lo/Med/Hi, Edit layout / Saved layouts เป็น `CleanNavRow`; ไม่มีรูปแมว/เท้าแมวแล้ว · คำอธิบายใช้คำง่าย ไม่มีศัพท์คอมพิวเตอร์ ("Hold a button to drive.", "− / + to change size") · test ผ่าน 616 ตัว
+> **วิธีทำงานตอนนี้:** ทำบน branch สั้นจาก `main` → commit → เจ้าของสั่ง "Merge, push, ลบ" → fast-forward เข้า `main`, push `origin main`, ลบ branch (PR #2 เป็นประวัติเก่า ดูหัวข้อ 0)
 > **สำคัญ:** `main` ยังไม่มี 27 commits สุดท้ายของ PR #2 (LineSonic Lavender, ระยะปุ่ม 4dp, editor leftovers, backend fix 2 ข้อ) — เจ้าของเลือกว่า LineSonic จะทำใหม่เป็น clean ภายหลัง ส่วนที่เหลือยังไม่ได้ port (ดูหัวข้อ 0)
 > **กฎจากเจ้าของ:** ห้ามแก้อะไรที่กระทบ Arduino Library (ดูหัวข้อ 0)
 
@@ -20,21 +21,18 @@
 
 | Item | Value |
 |---|---|
-| Working branch | `claude/admiring-tesla-o410lj` (PR #2 head) = `claude/home-lavender-glass` + the commits from `ea4b98b` on, including the BLE status sheet commits (`aa0e05c` … `94038e1`). `claude/quirky-albattani-uads8u` is the same commits (the session that built the sheet pushed there first, then fast-forwarded PR #2 with the owner's OK). |
-| Based on | `origin/release/2.1.0-android` (v2.1.1+21) |
-| PR | **#2 open**: `claude/admiring-tesla-o410lj` → `release/2.1.0-android` (https://github.com/Amornthep-ra/app_contro/pull/2). Mergeable, no reviews yet, no CI in the repo. Pushing to the branch updates the PR. |
-| `claude/home-lavender-glass` | older copy of the same work (stops at `7c83c16`); do not push new work there, it is not the PR head |
-| `main` / `claude/clever-johnson-5fxeqr` | untouched (still 2.0.8 code; do not use). An earlier attempt built on `main` was discarded. |
-| Tests | `flutter test` → 331 passing; `flutter analyze lib test` → no issues |
-| Branches | **Use `claude/admiring-tesla-o410lj` only.** `claude/home-lavender-glass` is an old copy without the last 20+ commits; the owner once ran it by mistake and saw the old BLE sheet. |
-| Flutter used | 3.47.9 stable (Dart 3.13.7); `pubspec.lock` needs Flutter ≥ 3.44 |
+| Working branch | **`main`** (= `origin/main`, `3272989` on 2026-12-01). Work on a short branch from `main`, commit, then on the owner's "Merge, push, ลบ": fast-forward into `main`, `git push origin main`, delete the branch. The short branch is never pushed. |
+| Tests | `flutter test` → 616 passing (12 skipped); `flutter analyze lib test` → no issues |
+| Flutter used | Owner's PC: 3.44.0 stable at `C:/flutter` (since section 11 work); cloud sessions used 3.47.9. `pubspec.lock` needs Flutter ≥ 3.44 |
+| PR #2 | Still open (`claude/admiring-tesla-o410lj` → `release/2.1.0-android`), history only: `main` already has its work up to `a2d6d12`; its last 27 commits are being ported or skipped one by one ("State on `main`" below). Do not push new work there. |
+| Old branches | `claude/home-lavender-glass`, `claude/quirky-albattani-uads8u`, `claude/clever-johnson-5fxeqr`: old copies, do not use. |
 
 ### Owner rules (must keep)
 1. **Do not change anything the Arduino library depends on**: BLE packets/commands, button IDs and names, joystick axis directions (Y- is up, Y+ down), the △ ○ ✕ □ face buttons, and the CMD / DRV / TRN / X / Y telemetry text and numbers.
-2. **No background artwork.** Every page sits on the plain canvas colour `LavenderPalette.canvas` (`#F6F7F9`); `assets/BG.png` and `assets/BG_Portrait.png` are removed (first step of the move to a clean white / light gray style).
+2. **No background artwork.** Every page sits on the plain canvas colour `CleanPalette.canvas` (`#F6F7F9`, same as `LavenderPalette.canvas`); `assets/BG.png` and `assets/BG_Portrait.png` are removed (first step of the move to a clean white / light gray style).
 3. English-only UI (`LanguageController` is locked to English on this branch).
 
-### Commits on the branch (oldest → newest)
+### PR #2 history (commits on `claude/admiring-tesla-o410lj`, oldest → newest)
 | Commit | What |
 |---|---|
 | `9c500d1` | Home → Lavender Glass + ambient animated background |
@@ -69,23 +67,18 @@
 | `412c76b` | Device test 2: Settings' Edit layout / Saved layouts act on the chosen mode (`ControlModeSettingsResult`) |
 
 ### State on `main` (2026-12-01)
-- `main` already has PR #2 up to `a2d6d12` plus release 2.2.0 work, the Home clean redesign and section 11 below.
+- `main` has PR #2 up to `a2d6d12`, release 2.2.0 work, the Home clean redesign and sections 11–16 (clean BLE, PIN, control toolbar, Speed panel, Gamepad mode, Settings).
 - **Not on `main`: 27 later PR #2 commits** (`bb27d8f` … `bc403bf` on `origin/claude/admiring-tesla-o410lj`): LineSonic Lavender restyle, 4 dp control spacing (`4b8276d`), editor leftovers (`b26a669`, `76a5e28`, `1f921ca`, `753f922`, `07f870b`) and backend fixes (`1f54651`, `8e455c0`). A dry-run merge conflicts in 9 files (3 control pages, 3 LineSonic pages, `gamepad_components.dart`, `gamepad_appbar_controls.dart`, `review_regressions_test.dart`) because `main` refactored those files. Owner's choice: **skip the LineSonic Lavender commits** (LineSonic will be redone in the clean style); port spacing / editor / backend one at a time, checking first whether `main` already fixed the backend items. Progress:
   - **Backend: done** (2026-12-01). Both were already fixed on `main` another way: `bc45b98` (`ControlPageMixin` releases a pending Start's owner when the page leaves, switches mode or opens the editor) and `a4df227` (Joystick 150 ms idle keepalive). Ported only the missing tests (`c290b0c` mode switch during Start on all three pages; `3e7ed61` `test/joystick_keepalive_test.dart`) and made send timing use `ControlClock` (Stopwatch, monotonic) on all three pages instead of `DateTime.now`, so a phone clock jumping back cannot stop re-sends (`55bfb26`; PR #2 had fixed this for Joystick only).
-  - Next: spacing `4b8276d`, then editor leftovers one by one (Done in clean ink, not violet).
+  - Next: spacing `4b8276d`, then editor leftovers one by one (Done in clean ink, not violet). Since section 15 the 4 / 8 BTN code is one file, so each ports into `lib/features/gamepad/gamepad_page.dart` (+ `joystick.dart`) instead of two pages. The owner said "not yet" to `4b8276d` on 2026-12-01.
   - LineSonic Lavender commits stay skipped, but three are fixes to redo in the clean LineSonic: `388ea4a` (PID step cards painted a band across the screen), `3727f6c` (Undo after deleting a step, confirm before overwriting a preset), `492d29d` (Save preset field disposed before its dialog closed).
 
 ### Suggested next steps
-0. Owner device test of sections 11–14 on the phone (Home → Scan devices → connect → back to Home; the BLE sheet; PIN dialog with the keyboard; control toolbar, notices; Speed panel sliders while driving).
-0. Owner device test of the Gamepad mode (section 15): Settings → Gamepad 4 / 8 buttons → Joystick and back, switching while driving, each layout keeping its arrangement and Saved layouts.
-0. Port the PR #2 leftovers above: spacing, then editor (backend done).
-0. Move the next pages to the clean style with the shared widgets: Controller chrome left (Buttons sheet, editor toolbar; Settings done in section 16; the play toolbar and Speed panel are done, sections 13-14), LineSonic (PIN dialog done, section 12); then delete `lavender_glass.dart` once nothing imports it.
-1. **Owner re-test on the phone** of section 9 and the BLE status sheet (section 7), Android and iOS (the iOS sheet path uses `showCupertinoModalPopup`). The owner has a device checklist artifact (65 checks, copyable report).
-2. Owner re-test of section 10 on the phone (Buttons sheet on all modes, selecting/moving Joystick buttons, Settings → other mode → Edit layout).
-3. **Layout editor leftovers** the owner did not pick yet (section 6, "Layout editor — not done"): group the edit toolbar, 12 px top edge, even 4 BTN default spacing.
-4. Real-device check (see "Not yet verified" in each section), especially blur/animation smoothness on low-end Android, iPhone landscape safe areas, the floating speed panels and dragging/snapping in the editor.
-5. Review the **LineSonic** pages (`lib/features/linesonic/linesonic_page.dart`, `linesonic_pid_page.dart`, `linesonic_sensor_page.dart`) the same way: render → review → plan → implement in phases.
-6. Keep PR #2 moving: answer reviews, keep it mergeable. Do not merge without the owner.
+1. **Owner device test** on the phone of everything since section 11 that is "Not yet verified": Home → Scan devices → connect → back to Home; the BLE sheet; the PIN dialog with the keyboard; the control toolbar and notices; Speed panel −/+ (step 1) and its centring with the camera on either side; Gamepad 4 / 8 buttons ↔ Joystick in Settings, switching while driving, each layout keeping its arrangement; the new Settings page. Older device checks (sections 7, 9, 10) are still open too.
+2. Port the PR #2 leftovers (spacing `4b8276d`, then the editor commits), each reviewed and approved first.
+3. Move the rest to the clean style: the Buttons sheet (`gamepad_controls_sheet.dart`), the layout editor toolbar and hint (`gamepad_edit_toolbar.dart`, `gamepad_edit_hint.dart`), the Saved layouts dialog (`control_preset_dialog.dart`), then LineSonic (render → review → plan → phases; redo the three LineSonic fixes listed above). Delete `lavender_glass.dart` and the unused `assets/` images (`AppAssets.settings*`, cat Back) once nothing uses them.
+4. **Layout editor leftovers** the owner has not picked yet (section 6, "Layout editor — not done"): group the edit toolbar, 12 px top edge, even 4 buttons default spacing.
+5. Candidates to make the same in both Gamepad layouts (section 15, "Kept per layout"), only with the owner's OK.
 
 ### How the owner likes to work
 Review first (render real sizes, measure, list findings with numbers) → written plan with recommended defaults and the decisions they need to make → implement only after "ตามที่แนะนำ" or explicit choices → one commit per fix, tests, before/after screenshots. Answers in Thai; code, commits and PR text in English.
@@ -106,11 +99,13 @@ export PATH=/opt/flutter-sdk/flutter/bin:$PATH
 - `flutter pub get` also leaves generated `linux/`, `macos/`, `windows/` folders behind (this release deleted those platforms in `13077ee`). Delete them; never commit them.
 
 ### Git / pushing
-- The session can only push to its designated branch. Rewriting it (force push) is blocked by the permission system unless the owner explicitly types or approves the exact command.
+- Current flow (owner's choice): short branch from `main` → commit → on "Merge, push, ลบ": `git switch main && git merge --ff-only <branch> && git push origin main && git branch -d <branch>`. Never push the short branch.
+- Cloud sessions: the session can only push to its designated branch. Rewriting it (force push) is blocked by the permission system unless the owner explicitly types or approves the exact command.
 - If your local branch has another name, push with `git push origin <local-branch>:claude/admiring-tesla-o410lj`, and make sure the local branch does **not** track `claude/home-lavender-glass` (a bare `git push` would land there).
 
 ### Line endings (important)
 Many Dart files are **CRLF** (e.g. `home_page.dart`, `bluetooth_ble_page.dart`, the three control pages, `gamepad_app_bar.dart`); some are LF; `connection_status_badge.dart` and `ble_pairing_prompt_wiring_test.dart` are **mixed** (the badge's LF-only lines are in its pairing code). The BLE status sheet now lives in its own LF file, `ble_connection_sheet.dart`. For a pure-CRLF file, `sed -i 's/\r$//' f`, edit, then `sed -i 's/$/\r/' f` and check `git diff --stat` stays small. Preserve each file's endings or the diff explodes. Edit by normalising to LF, changing, then restoring CRLF; for mixed files patch at byte level. Only run `dart format` on files you touched (formatting a whole folder reformats unrelated files).
+- **Decide from the HEAD blob, never from the working copy.** With `core.autocrlf=true` an LF blob can be checked out as CRLF, so the working file says nothing. Check the blob's bytes, e.g. `python -c "import subprocess,sys; b=subprocess.run(['git','show','HEAD:'+sys.argv[1]],capture_output=True).stdout; print('CRLF' if b'\r\n' in b else 'LF')" <file>` (piping `od -c` into `grep` gave wrong answers in Git Bash). Write the file with those endings, stage with `git -c core.autocrlf=false add`, and check `git diff --cached --stat` before committing. On 2026-12-01: `control_mode.dart`, `control_mode_preference.dart`, `control_mode_settings_page.dart` and most tests are LF; `home_page.dart`, `app_routes.dart`, `widget_test.dart` are CRLF.
 
 ### Rendering screenshots without a device
 Write a temporary widget test (e.g. `test/zz_preview_test.dart`, **never commit it**) that:
@@ -119,6 +114,8 @@ Write a temporary widget test (e.g. `test/zz_preview_test.dart`, **never commit 
 - pumps the page, `precacheImage`s every `Image` inside `tester.runAsync`, then captures a `RepaintBoundary` with `toImage` and writes a PNG.
 - Use fixed `pump(Duration)` calls, not `pumpAndSettle`, when a spinner/pulse is running. Animated cross-fades need ~1 s of pumps after a state change or you capture the old frame.
 - `AmbientMotion.enabledByDefault = true` in the harness to see pulses/motion (it is off under `flutter test`).
+- On the owner's Windows PC the Material icons font is `C:/flutter/bin/cache/artifacts/material_fonts/materialicons-regular.otf`; run with `FLUTTER_ROOT=/c/flutter`. Write PNGs under `build/` (ignored by git). A text-scale switch must be read in a const context (`const n = int.fromEnvironment('SCALE', defaultValue: 1);`), or it is always the default.
+- For a pure refactor, render before and after and compare file hashes: the Gamepad merge (section 15) was checked pixel-identical this way.
 
 ### Testing gotchas found
 - The default test font is much wider than real fonts. Layout-fit tests (toolbar rows) must load Roboto (see `test/control_start_stop_test.dart`).
@@ -182,7 +179,7 @@ Home is the first page in the clean white / light gray style (`CleanPalette` in 
 
 ## 6. Controller pages (4 BTN / 8 BTN / Joystick) — DONE
 
-Files: `lib/features/gamepad/gamepad_4_button_page.dart`, `gamepad_mode_edit.dart` (8 BTN), `lib/features/joystick/joystick/presentation/joystick.dart`, `control_mode_settings_page.dart`, shared widgets in `lib/core/widgets/`.
+Files: `lib/features/gamepad/gamepad_page.dart` (4 BTN and 8 BTN, now the Gamepad mode's "4 buttons" / "8 buttons", section 15; the old `gamepad_4_button_page.dart` / `gamepad_mode_edit.dart` are gone), `lib/features/joystick/joystick/presentation/joystick.dart`, `control_mode_settings_page.dart` (section 16), shared widgets in `lib/core/widgets/`. Toolbar, notices and Speed panel are clean now (sections 13–14); the rest of this section describes the Lavender-era work.
 
 ### Toolbar
 ```
@@ -375,7 +372,7 @@ Owner approved the mockup ("เริ่มทำเลย"): one panel for both
 
 ---
 
-## 15. Gamepad mode: 4 BTN + 8 BTN merged — DONE (branch `gamepad-merge`)
+## 15. Gamepad mode: 4 BTN + 8 BTN merged — DONE (on `main`)
 
 Plan: `docs/GAMEPAD_MERGE_PLAN.md`. Owner approved "ตามที่แนะนำ" for D1–D5 (each layout keeps its own arrangement and Saved layouts; switch only in Settings; CMD text kept per layout; switching stops driving; Settings uses the 8 BTN cat art until it moves to the clean style). One commit per phase:
 
@@ -386,7 +383,7 @@ Plan: `docs/GAMEPAD_MERGE_PLAN.md`. Owner approved "ตามที่แนะ�
 | `22bd7dc` | P1b: 4 BTN on the same page (~1,900 copied lines gone) |
 | `7467d2f` | P2: Settings shows Gamepad + Joystick with a `[4 buttons \| 8 buttons]` choice |
 | `63b8eeb` | P3: switching tests (`test/gamepad_variant_switch_test.dart`) |
-| (this) | P4: routes and Home build `GamepadPage`; `gamepad_4_button_page.dart` / `gamepad_mode_edit.dart` deleted; tests use `findGamepad(variant)` (`test/support/gamepad_finders.dart`) |
+| `1241e64` | P4: routes and Home build `GamepadPage`; `gamepad_4_button_page.dart` / `gamepad_mode_edit.dart` deleted; tests use `findGamepad(variant)` (`test/support/gamepad_finders.dart`) |
 
 ### Code
 - `lib/features/gamepad/gamepad_page.dart`: `GamepadPage(variant:)`. Held buttons are one set of command letters; CMD letters, packets and the send loop are shared.
