@@ -21,7 +21,8 @@ import 'package:pb_controller/core/widgets/gamepad_edit_shared.dart';
 import 'package:pb_controller/core/widgets/gamepad_appbar_controls.dart';
 import 'package:pb_controller/core/widgets/gamepad_cat_controls.dart';
 import 'package:pb_controller/core/widgets/control_preset_dialog.dart';
-import 'package:pb_controller/core/widgets/cat_glass_popup.dart';
+import 'package:pb_controller/core/widgets/control_preset_slots.dart';
+import 'package:pb_controller/core/widgets/layout_name_dialog.dart';
 import 'package:pb_controller/core/widgets/connection_status_badge.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'support/gamepad_finders.dart';
@@ -946,39 +947,58 @@ void main() {
     expect(find.text('5').hitTestable(), findsOneWidget);
   });
 
-  testWidgets('Cat preset name dialog validates and returns the saved name', (
+  testWidgets('Layout name dialog waits for typing, then checks the name', (
     WidgetTester tester,
   ) async {
-    String? savedName;
+    String? savedName = 'unset';
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
           body: Builder(
             builder: (context) => TextButton(
               onPressed: () async {
-                savedName = await showCatPresetNameDialog(
+                savedName = await showLayoutNameDialog(
                   context: context,
-                  currentName: 'Preset 1',
-                  validator: (value) =>
-                      value.trim().isEmpty ? 'Required' : null,
+                  validator: validateControlPresetName,
                 );
               },
-              child: const Text('Rename'),
+              child: const Text('Name it'),
             ),
           ),
         ),
       ),
     );
 
-    await tester.tap(find.text('Rename'));
+    await tester.tap(find.text('Name it'));
     await tester.pumpAndSettle();
-    expect(find.text('Rename Preset'), findsOneWidget);
-    expect(find.byType(CatGlassModalSurface), findsOneWidget);
+    expect(find.text('Name this layout'), findsOneWidget);
+    // Nothing red before typing; Save waits for a name.
+    expect(find.text('Type a name.'), findsNothing);
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(find.text('Name this layout'), findsOneWidget);
 
-    await tester.enterText(find.byType(TextField), 'Cruise');
+    await tester.enterText(find.byType(TextField), 'a/b');
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Use only letters, numbers, spaces, - and _.'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(find.text('Name this layout'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), ' Cruise ');
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
     expect(savedName, 'Cruise');
+
+    await tester.tap(find.text('Name it'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(savedName, isNull);
   });
 
   testWidgets(

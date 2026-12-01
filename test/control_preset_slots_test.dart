@@ -3,7 +3,7 @@ import 'package:pb_controller/core/widgets/control_preset_slots.dart';
 
 void main() {
   test('default preset name uses the slot number', () {
-    expect(defaultControlPresetName(3), 'Preset 3');
+    expect(defaultControlPresetName(3), 'Layout 3');
   });
 
   test('preset names need a letter or number and no other symbols', () {

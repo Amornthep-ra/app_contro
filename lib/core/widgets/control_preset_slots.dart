@@ -4,11 +4,12 @@ import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../ui/gamepad_components.dart';
-import 'cat_glass_popup.dart';
 import 'control_preset_dialog.dart';
+import 'layout_name_dialog.dart';
 
-/// Name shown for a preset slot that has no name of its own.
-String defaultControlPresetName(int slot) => 'Preset $slot';
+/// Name shown for a saved layout that has no name of its own (saved by an
+/// older version of the app).
+String defaultControlPresetName(int slot) => 'Layout $slot';
 
 final RegExp _presetAllowedPattern = RegExp(r'^[A-Za-z0-9 _-]+$');
 final RegExp _presetRequiredChars = RegExp(r'[A-Za-z0-9]');
@@ -17,13 +18,13 @@ final RegExp _presetRequiredChars = RegExp(r'[A-Za-z0-9]');
 String? validateControlPresetName(String raw) {
   final value = raw.trim();
   if (value.isEmpty) {
-    return 'Enter a preset name using letters or numbers.';
+    return 'Type a name.';
   }
   if (!_presetAllowedPattern.hasMatch(value)) {
-    return 'Only letters, numbers, spaces, - and _ are allowed.';
+    return 'Use only letters, numbers, spaces, - and _.';
   }
   if (!_presetRequiredChars.hasMatch(value)) {
-    return 'Use at least one letter or number. Symbols alone are not allowed.';
+    return 'Add a letter or number.';
   }
   return null;
 }
@@ -67,7 +68,7 @@ Future<void> showControlPresetSheet({
     ),
     onSave: (slot) async {
       gamepadBuzz();
-      final name = await showCatPresetNameDialog(
+      final name = await showLayoutNameDialog(
         context: context,
         currentName: slot.hasData ? slot.name : null,
         validator: validateControlPresetName,
