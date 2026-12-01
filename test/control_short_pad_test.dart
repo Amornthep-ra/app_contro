@@ -286,7 +286,7 @@ void main() {
       final pad = tester.getRect(find.byType(ControlInputGate));
       expect(pad.height, greaterThan(100));
       if (mode.key != 'Joystick') {
-        final buttons = find.byType(GamepadImageHoldButton);
+        final buttons = find.byType(GamepadPadHoldButton);
         expect(buttons, findsWidgets);
         for (final button in buttons.evaluate()) {
           final box = button.renderObject! as RenderBox;

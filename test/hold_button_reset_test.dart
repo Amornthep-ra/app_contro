@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pb_controller/core/ble/ble_manager.dart';
 import 'package:pb_controller/core/ui/gamepad_components.dart';
+import 'package:pb_controller/core/ui/pad_button_face.dart';
 import 'package:pb_controller/core/widgets/control_start_stop.dart';
 import 'package:pb_controller/core/utils/orientation_utils.dart';
 import 'package:pb_controller/features/gamepad/gamepad_page.dart';
@@ -56,10 +57,10 @@ void main() {
       await tester.tap(find.byType(ControlStartStopButton));
       await tester.pumpAndSettle();
 
-      final button = find.byType(GamepadImageHoldButton).first;
+      final button = find.byType(GamepadPadHoldButton).first;
       final finger = await tester.startGesture(tester.getCenter(button));
       await tester.pump(const Duration(milliseconds: 100));
-      expect(scaleOf(tester, button), 0.95);
+      expect(scaleOf(tester, button), kPadButtonPressedScale);
 
       BleManager.instance.debugEmitConnectionChangeForTesting(true);
       await tester.pump(const Duration(milliseconds: 100));
@@ -74,7 +75,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
       final again = await tester.startGesture(tester.getCenter(button));
       await tester.pump(const Duration(milliseconds: 100));
-      expect(scaleOf(tester, button), 0.95);
+      expect(scaleOf(tester, button), kPadButtonPressedScale);
       await again.up();
       await tester.pump(const Duration(milliseconds: 100));
 

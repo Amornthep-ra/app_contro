@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pb_controller/core/ui/gamepad_assets.dart';
+import 'package:pb_controller/core/ui/pad_button_face.dart';
 import 'package:pb_controller/core/ui/lavender_glass.dart';
 import 'package:pb_controller/core/widgets/gamepad_controls_sheet.dart';
 
@@ -8,21 +8,21 @@ const _groups = [
   GamepadControlGroup(
     title: 'Left pad',
     choices: [
-      GamepadControlChoice(id: 'L:up', label: 'Up', asset: kGamepad8AssetUp),
+      GamepadControlChoice(id: 'L:up', label: 'Up', glyph: PadGlyph.up),
       GamepadControlChoice(
         id: 'L:down',
         label: 'Down',
-        asset: kGamepad8AssetDown,
+        glyph: PadGlyph.down,
       ),
       GamepadControlChoice(
         id: 'L:left',
         label: 'Left',
-        asset: kGamepad8AssetLeft,
+        glyph: PadGlyph.left,
       ),
       GamepadControlChoice(
         id: 'L:right',
         label: 'Right',
-        asset: kGamepad8AssetRight,
+        glyph: PadGlyph.right,
       ),
     ],
   ),
@@ -32,12 +32,12 @@ const _groups = [
       GamepadControlChoice(
         id: 'R:triangle',
         label: 'Triangle',
-        asset: kGamepad8AssetTriangle,
+        glyph: PadGlyph.triangle,
       ),
       GamepadControlChoice(
         id: 'R:cross',
         label: 'Cross',
-        asset: kGamepad8AssetCross,
+        glyph: PadGlyph.cross,
       ),
       GamepadControlChoice(
         id: 'R:square',

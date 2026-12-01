@@ -278,7 +278,7 @@ List<Rect> _padButtons(WidgetTester tester) {
   final rects =
       find
           .byWidgetPredicate(
-            (w) => w.runtimeType.toString() == 'GamepadImageHoldButton',
+            (w) => w.runtimeType.toString() == 'GamepadPadHoldButton',
           )
           .evaluate()
           .map((e) => tester.getRect(find.byWidget(e.widget)))

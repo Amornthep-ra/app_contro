@@ -67,7 +67,7 @@ void main() {
   }
 
   List<Rect> padButtonRects(WidgetTester tester) => [
-    for (final element in find.byType(GamepadImageHoldButton).evaluate())
+    for (final element in find.byType(GamepadPadHoldButton).evaluate())
       tester.getRect(find.byElementPredicate((e) => e == element)),
   ];
 

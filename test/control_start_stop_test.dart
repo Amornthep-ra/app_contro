@@ -317,7 +317,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Tap Start to drive.'), findsNothing);
 
-    await tester.tap(find.byType(GamepadImageHoldButton).first);
+    await tester.tap(find.byType(GamepadPadHoldButton).first);
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Tap Start to drive.'), findsOneWidget);
     // A hint, not a warning: ▶, not ⚠.

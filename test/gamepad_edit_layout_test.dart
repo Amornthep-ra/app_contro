@@ -870,7 +870,7 @@ void main() {
       await tester.pumpAndSettle();
 
       final buttons = find.byWidgetPredicate(
-        (w) => w.runtimeType.toString() == 'GamepadImageHoldButton',
+        (w) => w.runtimeType.toString() == 'GamepadPadHoldButton',
       );
       expect(buttons, findsNWidgets(3));
       expectInsideWithoutOverlap(
@@ -1029,7 +1029,7 @@ void main() {
 
     Finder playButtons() => find.byWidgetPredicate(
       (w) =>
-          w.runtimeType.toString() == 'GamepadImageHoldButton' ||
+          w.runtimeType.toString() == 'GamepadPadHoldButton' ||
           w.runtimeType.toString() == '_JoyImagePressHoldButton',
     );
 

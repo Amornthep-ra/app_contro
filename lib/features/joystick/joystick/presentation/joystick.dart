@@ -22,6 +22,7 @@ import '../joystick_theme.dart';
 import '../../../../core/ble/joystick_packet.dart';
 import '../../../../core/ble/control_timing.dart';
 import '../../../../core/ui/gamepad_assets.dart';
+import '../../../../core/ui/pad_button_face.dart';
 import '../../../../core/widgets/gamepad_controls_sheet.dart';
 import '../../../../core/ui/control_mode.dart';
 import '../../../../core/ui/control_mode_preference.dart';
@@ -1078,22 +1079,22 @@ class _JoystickPageState extends State<JoystickPage>
               GamepadControlChoice(
                 id: kBtnTriangleId,
                 label: 'Triangle',
-                asset: kGamepad8AssetTriangle,
+                glyph: PadGlyph.triangle,
               ),
               GamepadControlChoice(
                 id: kBtnCrossId,
                 label: 'Cross',
-                asset: kGamepad8AssetCross,
+                glyph: PadGlyph.cross,
               ),
               GamepadControlChoice(
                 id: kBtnSquareId,
                 label: 'Square',
-                asset: kGamepad8AssetSquare,
+                glyph: PadGlyph.square,
               ),
               GamepadControlChoice(
                 id: kBtnCircleId,
                 label: 'Circle',
-                asset: kGamepad8AssetCircle,
+                glyph: PadGlyph.circle,
               ),
             ],
           ),

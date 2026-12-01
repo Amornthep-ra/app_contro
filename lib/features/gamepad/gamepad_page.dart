@@ -19,6 +19,7 @@ import '../../core/ui/control_mode.dart';
 import '../../core/ui/control_mode_preference.dart';
 import '../../core/ui/gamepad_components.dart';
 import '../../core/ui/gamepad_edit_metrics.dart';
+import '../../core/ui/pad_button_face.dart';
 import '../../core/widgets/gamepad_edit_grid.dart';
 import '../../core/ui/app_assets.dart';
 import '../../core/widgets/gamepad_appbar_controls.dart';
@@ -764,7 +765,7 @@ class _GamepadPageState extends State<GamepadPage>
                   GamepadControlChoice(
                     id: b.id,
                     label: b.label,
-                    asset: b.asset,
+                    glyph: b.glyph,
                   ),
               ],
             ),
@@ -1385,7 +1386,7 @@ class _EditablePadPanelState extends State<_EditablePadPanel> {
                 id: id,
                 layout: layout,
                 panelSize: size,
-                asset: spec.asset,
+                glyph: spec.glyph,
                 allLayouts: _layout,
                 selected: widget.selectedId == id,
                 externalWarning: widget.warningId == id,
@@ -1471,10 +1472,10 @@ class _LayoutPadPanel extends StatelessWidget {
             return Positioned(
               left: cx - d / 2,
               top: cy - d / 2,
-              child: GamepadImageHoldButton(
+              child: GamepadPadHoldButton(
                 label: spec.label,
                 sendValue: spec.sendValue,
-                asset: spec.asset,
+                glyph: spec.glyph,
                 diameter: d,
                 showLabel: false,
                 resetSignal: resetSignal,
@@ -1493,7 +1494,7 @@ class _EditableButton extends StatefulWidget {
   final String id;
   final GamepadButtonLayout layout;
   final Size panelSize;
-  final String asset;
+  final PadGlyph glyph;
   final Map<String, GamepadButtonLayout> allLayouts;
   final bool selected;
   final bool externalWarning;
@@ -1514,7 +1515,7 @@ class _EditableButton extends StatefulWidget {
     required this.id,
     required this.layout,
     required this.panelSize,
-    required this.asset,
+    required this.glyph,
     required this.allLayouts,
     required this.selected,
     this.externalWarning = false,
@@ -1694,24 +1695,9 @@ class _EditableButtonState extends State<_EditableButton> {
         _nearCollision ||
         _nearEdgeWarning ||
         widget.externalWarning;
-    // Drawn exactly as in play (same inset and fit, ears and tail
-    // included), so spacing in the editor is what the driver gets.
-    Widget buildButtonVisual() => Padding(
-      padding: const EdgeInsets.all(2),
-      child: Image.asset(
-        widget.asset,
-        fit: BoxFit.contain,
-        errorBuilder: (context, error, stackTrace) => Container(
-          color: _opacity(Colors.red, 0.18),
-          alignment: Alignment.center,
-          child: Text(
-            widget.asset.split('/').last.split('.').first,
-            style: Theme.of(context).textTheme.labelSmall,
-            textAlign: TextAlign.center,
-          ),
-        ),
-      ),
-    );
+    // Drawn exactly as in play, so spacing in the editor is what the
+    // driver gets.
+    Widget buildButtonVisual() => PadButtonFace(glyph: widget.glyph);
     final buttonContent = SizedBox(
       width: size,
       height: size,

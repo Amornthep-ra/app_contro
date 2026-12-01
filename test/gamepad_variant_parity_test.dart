@@ -46,7 +46,7 @@ const _sizes = <Size>[Size(800, 360), Size(914, 411), Size(640, 360)];
 
 /// Pad buttons by the letter they send (F B L R, T X S C).
 Finder _pad(String value) => find.byWidgetPredicate(
-  (w) => w is GamepadImageHoldButton && w.sendValue == value,
+  (w) => w is GamepadPadHoldButton && w.sendValue == value,
 );
 
 /// One press (letters held together) → the buttons sent, besides the speed
@@ -206,8 +206,8 @@ void main() {
         await mount(tester, variant.value, size: size);
         final buttons = <String, List<double>>{};
         for (final element
-            in find.byType(GamepadImageHoldButton).evaluate().toList()) {
-          final button = element.widget as GamepadImageHoldButton;
+            in find.byType(GamepadPadHoldButton).evaluate().toList()) {
+          final button = element.widget as GamepadPadHoldButton;
           final rect = tester.getRect(
             find.byElementPredicate((e) => e == element),
           );

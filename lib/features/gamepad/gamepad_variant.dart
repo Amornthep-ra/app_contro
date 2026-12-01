@@ -6,7 +6,7 @@ import '../../core/ble/joystick_packet.dart';
 import '../../core/ui/control_mode.dart';
 import '../../core/ui/control_preset_store.dart';
 import '../../core/ui/control_speed.dart';
-import '../../core/ui/gamepad_assets.dart';
+import '../../core/ui/pad_button_face.dart';
 import '../../core/ui/gamepad_edit_metrics.dart';
 import '../../core/widgets/gamepad_edit_shared.dart';
 
@@ -40,15 +40,15 @@ const Map<String, int> kGamepadBleButtons = {
 enum GamepadVariant { four, eight }
 
 /// One pad button: its layout id, the name in the Buttons sheet, the
-/// command letter it sends and its artwork.
+/// command letter it sends and the symbol drawn on it.
 @immutable
 class GamepadButtonSpec {
-  const GamepadButtonSpec(this.id, this.label, this.sendValue, this.asset);
+  const GamepadButtonSpec(this.id, this.label, this.sendValue, this.glyph);
 
   final String id;
   final String label;
   final String sendValue;
-  final String asset;
+  final PadGlyph glyph;
 }
 
 /// Buttons that are added and removed together in one saved list (one
@@ -188,15 +188,15 @@ class GamepadVariantSpec {
         prefsKey: 'gp4_active_all',
         presetKey: 'active',
         buttons: [
-          GamepadButtonSpec('F:forward', 'Forward', kCmdUp, kGamepad8AssetUp),
+          GamepadButtonSpec('F:forward', 'Forward', kCmdUp, PadGlyph.up),
           GamepadButtonSpec(
             'F:backward',
             'Backward',
             kCmdDown,
-            kGamepad8AssetDown,
+            PadGlyph.down,
           ),
-          GamepadButtonSpec('F:left', 'Left', kCmdLeft, kGamepad8AssetLeft),
-          GamepadButtonSpec('F:right', 'Right', kCmdRight, kGamepad8AssetRight),
+          GamepadButtonSpec('F:left', 'Left', kCmdLeft, PadGlyph.left),
+          GamepadButtonSpec('F:right', 'Right', kCmdRight, PadGlyph.right),
         ],
       ),
     ],
@@ -224,10 +224,10 @@ class GamepadVariantSpec {
         prefsKey: 'gp8_active_left',
         presetKey: 'leftActive',
         buttons: [
-          GamepadButtonSpec('L:up', 'Up', kCmdUp, kGamepad8AssetUp),
-          GamepadButtonSpec('L:down', 'Down', kCmdDown, kGamepad8AssetDown),
-          GamepadButtonSpec('L:left', 'Left', kCmdLeft, kGamepad8AssetLeft),
-          GamepadButtonSpec('L:right', 'Right', kCmdRight, kGamepad8AssetRight),
+          GamepadButtonSpec('L:up', 'Up', kCmdUp, PadGlyph.up),
+          GamepadButtonSpec('L:down', 'Down', kCmdDown, PadGlyph.down),
+          GamepadButtonSpec('L:left', 'Left', kCmdLeft, PadGlyph.left),
+          GamepadButtonSpec('L:right', 'Right', kCmdRight, PadGlyph.right),
         ],
       ),
       GamepadButtonGroup(
@@ -239,20 +239,20 @@ class GamepadVariantSpec {
             'R:triangle',
             'Triangle',
             kCmdTriangle,
-            kGamepad8AssetTriangle,
+            PadGlyph.triangle,
           ),
-          GamepadButtonSpec('R:cross', 'Cross', kCmdCross, kGamepad8AssetCross),
+          GamepadButtonSpec('R:cross', 'Cross', kCmdCross, PadGlyph.cross),
           GamepadButtonSpec(
             'R:square',
             'Square',
             kCmdSquare,
-            kGamepad8AssetSquare,
+            PadGlyph.square,
           ),
           GamepadButtonSpec(
             'R:circle',
             'Circle',
             kCmdCircle,
-            kGamepad8AssetCircle,
+            PadGlyph.circle,
           ),
         ],
       ),

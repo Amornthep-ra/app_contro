@@ -4,6 +4,8 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:vibration/vibration.dart';
 
+import 'pad_button_face.dart';
+
 /// Adjusts a color lighter or darker.
 Color lighten(Color c, [double amt = .12]) {
   final hsl = HSLColor.fromColor(c);
@@ -42,20 +44,6 @@ void _buzz() {
 void gamepadBuzz() => _buzz();
 
 /// Keeps the pressed-state glow aligned with the colored control artwork.
-Color _controlGlowColor(String value, Color fallback) {
-  return switch (value) {
-    'F' => const Color(0xFF22D3EE), // Up
-    'B' => const Color(0xFFA855F7), // Down
-    'L' => const Color(0xFFF472E8), // Left
-    'R' => const Color(0xFFFFA726), // Right
-    'T' => const Color(0xFFA3E635), // Triangle
-    'X' => const Color(0xFF3B82F6), // Cross
-    'S' => const Color(0xFFFFA726), // Square
-    'C' => const Color(0xFFFB7185), // Circle
-    _ => fallback,
-  };
-}
-
 LinearGradient buildNeumorphicGradient({
   required Color base,
   required bool isPressed,
@@ -573,11 +561,12 @@ class _GamepadHoldButtonState extends State<GamepadHoldButton> {
   }
 }
 
-/// A tap button for selecting speed.
-class GamepadImageHoldButton extends StatefulWidget {
+/// A round pad button held to drive: sends [sendValue] down while a finger
+/// is on it. Drawn as a vector key ([PadButtonFace]).
+class GamepadPadHoldButton extends StatefulWidget {
   final String label;
   final String sendValue;
-  final String asset;
+  final PadGlyph glyph;
   final double diameter;
   final bool showLabel;
   final bool lightImpactBeforeBuzz;
@@ -589,11 +578,11 @@ class GamepadImageHoldButton extends StatefulWidget {
   /// press while one is held).
   final Listenable? resetSignal;
 
-  const GamepadImageHoldButton({
+  const GamepadPadHoldButton({
     super.key,
     required this.label,
     required this.sendValue,
-    required this.asset,
+    required this.glyph,
     this.diameter = 120,
     this.showLabel = true,
     this.lightImpactBeforeBuzz = false,
@@ -602,10 +591,10 @@ class GamepadImageHoldButton extends StatefulWidget {
   });
 
   @override
-  State<GamepadImageHoldButton> createState() => _GamepadImageHoldButtonState();
+  State<GamepadPadHoldButton> createState() => _GamepadPadHoldButtonState();
 }
 
-class _GamepadImageHoldButtonState extends State<GamepadImageHoldButton> {
+class _GamepadPadHoldButtonState extends State<GamepadPadHoldButton> {
   bool _pressed = false;
 
   @override
@@ -615,7 +604,7 @@ class _GamepadImageHoldButtonState extends State<GamepadImageHoldButton> {
   }
 
   @override
-  void didUpdateWidget(GamepadImageHoldButton oldWidget) {
+  void didUpdateWidget(GamepadPadHoldButton oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.resetSignal != widget.resetSignal) {
       oldWidget.resetSignal?.removeListener(_onInputReset);
@@ -652,112 +641,14 @@ class _GamepadImageHoldButtonState extends State<GamepadImageHoldButton> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final scale = _pressed ? 0.95 : 1.0;
-    final glowColor = _opacity(
-      _controlGlowColor(widget.sendValue, theme.colorScheme.primary),
-      theme.brightness == Brightness.dark ? 0.72 : 0.58,
-    );
-
     final coreButton = SizedBox(
       width: widget.diameter,
       height: widget.diameter,
       child: AnimatedScale(
-        scale: scale,
+        scale: _pressed ? kPadButtonPressedScale : 1.0,
         duration: const Duration(milliseconds: 70),
         curve: Curves.easeOutCubic,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 50),
-          curve: Curves.easeOut,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            boxShadow: _pressed
-                ? [BoxShadow(color: glowColor, blurRadius: 18, spreadRadius: 2)]
-                : const [],
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(2),
-            child: ColorFiltered(
-              colorFilter: _pressed
-                  ? const ColorFilter.matrix([
-                      1,
-                      0,
-                      0,
-                      0,
-                      51,
-                      0,
-                      1,
-                      0,
-                      0,
-                      51,
-                      0,
-                      0,
-                      1,
-                      0,
-                      51,
-                      0,
-                      0,
-                      0,
-                      1,
-                      0,
-                    ])
-                  : const ColorFilter.matrix([
-                      1,
-                      0,
-                      0,
-                      0,
-                      0,
-                      0,
-                      1,
-                      0,
-                      0,
-                      0,
-                      0,
-                      0,
-                      1,
-                      0,
-                      0,
-                      0,
-                      0,
-                      0,
-                      1,
-                      0,
-                    ]),
-              child: Image.asset(
-                widget.asset,
-                fit: BoxFit.contain,
-                errorBuilder: (context, _, __) {
-                  return SizedBox.expand(
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: Theme.of(
-                          context,
-                        ).colorScheme.primary.withAlpha(28),
-                        border: Border.all(
-                          color: theme.colorScheme.primary.withAlpha(170),
-                          width: 2,
-                        ),
-                      ),
-                      child: Center(
-                        child: Icon(
-                          switch (widget.sendValue) {
-                            'F' => Icons.arrow_upward_rounded,
-                            'B' => Icons.arrow_downward_rounded,
-                            'L' => Icons.arrow_back_rounded,
-                            'R' => Icons.arrow_forward_rounded,
-                            _ => Icons.gamepad_rounded,
-                          },
-                          color: theme.colorScheme.primary,
-                          size: widget.diameter * .36,
-                        ),
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ),
-          ),
-        ),
+        child: PadButtonFace(glyph: widget.glyph, pressed: _pressed),
       ),
     );
 

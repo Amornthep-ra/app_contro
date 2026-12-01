@@ -23,7 +23,7 @@ typedef _Sink = void Function(JoystickPacket, Set<int>, bool);
 
 /// Pad buttons by the letter they send.
 Finder _pad(String value) => find.byWidgetPredicate(
-  (w) => w is GamepadImageHoldButton && w.sendValue == value,
+  (w) => w is GamepadPadHoldButton && w.sendValue == value,
 );
 
 void main() {

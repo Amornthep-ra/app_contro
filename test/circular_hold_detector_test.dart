@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pb_controller/core/ui/pad_button_face.dart';
 import 'package:pb_controller/core/ui/gamepad_components.dart';
 import 'package:pb_controller/features/joystick/joystick/joystick_controller.dart';
 import 'package:pb_controller/features/joystick/joystick/joystick_view.dart';
@@ -22,10 +23,10 @@ void main() {
   Widget button(String value, Offset topLeft) => Positioned(
     left: topLeft.dx,
     top: topLeft.dy,
-    child: GamepadImageHoldButton(
+    child: GamepadPadHoldButton(
       label: value,
       sendValue: value,
-      asset: 'missing.png',
+      glyph: PadGlyph.up,
       diameter: diameter,
       showLabel: false,
       onPressChanged: (id, down) => events.add('$id ${down ? 'down' : 'up'}'),

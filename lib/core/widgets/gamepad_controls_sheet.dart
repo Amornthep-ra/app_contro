@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../ui/lavender_glass.dart';
+import '../ui/pad_button_face.dart';
 import 'cat_glass_popup.dart';
 
 /// One control the layout editor can show or hide on the pad.
@@ -11,15 +12,15 @@ class GamepadControlChoice {
   const GamepadControlChoice({
     required this.id,
     required this.label,
-    this.asset,
+    this.glyph,
     this.icon,
-  }) : assert(asset != null || icon != null);
+  }) : assert(glyph != null || icon != null);
 
   final String id;
   final String label;
 
-  /// Button artwork, when the control has one.
-  final String? asset;
+  /// The button's symbol, drawn as on the pad.
+  final PadGlyph? glyph;
 
   /// Used when there is no artwork (joysticks).
   final IconData? icon;
@@ -252,18 +253,11 @@ class _ChoiceTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final radius = BorderRadius.circular(16);
-    final asset = choice.asset;
+    final glyph = choice.glyph;
     final leading = SizedBox.square(
       dimension: 36,
-      child: asset != null
-          ? Image.asset(
-              asset,
-              fit: BoxFit.contain,
-              errorBuilder: (_, __, ___) => const Icon(
-                Icons.radio_button_unchecked_rounded,
-                color: LavenderPalette.violet,
-              ),
-            )
+      child: glyph != null
+          ? PadButtonFace(glyph: glyph)
           : DecoratedBox(
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
