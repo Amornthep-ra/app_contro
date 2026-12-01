@@ -108,6 +108,12 @@ class GamepadEditMetrics {
     );
   }
 
+  /// [value] kept between [min] and [max]; the middle of the two when the
+  /// pad is too small for the range ([max] below [min]), where a plain
+  /// `clamp` would throw.
+  static double clampCentre(double value, double min, double max) =>
+      max < min ? (min + max) / 2 : value.clamp(min, max);
+
   /// Fits round controls (centre, radius) into [panel], in order.
   ///
   /// Each centre is kept far enough inside [pad] for the whole control to
@@ -129,11 +135,9 @@ class GamepadEditMetrics {
         panel.width - pad.right - radius,
         panel.height - pad.bottom - radius,
       );
-      double fit(double value, double min, double max) =>
-          max < min ? (min + max) / 2 : value.clamp(min, max);
       var spot = Offset(
-        fit(centre.dx, area.left, area.right),
-        fit(centre.dy, area.top, area.bottom),
+        clampCentre(centre.dx, area.left, area.right),
+        clampCentre(centre.dy, area.top, area.bottom),
       );
       final overlaps = placed.any(
         (other) => (spot - other.$1).distance < radius + other.$2 - 0.5,

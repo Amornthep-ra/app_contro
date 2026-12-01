@@ -1622,8 +1622,8 @@ class _EditableButtonState extends State<_EditableButton> {
     final maxY = h - _safeEdgePad - half;
     final attemptedOutOfBounds =
         cx < minX || cx > maxX || cy < minY || cy > maxY;
-    cx = cx.clamp(minX, maxX);
-    cy = cy.clamp(minY, maxY);
+    cx = GamepadEditMetrics.clampCentre(cx, minX, maxX);
+    cy = GamepadEditMetrics.clampCentre(cy, minY, maxY);
     final nearEdge =
         attemptedOutOfBounds ||
         ((cx - minX).abs() <= _edgeWarnThresholdPx) ||

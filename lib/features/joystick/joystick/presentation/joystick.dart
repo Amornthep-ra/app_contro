@@ -2069,8 +2069,8 @@ class _EditableJoystickState extends State<_EditableJoystick> {
     final maxY = h - _safeEdgePad - half;
     final attemptedOutOfBounds =
         cx < minX || cx > maxX || cy < minY || cy > maxY;
-    cx = cx.clamp(minX, maxX);
-    cy = cy.clamp(minY, maxY);
+    cx = GamepadEditMetrics.clampCentre(cx, minX, maxX);
+    cy = GamepadEditMetrics.clampCentre(cy, minY, maxY);
     final nearEdge =
         attemptedOutOfBounds ||
         ((cx - minX).abs() <= _edgeWarnThresholdPx) ||
@@ -2123,11 +2123,13 @@ class _EditableJoystickState extends State<_EditableJoystick> {
   Widget build(BuildContext context) {
     final joySize = _px(widget.id, widget.layout.size);
     final half = joySize / 2;
-    final cx = (widget.layout.cx * widget.panelSize.width).clamp(
+    final cx = GamepadEditMetrics.clampCentre(
+      widget.layout.cx * widget.panelSize.width,
       _safeEdgePad + half,
       widget.panelSize.width - _safeEdgePad - half,
     );
-    final cy = (widget.layout.cy * widget.panelSize.height).clamp(
+    final cy = GamepadEditMetrics.clampCentre(
+      widget.layout.cy * widget.panelSize.height,
       _safeEdgePad + half,
       widget.panelSize.height - _safeEdgePad - half,
     );
@@ -2330,8 +2332,8 @@ class _EditableButtonItemState extends State<_EditableButtonItem> {
     final maxY = h - _safeEdgePad - half;
     final attemptedOutOfBounds =
         cx < minX || cx > maxX || cy < minY || cy > maxY;
-    cx = cx.clamp(minX, maxX);
-    cy = cy.clamp(minY, maxY);
+    cx = GamepadEditMetrics.clampCentre(cx, minX, maxX);
+    cy = GamepadEditMetrics.clampCentre(cy, minY, maxY);
     final nearEdge =
         attemptedOutOfBounds ||
         ((cx - minX).abs() <= _edgeWarnThresholdPx) ||
@@ -2385,11 +2387,13 @@ class _EditableButtonItemState extends State<_EditableButtonItem> {
   Widget build(BuildContext context) {
     final btnSize = _px(widget.id, widget.layout.size);
     final half = btnSize / 2;
-    final cx = (widget.layout.cx * widget.panelSize.width).clamp(
+    final cx = GamepadEditMetrics.clampCentre(
+      widget.layout.cx * widget.panelSize.width,
       _safeEdgePad + half,
       widget.panelSize.width - _safeEdgePad - half,
     );
-    final cy = (widget.layout.cy * widget.panelSize.height).clamp(
+    final cy = GamepadEditMetrics.clampCentre(
+      widget.layout.cy * widget.panelSize.height,
       _safeEdgePad + half,
       widget.panelSize.height - _safeEdgePad - half,
     );
