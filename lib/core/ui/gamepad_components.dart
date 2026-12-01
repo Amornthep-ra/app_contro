@@ -43,7 +43,6 @@ void _buzz() {
 
 void gamepadBuzz() => _buzz();
 
-/// Keeps the pressed-state glow aligned with the colored control artwork.
 LinearGradient buildNeumorphicGradient({
   required Color base,
   required bool isPressed,

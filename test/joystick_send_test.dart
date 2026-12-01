@@ -152,17 +152,30 @@ void main() {
       await tester.pump(const Duration(milliseconds: 25));
     }
     expect(sent.last.packet.lx, greaterThanOrEqualTo(0.99));
-
-    await stopThenStart(tester);
-    // The knob went back to the centre of the base.
     final knob = find.descendant(
       of: find.byType(JoystickView),
       matching: find.byKey(JoystickView.knobKey),
     );
-    expect(
-      (tester.getCenter(knob.first) - stick.center).distance,
-      lessThan(1),
-    );
+    // The knob shows the "held" colour while the finger drives.
+    bool knobHeld() =>
+        (tester
+                        .widget<CustomPaint>(
+                          find.descendant(
+                            of: knob.first,
+                            matching: find.byType(CustomPaint),
+                          ),
+                        )
+                        .painter!
+                    as dynamic)
+                .held
+            as bool;
+    expect(knobHeld(), isTrue);
+
+    await stopThenStart(tester);
+    // The held colour drops at once although the finger is still down.
+    expect(knobHeld(), isFalse);
+    // The knob went back to the centre of the base.
+    expect((tester.getCenter(knob.first) - stick.center).distance, lessThan(1));
     // The same finger keeps moving: the robot must not drive again.
     await held.moveTo(rim + const Offset(0, 4));
     for (var i = 0; i < 8; i++) {

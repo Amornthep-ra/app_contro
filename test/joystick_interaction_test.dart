@@ -188,4 +188,51 @@ void main() {
       });
     }
   });
+
+  testWidgets('held colour: on while a finger is down, off at once on reset', (
+    tester,
+  ) async {
+    final reset = ChangeNotifier();
+    addTearDown(reset.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Center(
+          child: SizedBox.square(
+            dimension: 200,
+            child: JoystickView(
+              controller: JoystickController(),
+              resetSignal: reset,
+            ),
+          ),
+        ),
+      ),
+    );
+    bool held() =>
+        (tester
+                        .widget<CustomPaint>(
+                          find.descendant(
+                            of: find.byKey(JoystickView.knobKey),
+                            matching: find.byType(CustomPaint),
+                          ),
+                        )
+                        .painter!
+                    as dynamic)
+                .held
+            as bool;
+    expect(held(), isFalse);
+    // A finger at the exact centre: the knob does not move, so only the
+    // held state can redraw it.
+    final finger = await tester.startGesture(
+      tester.getCenter(find.byType(JoystickView)),
+    );
+    await tester.pump();
+    expect(held(), isTrue);
+    // ignore: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
+    reset.notifyListeners();
+    await tester.pump();
+    expect(held(), isFalse);
+    await finger.up();
+    await tester.pump();
+    expect(held(), isFalse);
+  });
 }
