@@ -345,9 +345,9 @@ Owner approved "ตามที่แนะนำ" (clean Back/Settings, Start/S
   - Start/Stop: `GamepadStartStopControlButton` is a capsule, "▶ Start" green / "■ Stop" red, spinner in place of ▶ while starting, grey when Start is not possible. Toolbar slot `'@start'` (≥ 88 px, measured with `GamepadControlLayout.startStopTextStyle`); Back→Start gap 24 px (`backStartExtraGap`). When a row does not fit, the toolbar first shortens the Bluetooth wording, then Start drops its word (`compactStart`, 48 px circle with ▶ / ■).
   - Pills (`GamepadControlPill`): read-only telemetry grey, no border, soft ink, 6 px padding (`telemetryChrome` 14); Speed and Bluetooth white with a hairline (open Speed: ink border on grey). Bluetooth badge in the toolbar: only its icon is coloured (red / amber / green).
   - 4 BTN Speed button: "Speed · Lo/Med/Hi" (slot measured with "Speed · Med").
-  - "Tap Start to drive" (`ControlStartHint`): white capsule, green arrow; shows 4 s (`defaultShowFor`) each time control becomes stopped (open, Stop, resume), then fades; stays until Start when the phone's animations are off. Pages pass `visible` (one row, no panel) and `stopped` separately.
+  - "Tap Start to drive" label under the toolbar: **removed** (owner). Tapping a locked pad control shows the "Tap Start to drive" notice (`showStartFirstNotice`), and Start without a robot shows its failure notice.
 - Fit: 800×360 one row with Start's word on all three; 640×360 one row on 4 BTN and Joystick (Start shows only ▶); 8 BTN still wraps at 640 (long CMD text, Arduino rule).
-- Unchanged: packets, speed buttons 9/10/11, telemetry text, Start/Stop semantics ("Start control", "Emergency Stop", "Starting control"), tooltips, Back stopping control, pad cat artwork, "Tap Start to drive".
+- Unchanged: packets, speed buttons 9/10/11, telemetry text, Start/Stop semantics ("Start control", "Emergency Stop", "Starting control"), tooltips, Back stopping control, pad cat artwork, the "Tap Start to drive" notice on a locked tap.
 - Tests: `control_start_stop_test.dart` (capsule, 24 px gap, word vs ▶ by width, one row + 48 px at 800 and 640), `control_speed_panel_test.dart` (Speed level), `widget_test.dart`.
 - Not yet verified on a real device. Still Lavender in the control pages: the speed panels (4 BTN Lo/Med/Hi menu, 8 BTN DRV/TRN), the Settings page, the Buttons sheet, the layout editor toolbar.
 

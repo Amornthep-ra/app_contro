@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pb_controller/core/ble/ble_manager.dart';
 import 'package:pb_controller/core/ble/ble_presentation_state.dart';
 import 'package:pb_controller/core/ui/ambient_motion.dart';
+import 'package:pb_controller/core/ui/gamepad_components.dart';
 import 'package:pb_controller/core/utils/orientation_utils.dart';
 import 'package:pb_controller/core/widgets/control_start_stop.dart';
 import 'package:pb_controller/core/widgets/gamepad_appbar_controls.dart';
@@ -104,7 +105,6 @@ void main() {
       await tester.tap(find.text('Edit layout'));
       await tester.pumpAndSettle();
       expect(startStop, findsNothing);
-      expect(find.byKey(const ValueKey('start-hint')), findsNothing);
 
       await unmount(tester);
     });
@@ -118,14 +118,12 @@ void main() {
     testWidgets('${mode.key}: Start turns into Emergency Stop', (tester) async {
       await mount(tester, mode.value(() async => 1));
 
-      expect(find.byKey(const ValueKey('start-hint')), findsOneWidget);
       expect(find.bySemanticsLabel('Start control'), findsOneWidget);
 
       await tester.tap(find.byType(ControlStartStopButton));
       await tester.pumpAndSettle();
 
       expect(find.bySemanticsLabel('Emergency Stop'), findsOneWidget);
-      expect(find.byKey(const ValueKey('start-hint')), findsNothing);
 
       await unmount(tester);
     });
@@ -303,50 +301,23 @@ void main() {
     }
   }
 
-  Finder hint() => find.byKey(const ValueKey('start-hint'));
-  Future<void> wait(WidgetTester tester, Duration d) async {
-    await tester.pump(d);
-    await tester.pump(const Duration(milliseconds: 400)); // fade
-  }
-
-  testWidgets('"Tap Start to drive" shows for 4 s, and again after Stop', (
+  // No "Tap Start to drive" label under the toolbar any more: tapping a
+  // pad control before Start says it in the notice instead.
+  testWidgets('before Start, tapping the pad says "Tap Start to drive"', (
     tester,
   ) async {
-    await mount(tester, Gamepad4ButtonPage(acquireControl: () async => 1));
-    expect(hint(), findsOneWidget);
-
-    await wait(tester, const Duration(seconds: 3));
-    expect(hint(), findsOneWidget, reason: 'still within 4 s');
-    await wait(tester, const Duration(seconds: 1));
-    expect(hint(), findsNothing, reason: 'faded after 4 s');
-
-    // Start hides it; Stop brings it back for another 4 s.
-    await tester.tap(find.byType(ControlStartStopButton));
+    await mount(tester, const Gamepad4ButtonPage());
+    // Pad buttons size themselves from their images; decode them first.
+    for (final element in find.byType(Image).evaluate().toList()) {
+      final image = (element.widget as Image).image;
+      await tester.runAsync(() => precacheImage(image, element));
+    }
     await tester.pumpAndSettle();
-    expect(find.bySemanticsLabel('Emergency Stop'), findsOneWidget);
-    expect(hint(), findsNothing);
-    await tester.tap(find.byType(ControlStartStopButton));
-    await tester.pumpAndSettle();
-    expect(find.bySemanticsLabel('Start control'), findsOneWidget);
-    expect(hint(), findsOneWidget);
-    await wait(tester, ControlStartHint.defaultShowFor);
-    expect(hint(), findsNothing);
+    expect(find.text('Tap Start to drive'), findsNothing);
 
-    await unmount(tester);
-  });
-
-  testWidgets('with animations off the hint stays until Start', (tester) async {
-    await mount(
-      tester,
-      Builder(
-        builder: (context) => MediaQuery(
-          data: MediaQuery.of(context).copyWith(disableAnimations: true),
-          child: Gamepad4ButtonPage(acquireControl: () async => 1),
-        ),
-      ),
-    );
-    await wait(tester, const Duration(seconds: 10));
-    expect(hint(), findsOneWidget);
+    await tester.tap(find.byType(GamepadImageHoldButton).first);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Tap Start to drive'), findsOneWidget);
     await unmount(tester);
   });
 

@@ -7,7 +7,6 @@ import '../../core/widgets/control_input_gate.dart';
 import '../../core/widgets/control_page_mixin.dart';
 import '../../core/widgets/control_background.dart';
 import '../../core/widgets/gamepad_edit_hint.dart';
-import '../../core/widgets/control_start_stop.dart';
 import '../../core/widgets/gamepad_control_toolbar.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -368,29 +367,6 @@ class _GamepadModeEditState extends State<GamepadModeEdit>
       onManageLayouts: showPresetSheet,
     ),
   );
-
-  Widget _buildStartHint(GamepadControlLayout layout) {
-    final padding = MediaQuery.paddingOf(context);
-    return ValueListenableBuilder<bool>(
-      valueListenable: BleManager.instance.controlSuspendedListenable,
-      builder: (context, suspended, _) => Positioned(
-        left: padding.left,
-        right: padding.right,
-        top: padding.top + layout.height,
-        bottom: 0,
-        child: Stack(
-          children: [
-            ControlStartHint(
-              // Only under a one-row toolbar, where it sits right below Start.
-              visible: layout.rows.length == 1 && !_speedPanelOpen,
-              stopped: !(controlStarted && !suspended) && !startInProgress,
-              anchorX: ControlStartHint.anchorXFor(layout),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
 
   @override
   void dispose() {
@@ -1785,8 +1761,6 @@ class _GamepadModeEditState extends State<GamepadModeEdit>
                   ),
                 ),
                 _buildDimOverlay(),
-
-                if (controlLayout != null) _buildStartHint(controlLayout),
               ],
             ),
           ),
