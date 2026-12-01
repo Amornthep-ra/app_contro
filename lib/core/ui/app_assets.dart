@@ -1,6 +1,5 @@
 // lib\core\ui\app_assets.dart
 class AppAssets {
-  static const String cornerLogo = 'assets/Logo/logo_corner.png';
   static const String controlBackground = 'assets/BG.png';
   static const String controlBackgroundPortrait = 'assets/BG_Portrait.png';
   static const String controlBack = 'assets/Back.png';

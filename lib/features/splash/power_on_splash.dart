@@ -6,7 +6,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import 'pb_lockup.dart';
+import '../../core/ui/pb_lockup.dart';
 
 /// The startup brand moment (PB_Controller_Splash_V3.html, "Motion study
 /// 03 · Stroke to form"): a dot launches two strokes that draw the P and

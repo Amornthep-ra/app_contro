@@ -11,7 +11,6 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/ble/ble_connection_coordinator.dart';
 import '../../core/ble/ble_manager.dart';
 import '../../core/ble/ble_presentation_state.dart';
-import '../../core/ui/app_assets.dart';
 import '../../core/ui/control_mode.dart';
 import '../../core/ui/control_mode_preference.dart';
 import '../../core/routes/app_routes.dart';
@@ -19,6 +18,7 @@ import '../../core/utils/orientation_utils.dart';
 import '../../core/widgets/ble_connection_status.dart';
 import '../../core/widgets/ble_status_orb.dart';
 import '../../core/widgets/pairing_code_dialog.dart';
+import '../../core/widgets/pb_logo_mark.dart';
 import '../../core/widgets/signal_bars.dart';
 import '../bluetooth/bluetooth_ble_page.dart';
 import '../gamepad/gamepad_4_button_page.dart';
@@ -886,7 +886,6 @@ class _BrandHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const logoSize = 40.0;
-    final dpr = MediaQuery.maybeDevicePixelRatioOf(context) ?? 3;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -904,15 +903,7 @@ class _BrandHeader extends StatelessWidget {
               ),
             ],
           ),
-          child: ClipOval(
-            child: Image.asset(
-              AppAssets.cornerLogo,
-              fit: BoxFit.cover,
-              // The source is 2048 px; decode only what is displayed.
-              cacheWidth: (logoSize * dpr).round(),
-              filterQuality: FilterQuality.medium,
-            ),
-          ),
+          child: const ClipOval(child: PbLogoMark()),
         ),
         const SizedBox(width: 12),
         const Flexible(

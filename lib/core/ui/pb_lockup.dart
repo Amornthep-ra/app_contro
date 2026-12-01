@@ -1,4 +1,4 @@
-// lib/features/splash/pb_lockup.dart
+// lib/core/ui/pb_lockup.dart
 import 'dart:math' as math;
 import 'dart:ui';
 
