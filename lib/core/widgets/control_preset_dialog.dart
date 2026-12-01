@@ -196,7 +196,9 @@ class _ControlPresetDialogState extends State<_ControlPresetDialog> {
   }
 
   Future<void> _run(ControlPresetSlot slot, _SlotAction action) async {
-    if (_busy.containsKey(slot.slot)) return;
+    // One action at a time in the whole dialog: two quick Use taps would
+    // each pop, and the second would close the control page under it.
+    if (_busy.isNotEmpty) return;
     setState(() => _busy[slot.slot] = action);
     try {
       switch (action) {

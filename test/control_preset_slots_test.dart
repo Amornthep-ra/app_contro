@@ -59,7 +59,10 @@ void main() {
     await tester.tap(find.text('Delete'));
     await tester.pumpAndSettle();
     expect(find.text('Delete this layout?'), findsOneWidget);
-    expect(find.text('"Race day" will be gone for good.'), findsOneWidget);
+    expect(
+      find.text('"Race day" will be deleted. You cannot get it back.'),
+      findsOneWidget,
+    );
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
     final prefs = await SharedPreferences.getInstance();

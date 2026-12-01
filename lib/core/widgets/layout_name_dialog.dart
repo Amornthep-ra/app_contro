@@ -7,8 +7,8 @@ import 'clean_widgets.dart';
 /// Words of the layout name dialog, shared with tests.
 abstract final class LayoutNameText {
   static const title = 'Name this layout';
-  static const hint = 'e.g. Race day';
-  static const helper = 'Letters and numbers.';
+  static const hint = 'For example: Race day';
+  static const helper = 'Letters, numbers and spaces.';
   static const cancel = 'Cancel';
   static const save = 'Save';
 }
@@ -107,8 +107,11 @@ class _LayoutNameDialogState extends State<_LayoutNameDialog> {
     setState(() => _closing = true);
     FocusManager.instance.primaryFocus?.unfocus();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && Navigator.of(context).canPop()) {
+      if (!mounted) return;
+      if (Navigator.of(context).canPop()) {
         Navigator.of(context).pop(value);
+      } else {
+        setState(() => _closing = false);
       }
     });
   }

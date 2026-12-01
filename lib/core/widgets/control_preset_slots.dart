@@ -92,8 +92,8 @@ Future<void> showControlPresetSheet({
       final sure = await showCleanConfirmDialog(
         context: context,
         title: 'Delete this layout?',
-        message: '"${slot.name}" will be gone for good.',
-        confirmLabel: 'Delete',
+        message: '"${slot.name}" will be deleted. You cannot get it back.',
+        confirmLabel: ControlPresetText.delete,
         icon: Icons.delete_outline_rounded,
         destructive: true,
       );

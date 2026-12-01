@@ -1,4 +1,5 @@
 // Saved layouts dialog and the layout name dialog at real phone sizes.
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -105,9 +106,11 @@ void main() {
         for (final label in ['Use', 'Save here', 'Delete', 'Save']) {
           final buttons = find.bySemanticsLabel(label);
           expect(buttons, findsWidgets, reason: label);
-          final box = tester.getSize(buttons.first);
-          expect(box.height, greaterThanOrEqualTo(48), reason: label);
-          expect(box.width, greaterThanOrEqualTo(48), reason: label);
+          for (final button in buttons.evaluate()) {
+            final box = (button.renderObject! as RenderBox).size;
+            expect(box.height, greaterThanOrEqualTo(48), reason: label);
+            expect(box.width, greaterThanOrEqualTo(48), reason: label);
+          }
         }
         // Every slot can be reached.
         await tester.scrollUntilVisible(
@@ -157,12 +160,13 @@ void main() {
         await tester.pump(const Duration(milliseconds: 300));
         expect(tester.takeException(), isNull);
         final keyboardTop = size.height - keyboard;
-        for (final finder in [
-          find.byType(TextField),
-          find.bySemanticsLabel('Cancel'),
-          find.bySemanticsLabel('Save').last,
+        for (final (finder, isButton) in [
+          (find.byType(TextField), false),
+          (find.bySemanticsLabel('Cancel'), true),
+          (find.bySemanticsLabel('Save').last, true),
         ]) {
           final rect = tester.getRect(finder);
+          if (isButton) expect(rect.height, greaterThanOrEqualTo(48));
           expect(rect.top, greaterThanOrEqualTo(0));
           expect(rect.bottom, lessThanOrEqualTo(keyboardTop));
         }
@@ -187,12 +191,48 @@ void main() {
     );
     await tester.enterText(find.byType(TextField), 'Race');
     // The keyboard comes up: the dialog becomes one row.
-    tester.view.viewInsets = const FakeViewPadding(bottom: 400);
+    tester.view.viewInsets = const FakeViewPadding(
+      bottom: 400,
+    ); // 200 logical px
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     final field = tester.widget<TextField>(find.byType(TextField));
     expect(field.focusNode!.hasFocus, isTrue);
     expect(field.controller!.text, 'Race');
     expect(find.text('Name this layout'), findsOneWidget); // its hint
+    expect(tester.takeException(), isNull);
+    for (final label in ['Cancel', 'Save']) {
+      final button = find.bySemanticsLabel(label).last;
+      expect(button.hitTestable(), findsOneWidget, reason: label);
+      expect(tester.getSize(button).height, greaterThanOrEqualTo(48));
+    }
+  });
+
+  testWidgets('two quick Use taps close only the dialog', (tester) async {
+    final loading = Completer<void>();
+    var loads = 0;
+    await _pumpHost(
+      tester,
+      const Size(800, 360),
+      open: (context) => showControlPresetDialog(
+        context: context,
+        slots: _slots,
+        onSave: (slot) => slot,
+        onLoad: (_) {
+          loads++;
+          return loading.future;
+        },
+        onClear: (slot) => slot,
+      ),
+    );
+    await tester.tap(find.text('Use').first);
+    await tester.pump();
+    await tester.tap(find.text('Use').last);
+    await tester.pump();
+    loading.complete();
+    await tester.pumpAndSettle();
+    expect(loads, 1);
+    expect(find.text('Saved layouts'), findsNothing);
+    expect(find.text('Open'), findsOneWidget);
   });
 }
