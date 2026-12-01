@@ -619,7 +619,10 @@ class _JoystickPageState extends State<JoystickPage>
         final joyId = idMap[tempId];
         if (joyId == null) return;
         final gamepadButtonPx = layout.size * panelMinSide;
-        final mappedScale = gamepadButtonPx / joyBaseButtonSize;
+        // No room on the pad: the default size, not 0 / 0 = NaN.
+        final mappedScale = joyBaseButtonSize > 0
+            ? gamepadButtonPx / joyBaseButtonSize
+            : 1.0;
         final joySizeScale = (mappedScale * 0.75).clamp(kJoyBtnMinSize, 1.2);
         final tightenedCx =
             rightClusterCenterX +
@@ -719,6 +722,8 @@ class _JoystickPageState extends State<JoystickPage>
     Map<String, GamepadButtonLayout> layout,
     Map<String, GamepadButtonLayout> saved,
   ) {
+    // Nothing fits on a pad with no room, and x / 0 would be NaN.
+    if (panel.isEmpty) return layout;
     final w = panel.width;
     final h = panel.height;
     final placed = [
@@ -1467,6 +1472,21 @@ class _JoystickPageState extends State<JoystickPage>
                         child: LayoutBuilder(
                           builder: (context, c) {
                             final size = Size(c.maxWidth, c.maxHeight);
+                            Widget gate(Widget child) => ControlInputGate(
+                              started: controlStarted,
+                              editing: editMode,
+                              suspended: BleManager
+                                  .instance
+                                  .controlSuspendedListenable,
+                              onLockedTap: showStartFirstNotice,
+                              child: child,
+                            );
+                            // A pad with no room draws no controls and
+                            // keeps the last real size for the editor and
+                            // saved layouts.
+                            if (size.isEmpty) {
+                              return gate(const SizedBox.shrink());
+                            }
                             _panelSize = size;
                             final defaults = _defaultLayout(size, _activeIds);
                             final effective = _fitToPanel(size, {
@@ -1570,15 +1590,7 @@ class _JoystickPageState extends State<JoystickPage>
                                 ),
                               );
                             }
-                            return ControlInputGate(
-                              started: controlStarted,
-                              editing: editMode,
-                              suspended: BleManager
-                                  .instance
-                                  .controlSuspendedListenable,
-                              onLockedTap: showStartFirstNotice,
-                              child: Stack(children: widgets),
-                            );
+                            return gate(Stack(children: widgets));
                           },
                         ),
                       ),

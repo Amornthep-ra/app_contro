@@ -149,8 +149,14 @@ Map<String, GamepadButtonLayout> buildDualClusterDefaultLayout(
   final gap = s * 0.10;
   final cy = h / 2;
 
+  // A pad with no room (a zero side) gets the middle and a 0.40 size
+  // instead of 0 / 0 = NaN.
   GamepadButtonLayout make(double x, double y) {
-    return GamepadButtonLayout(x / w, y / h, btn / s);
+    return GamepadButtonLayout(
+      w > 0 ? x / w : 0.5,
+      h > 0 ? y / h : 0.5,
+      s > 0 ? btn / s : 0.40,
+    );
   }
 
   final suffixMap = buildGamepadSuffixIdMap(ids);
