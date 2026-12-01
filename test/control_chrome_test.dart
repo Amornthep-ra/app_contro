@@ -72,18 +72,20 @@ void main() {
     });
   }
 
-  testWidgets('8-button speed panel spells out Drive and Turn', (tester) async {
+  testWidgets('8-button speed panel: Lo / Med / Hi, Drive and Turn', (
+    tester,
+  ) async {
     await mount(tester, const GamepadModeEdit());
     expect(find.text('Drive'), findsNothing);
 
-    await tester.tap(find.text('Speed').first);
+    await tester.tap(find.byKey(const ValueKey('gamepad-control-slot-2')));
     await tester.pumpAndSettle();
 
-    // Short labels the Arduino examples use stay; full words are added.
-    expect(find.text('DRV'), findsOneWidget);
-    expect(find.text('TRN'), findsOneWidget);
-    expect(find.text('Drive'), findsOneWidget);
-    expect(find.text('Turn'), findsOneWidget);
+    for (final word in ['Lo', 'Med', 'Hi', 'Drive', 'Turn']) {
+      expect(find.text(word), findsOneWidget, reason: word);
+    }
+    // The telemetry pill keeps the short DRV / TRN the Arduino examples use.
+    expect(find.textContaining('DRV = 50%'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
     await tester.pumpWidget(const SizedBox());

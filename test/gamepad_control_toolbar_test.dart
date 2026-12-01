@@ -161,7 +161,7 @@ void main() {
     final middleCenter = (slots[1].left + slots[3].right) / 2;
     expect(middleCenter, closeTo(screen.center.dx, 1));
   });
-  testWidgets('4BTN menu shows only speed names and updates current mode', (
+  testWidgets('4BTN speed panel: Lo / Med / Hi update the CMD level', (
     tester,
   ) async {
     SharedPreferences.setMockInitialValues({});
@@ -189,28 +189,19 @@ void main() {
         for (final entry in {'Lo': 1, 'Med': 2, 'Hi': 4}.entries) {
           await tester.tap(find.byType(GamepadSpeedTogglePill));
           await tester.pumpAndSettle();
-          for (final option in {'Lo': 1, 'Med': 2, 'Hi': 4}.entries) {
-            expect(find.text(option.key), findsOneWidget);
-            final tile = find
-                .ancestor(
-                  of: find.text(option.key),
-                  matching: find.byType(InkWell),
-                )
-                .first;
-            expect(tester.getSize(tile).height, 48);
-            final icon = tester.widget<Image>(
-              find.descendant(of: tile, matching: find.byType(Image)),
-            );
-            expect(icon.width, 32);
-            expect(icon.height, 32);
-            final tileRect = tester.getRect(tile);
-            final labelRect = tester.getRect(find.text(option.key));
-            expect(labelRect.bottom, lessThanOrEqualTo(tileRect.bottom));
+          for (final option in ['Lo', 'Med', 'Hi']) {
+            final tile = find.byKey(ValueKey('speed-level-$option'));
+            expect(tile, findsOneWidget);
+            expect(tester.getSize(tile).width, greaterThanOrEqualTo(48));
+            expect(tester.getSize(tile).height, greaterThanOrEqualTo(42));
           }
-          await tester.ensureVisible(find.text(entry.key));
+          await tester.tap(find.byKey(ValueKey('speed-level-${entry.key}')));
           await tester.pumpAndSettle();
-          await tester.tap(find.text(entry.key));
-          await tester.pumpAndSettle();
+          // Picking a level closes the panel and sets the level sent.
+          expect(
+            find.byKey(ValueKey('speed-level-${entry.key}')),
+            findsNothing,
+          );
           expect(
             find.text('CMD = 0 | ${entry.key} = ${entry.value}'),
             findsOneWidget,

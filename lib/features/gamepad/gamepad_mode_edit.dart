@@ -1,8 +1,10 @@
 // lib/features/gamepad/gamepad_mode_edit.dart
 import 'dart:async';
 import 'dart:convert';
-import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import '../../core/ui/clean_palette.dart';
+import '../../core/widgets/control_speed_panel.dart';
+import '../../core/ui/control_speed.dart';
 import '../../core/widgets/control_input_gate.dart';
 import '../../core/widgets/control_page_mixin.dart';
 import '../../core/widgets/control_background.dart';
@@ -21,7 +23,6 @@ import '../../core/ui/gamepad_components.dart';
 import '../../core/ui/gamepad_edit_metrics.dart';
 import '../../core/widgets/gamepad_edit_grid.dart';
 import '../../core/ui/app_assets.dart';
-import '../../core/ui/lavender_glass.dart';
 import '../../core/widgets/gamepad_appbar_controls.dart';
 import '../../core/widgets/control_preset_slots.dart';
 import '../../core/widgets/connection_status_badge.dart';
@@ -46,7 +47,6 @@ const String kCmdCircle = 'C';
 const double _minBtnSize = 0.18;
 const double _maxBtnSize = 0.8;
 const double _defaultBtnSize = 0.30;
-const double speedRowGap = 6.0;
 const Set<String> _defaultLeftActiveIds = {
   'L:up',
   'L:down',
@@ -65,117 +65,22 @@ const Set<String> _supportedEightButtonIds = {
 };
 Color _opacity(Color color, double opacity) =>
     color.withAlpha((opacity * 255).round());
-TapCfg cfgSpeedLow(BuildContext ctx) {
-  final theme = Theme.of(ctx);
-  final isDark = theme.brightness == Brightness.dark;
-  final c = Colors.green;
-  final grad = [lighten(c, .18), darken(c, .06)];
-  final border = isDark
-      ? lighten(const Color(0xFF00FF9D), .10)
-      : lighten(c, .24);
-  final glow = isDark
-      ? _opacity(const Color(0xFF00FFB2), .55)
-      : _opacity(Colors.black, .22);
-  final textOn = isDark ? Colors.white : const Color.fromARGB(255, 0, 0, 0);
-  final textOff = isDark
-      ? _opacity(Colors.white, .85)
-      : _opacity(const Color.fromARGB(255, 0, 0, 0), .85);
-  return TapCfg(
-    width: 100,
-    height: 80,
-    margin: const EdgeInsets.symmetric(horizontal: speedRowGap),
-    radius: 18,
-    gradient: grad,
-    border: border,
-    borderWidthSelected: 2.2,
-    borderWidthUnselected: 1.4,
-    glowBlurSelected: 18,
-    glowBlurUnselected: 12,
-    shadowOffsetSelected: const Offset(0, 6),
-    shadowOffsetUnselected: const Offset(0, 4),
-    glowColor: glow,
-    label: 'Lo',
-    fontSize: 18,
-    textOn: textOn,
-    textOff: textOff,
-  );
-}
-
-TapCfg cfgSpeedMid(BuildContext ctx) {
-  final theme = Theme.of(ctx);
-  final isDark = theme.brightness == Brightness.dark;
-  final c = Colors.yellow;
-  final grad = [lighten(c, .18), darken(c, .06)];
-  final border = isDark
-      ? lighten(const Color(0xFFFFD36A), .06)
-      : lighten(c, .24);
-  final glow = isDark
-      ? _opacity(const Color(0xFFFFD54F), .55)
-      : _opacity(Colors.black, .22);
-  final textOn = Colors.black;
-  final textOff = _opacity(Colors.black, .85);
-  return TapCfg(
-    width: 100,
-    height: 80,
-    margin: const EdgeInsets.symmetric(horizontal: speedRowGap),
-    radius: 18,
-    gradient: grad,
-    border: border,
-    borderWidthSelected: 2.2,
-    borderWidthUnselected: 1.4,
-    glowBlurSelected: 18,
-    glowBlurUnselected: 12,
-    shadowOffsetSelected: const Offset(0, 6),
-    shadowOffsetUnselected: const Offset(0, 4),
-    glowColor: glow,
-    label: 'Med',
-    fontSize: 18,
-    textOn: textOn,
-    textOff: textOff,
-  );
-}
-
-TapCfg cfgSpeedHigh(BuildContext ctx) {
-  final theme = Theme.of(ctx);
-  final isDark = theme.brightness == Brightness.dark;
-  final c = Colors.red;
-  final grad = [lighten(c, .18), darken(c, .06)];
-  final border = isDark
-      ? lighten(const Color(0xFFFF6B6B), .06)
-      : lighten(c, .24);
-  final glow = isDark
-      ? _opacity(const Color(0xFFFF5A5A), .60)
-      : _opacity(Colors.black, .22);
-  final textOn = isDark ? Colors.white : const Color.fromARGB(255, 0, 0, 0);
-  final textOff = isDark
-      ? _opacity(Colors.white, .85)
-      : _opacity(const Color.fromARGB(255, 0, 0, 0), .85);
-  return TapCfg(
-    width: 100,
-    height: 80,
-    margin: const EdgeInsets.symmetric(horizontal: speedRowGap),
-    radius: 18,
-    gradient: grad,
-    border: border,
-    borderWidthSelected: 2.2,
-    borderWidthUnselected: 1.4,
-    glowBlurSelected: 18,
-    glowBlurUnselected: 12,
-    shadowOffsetSelected: const Offset(0, 6),
-    shadowOffsetUnselected: const Offset(0, 4),
-    glowColor: glow,
-    label: 'Hi',
-    fontSize: 18,
-    textOn: textOn,
-    textOff: textOff,
-  );
-}
 
 class GamepadModeEdit extends StatefulWidget {
-  const GamepadModeEdit({super.key, this.acquireControl, this.openOnArrival});
+  const GamepadModeEdit({
+    super.key,
+    this.acquireControl,
+    this.openOnArrival,
+    this.sendControlPacket,
+  });
 
   // Optional transport seam for exercising Start without a robot in tests.
   final Future<int?> Function()? acquireControl;
+
+  /// Called with every control packet instead of BleManager (tests).
+  @visibleForTesting
+  final void Function(JoystickPacket packet, Set<int> buttons, bool force)?
+  sendControlPacket;
 
   /// Set when Settings switched to this mode to edit it or open its saved
   /// layouts (see [ControlPageArguments]).
@@ -191,8 +96,6 @@ class _GamepadModeEditState extends State<GamepadModeEdit>
   static const _prefsLayoutAll = 'gp8_layout_all';
   static const _prefsActiveLeft = 'gp8_active_left';
   static const _prefsActiveRight = 'gp8_active_right';
-  static const _prefsDriveSpeed = 'gp8_drive_speed';
-  static const _prefsTurnSpeed = 'gp8_turn_speed';
   static const _presets = ControlPresetStore('gp8');
   bool _up = false;
   bool _down = false;
@@ -205,9 +108,7 @@ class _GamepadModeEditState extends State<GamepadModeEdit>
   String _command = kIdle;
   String _moveCmd = kIdle;
   String _actionCmd = '';
-  int _driveSpeed = 50;
-  int _turnSpeed = 50;
-  bool _speedPanelEditingDrive = true;
+  ControlSpeed _speed = ControlSpeed.initial;
   bool _speedPanelOpen = false;
 
   /// Position of the Speed button in the control toolbar items.
@@ -273,10 +174,12 @@ class _GamepadModeEditState extends State<GamepadModeEdit>
     if (_cross) btns.add(kBleBtnCross);
     if (_square) btns.add(kBleBtnSquare);
     if (_circle) btns.add(kBleBtnCircle);
+    // The level nearest Drive, for sketches that read PB_GetSpeedLevel().
+    btns.add(_speed.level.bleButton);
     return btns;
   }
 
-  String _packetKey() => '$_command|$_driveSpeed|$_turnSpeed';
+  String _packetKey() => '$_command|${_speed.drive}|${_speed.turn}';
   int _buttonsByte() {
     final btns = _buildPressedButtons();
     int v = 0;
@@ -289,7 +192,11 @@ class _GamepadModeEditState extends State<GamepadModeEdit>
 
   String _commandByteLabel() => _buttonsByte().toString();
   void _sendBinary({bool force = false}) {
-    if (!canSendControl || !BleManager.instance.isConnected) return;
+    final testSink = widget.sendControlPacket;
+    if (!canSendControl ||
+        (testSink == null && !BleManager.instance.isConnected)) {
+      return;
+    }
     final owner = controlOwner!;
     final now = ControlClock.nowMs();
     final key = _packetKey();
@@ -304,15 +211,21 @@ class _GamepadModeEditState extends State<GamepadModeEdit>
     }
     _lastPacketKey = key;
     _lastSendMs = now;
+    final packet = JoystickPacket(
+      lx: _speed.drive / 100.0,
+      ly: 0,
+      rx: _speed.turn / 100.0,
+      ry: 0,
+    );
+    final buttons = _buildPressedButtons();
+    if (testSink != null) {
+      testSink(packet, buttons, force);
+      return;
+    }
     unawaited(
       BleManager.instance.sendJoystickBinary(
-        packet: JoystickPacket(
-          lx: (_driveSpeed / 100.0).clamp(0.0, 1.0),
-          ly: 0,
-          rx: (_turnSpeed / 100.0).clamp(0.0, 1.0),
-          ry: 0,
-        ),
-        pressedButtons: _buildPressedButtons(),
+        packet: packet,
+        pressedButtons: buttons,
         owner: owner,
         force: force,
       ),
@@ -349,7 +262,7 @@ class _GamepadModeEditState extends State<GamepadModeEdit>
     unawaited(ControlModePreference.save(controlMode));
     initControlSession();
     unawaited(OrientationUtils.request(AppOrientation.landscape));
-    unawaited(_loadSpeedPrefs());
+    unawaited(_loadSpeed());
     final layoutsLoaded = trackLayoutLoad(_loadLayouts());
     final open = widget.openOnArrival;
     if (open != null) unawaited(openAfterLoad(layoutsLoaded, open));
@@ -376,34 +289,17 @@ class _GamepadModeEditState extends State<GamepadModeEdit>
     super.dispose();
   }
 
-  Future<void> _loadSpeedPrefs() async {
-    final prefs = await SharedPreferences.getInstance();
-    final int? drive = prefs.getInt(_prefsDriveSpeed);
-    final int? turn = prefs.getInt(_prefsTurnSpeed);
+  /// The speed shared with 4 BTN (ControlSpeedStore).
+  Future<void> _loadSpeed() async {
+    final speed = await ControlSpeedStore.load();
     if (!mounted) return;
-    setState(() {
-      if (drive != null) _driveSpeed = drive.clamp(0, 100);
-      if (turn != null) _turnSpeed = turn.clamp(0, 100);
-    });
+    setState(() => _speed = speed);
   }
 
-  Future<void> _saveSpeedPrefs() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setInt(_prefsDriveSpeed, _driveSpeed);
-    await prefs.setInt(_prefsTurnSpeed, _turnSpeed);
-  }
-
-  void _setDriveSpeed(int value) {
-    if (_driveSpeed == value) return;
-    setState(() => _driveSpeed = value);
-    unawaited(_saveSpeedPrefs());
-    _sendBinary(force: true);
-  }
-
-  void _setTurnSpeed(int value) {
-    if (_turnSpeed == value) return;
-    setState(() => _turnSpeed = value);
-    unawaited(_saveSpeedPrefs());
+  void _setSpeed(ControlSpeed speed) {
+    if (_speed == speed) return;
+    setState(() => _speed = speed);
+    unawaited(ControlSpeedStore.save(speed));
     _sendBinary(force: true);
   }
 
@@ -412,8 +308,8 @@ class _GamepadModeEditState extends State<GamepadModeEdit>
       'layout': encodeGamepadLayout(_layoutAll),
       'leftActive': _leftActive.toList(),
       'rightActive': _rightActive.toList(),
-      'drive': _driveSpeed,
-      'turn': _turnSpeed,
+      'drive': _speed.drive,
+      'turn': _speed.turn,
     };
     await _presets.save(slot, data, name: name);
   }
@@ -443,13 +339,15 @@ class _GamepadModeEditState extends State<GamepadModeEdit>
       _lockedIds.clear();
       _selectedId = null;
       _editWarningId = null;
-      if (drive is num) _driveSpeed = drive.round().clamp(0, 100);
-      if (turn is num) _turnSpeed = turn.round().clamp(0, 100);
+      _speed = ControlSpeed(
+        drive is num ? drive.round() : _speed.drive,
+        turn is num ? turn.round() : _speed.turn,
+      );
       setState(() {});
       _saveLayout(_prefsLayoutAll, _layoutAll);
       _saveActive(_prefsActiveLeft, _leftActive);
       _saveActive(_prefsActiveRight, _rightActive);
-      _saveSpeedPrefs();
+      unawaited(ControlSpeedStore.save(_speed));
       _sendBinary(force: true);
     } catch (_) {}
   }
@@ -1059,9 +957,9 @@ class _GamepadModeEditState extends State<GamepadModeEdit>
   Widget _speedToggle() {
     return GamepadSpeedTogglePill(
       expanded: _speedPanelOpen,
-      accent: _barAccent('SPD'),
-      label: 'Speed',
-      iconAsset: AppAssets.controlSpeed,
+      accent: CleanPalette.ink,
+      // The speed on the button itself: "Speed · Med", or "Speed · 60".
+      label: 'Speed · ${_speed.shortLabel}',
       onTap: () {
         setState(() => _speedPanelOpen = !_speedPanelOpen);
       },
@@ -1090,373 +988,27 @@ class _GamepadModeEditState extends State<GamepadModeEdit>
     );
   }
 
-  void _adjustSpeed({required bool drive, required int delta}) {
-    final current = drive ? _driveSpeed : _turnSpeed;
-    final next = (current + delta).clamp(0, 100).round();
-    if (drive) {
-      _setDriveSpeed(next);
-    } else {
-      _setTurnSpeed(next);
-    }
-  }
-
-  /// DRV / TRN panel. It floats under the Speed button over the pad, so
-  /// opening it never moves or resizes the drive buttons.
+  /// The shared Speed panel. It floats under the Speed button over the pad,
+  /// so opening it never moves or resizes the drive buttons; picking Lo /
+  /// Med / Hi closes it.
   Widget _buildSpeedPanelOverlay(GamepadControlLayout layout) {
-    final availableWidth =
-        MediaQuery.sizeOf(context).width -
-        MediaQuery.paddingOf(context).horizontal -
-        24;
-    final panelWidth = math.min(availableWidth, 560.0);
-    final compact = panelWidth < 360;
-    final editingDrive = _speedPanelEditingDrive;
-    final activeValue = editingDrive ? _driveSpeed : _turnSpeed;
+    final media = MediaQuery.of(context);
+    final size = ControlSpeedPanel.sizeFor(
+      media.size.width - media.padding.horizontal - 24,
+    );
     return GamepadToolbarDropdown(
       layout: layout,
       slotIndex: _speedSlotIndex,
-      panelWidth: panelWidth,
-      child: AnimatedSize(
-        duration: const Duration(milliseconds: 180),
-        curve: Curves.easeOut,
-        alignment: Alignment.topCenter,
-        child: !_speedPanelOpen || editMode
-            ? const SizedBox.shrink()
-            : Container(
-                width: panelWidth,
-                height: 72,
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                // Lavender Glass panel (light), matching Home and Settings.
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(20),
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      Colors.white.withValues(alpha: 0.90),
-                      const Color(0xFFF1EBFF).withValues(alpha: 0.88),
-                    ],
-                  ),
-                  border: Border.all(color: Colors.white, width: 1.2),
-                  boxShadow: [
-                    BoxShadow(
-                      color: LavenderPalette.violetDeep.withValues(alpha: 0.18),
-                      blurRadius: 18,
-                      spreadRadius: -4,
-                      offset: const Offset(0, 8),
-                    ),
-                  ],
-                ),
-                child: Row(
-                  children: [
-                    _buildSpeedTarget(
-                      label: 'DRV',
-                      caption: 'Drive',
-                      value: _driveSpeed,
-                      asset: AppAssets.speedValueCat,
-                      accent: const Color(0xFF22C55E),
-                      selected: editingDrive,
-                      compact: compact,
-                      onTap: () =>
-                          setState(() => _speedPanelEditingDrive = true),
-                    ),
-                    Expanded(
-                      child: Row(
-                        children: [
-                          _buildSpeedStepCat(
-                            asset: AppAssets.speedPanelDash,
-                            tooltip: 'Decrease by 5',
-                            onTap: () =>
-                                _adjustSpeed(drive: editingDrive, delta: -5),
-                          ),
-                          Expanded(
-                            child: _buildGradientSpeedSlider(
-                              value: activeValue,
-                              onChanged: (value) {
-                                if (editingDrive) {
-                                  _setDriveSpeed(value);
-                                } else {
-                                  _setTurnSpeed(value);
-                                }
-                              },
-                            ),
-                          ),
-                          _buildSpeedStepCat(
-                            asset: AppAssets.speedPanelPlus,
-                            tooltip: 'Increase by 5',
-                            onTap: () =>
-                                _adjustSpeed(drive: editingDrive, delta: 5),
-                          ),
-                        ],
-                      ),
-                    ),
-                    _buildSpeedTarget(
-                      label: 'TRN',
-                      caption: 'Turn',
-                      value: _turnSpeed,
-                      asset: AppAssets.speedValueCat,
-                      accent: const Color(0xFF38BDF8),
-                      selected: !editingDrive,
-                      compact: compact,
-                      onTap: () =>
-                          setState(() => _speedPanelEditingDrive = false),
-                    ),
-                  ],
-                ),
-              ),
-      ),
-    );
-  }
-
-  Widget _buildGradientSpeedSlider({
-    required int value,
-    required ValueChanged<int> onChanged,
-  }) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        const horizontalInset = 12.0;
-        const thumbSize = 26.0;
-        final trackWidth = math.max(
-          0.0,
-          constraints.maxWidth - (horizontalInset * 2),
-        );
-        final thumbLeft =
-            horizontalInset + (trackWidth * value / 100) - (thumbSize / 2);
-        return Stack(
-          alignment: Alignment.center,
-          children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: horizontalInset),
-              child: Container(
-                height: 5,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(99),
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFFE878FF), Color(0xFF61E3FF)],
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: const Color(0xFF8FE9FF).withAlpha(105),
-                      blurRadius: 7,
-                    ),
-                  ],
-                ),
-              ),
+      panelWidth: size.width,
+      child: !_speedPanelOpen || editMode
+          ? const SizedBox.shrink()
+          : ControlSpeedPanel(
+              speed: _speed,
+              width: size.width,
+              showSteppers: size.steppers,
+              onChanged: _setSpeed,
+              onLevelPicked: (_) => setState(() => _speedPanelOpen = false),
             ),
-            IgnorePointer(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: horizontalInset,
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: List.generate(
-                    21,
-                    (_) => Container(
-                      width: 2,
-                      height: 2,
-                      decoration: BoxDecoration(
-                        color: LavenderPalette.violet.withValues(alpha: 0.35),
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            SliderTheme(
-              data: SliderTheme.of(context).copyWith(
-                activeTrackColor: Colors.transparent,
-                inactiveTrackColor: Colors.transparent,
-                thumbColor: Colors.transparent,
-                overlayColor: Colors.transparent,
-                trackHeight: 5,
-                thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 0),
-                overlayShape: SliderComponentShape.noOverlay,
-              ),
-              child: Slider(
-                value: value.toDouble(),
-                min: 0,
-                max: 100,
-                divisions: 100,
-                onChanged: (next) => onChanged(next.round()),
-              ),
-            ),
-            Positioned(
-              left: thumbLeft,
-              child: IgnorePointer(
-                child: SizedBox(
-                  width: thumbSize,
-                  height: thumbSize,
-                  child: OverflowBox(
-                    maxWidth: 64,
-                    maxHeight: 64,
-                    child: Image.asset(
-                      AppAssets.speedSliderThumb,
-                      width: 64,
-                      height: 64,
-                      fit: BoxFit.contain,
-                      errorBuilder: (_, __, ___) => const Icon(
-                        Icons.pets_rounded,
-                        color: Colors.white,
-                        size: 15,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        );
-      },
-    );
-  }
-
-  Widget _buildSpeedTarget({
-    required String label,
-    required String caption,
-    required int value,
-    required String asset,
-    required Color accent,
-    required bool selected,
-    required bool compact,
-    required VoidCallback onTap,
-  }) {
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: '$label $value%',
-      child: Tooltip(
-        message: '$label $value%',
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            onTap: onTap,
-            borderRadius: BorderRadius.circular(28),
-            splashColor: Colors.transparent,
-            highlightColor: Colors.transparent,
-            hoverColor: Colors.transparent,
-            child: SizedBox(
-              width: compact ? 48 : 66,
-              height: 56,
-              child: Stack(
-                clipBehavior: Clip.none,
-                alignment: Alignment.center,
-                children: [
-                  AnimatedContainer(
-                    duration: const Duration(milliseconds: 150),
-                    width: compact ? 32 : 40,
-                    height: compact ? 32 : 40,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: selected
-                          ? accent.withAlpha(24)
-                          : Colors.transparent,
-                      boxShadow: selected
-                          ? [
-                              BoxShadow(
-                                color: accent.withAlpha(190),
-                                blurRadius: 14,
-                              ),
-                            ]
-                          : const [],
-                    ),
-                  ),
-                  AnimatedOpacity(
-                    duration: const Duration(milliseconds: 150),
-                    opacity: selected ? 1 : 0.52,
-                    child: IgnorePointer(
-                      child: SizedBox(
-                        width: compact ? 76 : 98,
-                        height: compact ? 76 : 98,
-                        child: Image.asset(
-                          asset,
-                          fit: BoxFit.contain,
-                          errorBuilder: (_, __, ___) =>
-                              Icon(Icons.tune_rounded, size: 32, color: accent),
-                        ),
-                      ),
-                    ),
-                  ),
-                  Positioned(
-                    top: compact ? 21 : 20,
-                    child: Text(
-                      '$value%',
-                      style: TextStyle(
-                        color: selected
-                            ? Colors.white
-                            : Colors.white.withAlpha(135),
-                        fontSize: compact ? 10 : 12,
-                        fontWeight: FontWeight.w900,
-                        shadows: [
-                          Shadow(
-                            color: const Color(0xFF12082F).withAlpha(220),
-                            blurRadius: 4,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  Positioned(
-                    top: -6,
-                    child: Text(
-                      label,
-                      style: TextStyle(
-                        color: selected
-                            ? Color.lerp(accent, LavenderPalette.ink, 0.35)
-                            : LavenderPalette.inkMuted,
-                        fontSize: 9,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                  ),
-                  Positioned(
-                    bottom: -8,
-                    child: Text(
-                      caption,
-                      style: TextStyle(
-                        color: selected
-                            ? LavenderPalette.inkSoft
-                            : LavenderPalette.inkMuted,
-                        fontSize: 9,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildSpeedStepCat({
-    required String asset,
-    required String tooltip,
-    required VoidCallback onTap,
-  }) {
-    return Tooltip(
-      message: tooltip,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(18),
-          child: SizedBox(
-            width: 44,
-            height: 44,
-            child: Padding(
-              padding: const EdgeInsets.all(2),
-              child: Image.asset(
-                asset,
-                fit: BoxFit.contain,
-                errorBuilder: (_, __, ___) => const Icon(Icons.tune_rounded),
-              ),
-            ),
-          ),
-        ),
-      ),
     );
   }
 
@@ -1568,7 +1120,7 @@ class _GamepadModeEditState extends State<GamepadModeEdit>
                   : SizedBox(
                       child: _appBarBadge(
                         'CMD',
-                        '= ${_commandByteLabel()} | DRV = $_driveSpeed% | TRN = $_turnSpeed%',
+                        '= ${_commandByteLabel()} | DRV = ${_speed.drive}% | TRN = ${_speed.turn}%',
                       ),
                     ),
               bleBadge: editMode

@@ -3,6 +3,9 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import '../../core/ui/clean_palette.dart';
+import '../../core/widgets/control_speed_panel.dart';
+import '../../core/ui/control_speed.dart';
 import '../../core/widgets/control_input_gate.dart';
 import '../../core/widgets/control_page_mixin.dart';
 import '../../core/widgets/control_background.dart';
@@ -47,7 +50,6 @@ const Set<String> _defaultFourButtonIds = {
   'F:left',
   'F:right',
 };
-const Set<String> _speedLabels = {'Lo', 'Med', 'Hi'};
 const Set<String> _supportedFourButtonIds = {
   'F:forward',
   'F:backward',
@@ -144,113 +146,6 @@ BtnCfg cfgRight(BuildContext ctx) => _baseHoldCfg(ctx).copyWith(
   margin: const EdgeInsets.fromLTRB(0, 64, 0, 0),
   iconAsset: kGamepad8AssetRight,
 );
-const double speedRowGap = 6.0;
-TapCfg cfgSpeedLow(BuildContext ctx) {
-  final theme = Theme.of(ctx);
-  final isDark = theme.brightness == Brightness.dark;
-  final c = Colors.green;
-  final grad = [lighten(c, .18), darken(c, .06)];
-  final border = isDark
-      ? lighten(const Color(0xFF00FF9D), .10)
-      : lighten(c, .24);
-  final glow = isDark
-      ? _opacity(const Color(0xFF00FFB2), .55)
-      : _opacity(Colors.black, .22);
-  final textOn = isDark ? Colors.white : const Color.fromARGB(255, 0, 0, 0);
-  final textOff = isDark
-      ? _opacity(Colors.white, .85)
-      : _opacity(const Color.fromARGB(255, 0, 0, 0), .85);
-  return TapCfg(
-    width: 100,
-    height: 80,
-    margin: const EdgeInsets.symmetric(horizontal: speedRowGap),
-    radius: 18,
-    gradient: grad,
-    border: border,
-    borderWidthSelected: 2.2,
-    borderWidthUnselected: 1.4,
-    glowBlurSelected: 18,
-    glowBlurUnselected: 12,
-    shadowOffsetSelected: const Offset(0, 6),
-    shadowOffsetUnselected: const Offset(0, 4),
-    glowColor: glow,
-    label: 'Lo',
-    fontSize: 18,
-    textOn: textOn,
-    textOff: textOff,
-  );
-}
-
-TapCfg cfgSpeedMid(BuildContext ctx) {
-  final theme = Theme.of(ctx);
-  final isDark = theme.brightness == Brightness.dark;
-  final c = Colors.yellow;
-  final grad = [lighten(c, .18), darken(c, .06)];
-  final border = isDark
-      ? lighten(const Color(0xFFFFD36A), .06)
-      : lighten(c, .24);
-  final glow = isDark
-      ? _opacity(const Color(0xFFFFD54F), .55)
-      : _opacity(Colors.black, .22);
-  final textOn = Colors.black;
-  final textOff = _opacity(Colors.black, .85);
-  return TapCfg(
-    width: 100,
-    height: 80,
-    margin: const EdgeInsets.symmetric(horizontal: speedRowGap),
-    radius: 18,
-    gradient: grad,
-    border: border,
-    borderWidthSelected: 2.2,
-    borderWidthUnselected: 1.4,
-    glowBlurSelected: 18,
-    glowBlurUnselected: 12,
-    shadowOffsetSelected: const Offset(0, 6),
-    shadowOffsetUnselected: const Offset(0, 4),
-    glowColor: glow,
-    label: 'Med',
-    fontSize: 18,
-    textOn: textOn,
-    textOff: textOff,
-  );
-}
-
-TapCfg cfgSpeedHigh(BuildContext ctx) {
-  final theme = Theme.of(ctx);
-  final isDark = theme.brightness == Brightness.dark;
-  final c = Colors.red;
-  final grad = [lighten(c, .18), darken(c, .06)];
-  final border = isDark
-      ? lighten(const Color(0xFFFF6B6B), .06)
-      : lighten(c, .24);
-  final glow = isDark
-      ? _opacity(const Color(0xFFFF5A5A), .60)
-      : _opacity(Colors.black, .22);
-  final textOn = isDark ? Colors.white : const Color.fromARGB(255, 0, 0, 0);
-  final textOff = isDark
-      ? _opacity(Colors.white, .85)
-      : _opacity(const Color.fromARGB(255, 0, 0, 0), .85);
-  return TapCfg(
-    width: 100,
-    height: 80,
-    margin: const EdgeInsets.symmetric(horizontal: speedRowGap),
-    radius: 18,
-    gradient: grad,
-    border: border,
-    borderWidthSelected: 2.2,
-    borderWidthUnselected: 1.4,
-    glowBlurSelected: 18,
-    glowBlurUnselected: 12,
-    shadowOffsetSelected: const Offset(0, 6),
-    shadowOffsetUnselected: const Offset(0, 4),
-    glowColor: glow,
-    label: 'Hi',
-    fontSize: 18,
-    textOn: textOn,
-    textOff: textOff,
-  );
-}
-
 CommandCardCfg cfgCommandCard(BuildContext ctx) {
   final t = Theme.of(ctx);
   final base = _opacity(t.colorScheme.surfaceContainerHighest, .70);
@@ -295,10 +190,16 @@ class Gamepad4ButtonPage extends StatefulWidget {
     super.key,
     this.acquireControl,
     this.openOnArrival,
+    this.sendControlPacket,
   });
 
   // Optional transport seam for exercising delayed Start completion in tests.
   final Future<int?> Function()? acquireControl;
+
+  /// Called with every control packet instead of BleManager (tests).
+  @visibleForTesting
+  final void Function(JoystickPacket packet, Set<int> buttons, bool force)?
+  sendControlPacket;
 
   /// Set when Settings switched to this mode to edit it or open its saved
   /// layouts (see [ControlPageArguments]).
@@ -314,7 +215,7 @@ class _Gamepad4ButtonPageState extends State<Gamepad4ButtonPage>
   static const _presets = ControlPresetStore('gp4');
   bool _f = false, _b = false, _l = false, _r = false;
   String _command = '0';
-  String _speedLabel = 'Lo';
+  ControlSpeed _speed = ControlSpeed.initial;
   String _lastPacketKey = '';
   @override
   bool editMode = false;
@@ -365,13 +266,12 @@ class _Gamepad4ButtonPageState extends State<Gamepad4ButtonPage>
     if (_b && !_f) btns.add(kBleBtnDown);
     if (_l && !_r) btns.add(kBleBtnLeft);
     if (_r && !_l) btns.add(kBleBtnRight);
-    if (_speedLabel == 'Lo') btns.add(kBleBtnSpeedLow);
-    if (_speedLabel == 'Med') btns.add(kBleBtnSpeedMid);
-    if (_speedLabel == 'Hi') btns.add(kBleBtnSpeedHigh);
+    // The level nearest Drive, for sketches that read PB_GetSpeedLevel().
+    btns.add(_speed.level.bleButton);
     return btns;
   }
 
-  String _packetKey() => '$_command|$_speedLabel';
+  String _packetKey() => '$_command|${_speed.drive}|${_speed.turn}';
   int _buttonsByte() {
     final btns = _buildPressedButtons();
     int v = 0;
@@ -782,7 +682,9 @@ class _Gamepad4ButtonPageState extends State<Gamepad4ButtonPage>
     final data = <String, Object>{
       'layout': encodeGamepadLayout(_layoutAll),
       'active': _activeIds.toList(),
-      'speed': _speedLabel,
+      'speed': _speed.level.label,
+      'drive': _speed.drive,
+      'turn': _speed.turn,
     };
     await _presets.save(slot, data, name: name);
   }
@@ -794,6 +696,8 @@ class _Gamepad4ButtonPageState extends State<Gamepad4ButtonPage>
       final layoutRaw = obj['layout'];
       final activeRaw = obj['active'];
       final speed = obj['speed'];
+      final drive = obj['drive'];
+      final turn = obj['turn'];
       // Undo in the editor brings back what was on the pad before.
       _pushHistory();
       resetInputState();
@@ -813,9 +717,14 @@ class _Gamepad4ButtonPageState extends State<Gamepad4ButtonPage>
       _lockedIds.clear();
       _selectedId = null;
       _editWarningId = null;
-      if (speed is String && _speedLabels.contains(speed)) {
-        _speedLabel = speed;
+      // Layouts saved before the shared speed panel only have Lo/Med/Hi.
+      final level = ControlSpeedLevel.fromLabel(speed);
+      if (drive is num && turn is num) {
+        _speed = ControlSpeed(drive.round(), turn.round());
+      } else if (level != null) {
+        _speed = ControlSpeed.forLevel(level);
       }
+      unawaited(ControlSpeedStore.save(_speed));
       setState(() {});
       _saveLayout(_prefsLayoutAll, _layoutAll);
       _saveActive(_prefsActiveAll, _activeIds);
@@ -836,7 +745,11 @@ class _Gamepad4ButtonPageState extends State<Gamepad4ButtonPage>
   void _showBoundaryWarning() => _editNotices.showBoundaryWarning(context);
 
   void _sendBinary({bool force = false}) {
-    if (!canSendControl || !BleManager.instance.isConnected) return;
+    final testSink = widget.sendControlPacket;
+    if (!canSendControl ||
+        (testSink == null && !BleManager.instance.isConnected)) {
+      return;
+    }
     final owner = controlOwner!;
     final now = ControlClock.nowMs();
     final key = _packetKey();
@@ -851,10 +764,23 @@ class _Gamepad4ButtonPageState extends State<Gamepad4ButtonPage>
     }
     _lastPacketKey = key;
     _lastSendMs = now;
+    // Drive in LX and Turn in RX, as 8 BTN: the library reads them with
+    // PB_GetDriveSpeed() / PB_GetTurnSpeed() in both modes.
+    final packet = JoystickPacket(
+      lx: _speed.drive / 100.0,
+      ly: 0,
+      rx: _speed.turn / 100.0,
+      ry: 0,
+    );
+    final buttons = _buildPressedButtons();
+    if (testSink != null) {
+      testSink(packet, buttons, force);
+      return;
+    }
     unawaited(
       BleManager.instance.sendJoystickBinary(
-        packet: JoystickPacket(lx: 0, ly: 0, rx: 0, ry: 0),
-        pressedButtons: _buildPressedButtons(),
+        packet: packet,
+        pressedButtons: buttons,
         owner: owner,
         force: force,
       ),
@@ -891,7 +817,7 @@ class _Gamepad4ButtonPageState extends State<Gamepad4ButtonPage>
     unawaited(ControlModePreference.save(controlMode));
     initControlSession();
     unawaited(OrientationUtils.request(AppOrientation.landscape));
-    _sendSpeed('Med');
+    unawaited(_loadSpeed());
     final layoutsLoaded = trackLayoutLoad(_loadLayouts());
     final open = widget.openOnArrival;
     if (open != null) unawaited(openAfterLoad(layoutsLoaded, open));
@@ -950,11 +876,18 @@ class _Gamepad4ButtonPageState extends State<Gamepad4ButtonPage>
     _sendBinary();
   }
 
-  void _sendSpeed(String v) {
-    if (_speedLabel == v) return;
-    setState(() {
-      _speedLabel = v;
-    });
+  /// The speed shared with 8 BTN (ControlSpeedStore).
+  Future<void> _loadSpeed() async {
+    final speed = await ControlSpeedStore.load();
+    if (!mounted) return;
+    setState(() => _speed = speed);
+    _sendBinary(force: true);
+  }
+
+  void _setSpeed(ControlSpeed speed) {
+    if (_speed == speed) return;
+    setState(() => _speed = speed);
+    unawaited(ControlSpeedStore.save(speed));
     _sendBinary(force: true);
   }
 
@@ -1024,231 +957,31 @@ class _Gamepad4ButtonPageState extends State<Gamepad4ButtonPage>
     );
   }
 
-  Color _speedColor(String label) {
-    return switch (label) {
-      'Lo' => const Color(0xFF76CBEA),
-      'Med' => const Color(0xFFF2B84B),
-      'Hi' => const Color(0xFFF06B58),
-      _ => Colors.white,
-    };
-  }
-
-  String _speedAsset(String label) {
-    return switch (label) {
-      'Lo' => AppAssets.controlSpeedLow,
-      'Med' => AppAssets.controlSpeedMedium,
-      'Hi' => AppAssets.controlSpeedHigh,
-      _ => AppAssets.controlSpeed,
-    };
-  }
-
   void _openSpeedMenu() {
     setState(() => _speedMenuOpen = !_speedMenuOpen);
   }
 
-  void _selectSpeedMenuValue(String value) {
-    setState(() => _speedMenuOpen = false);
-    _sendSpeed(value);
-  }
-
-  /// Lo / Med / Hi menu. It floats under the Speed button over the pad, so
-  /// opening it never moves or resizes the drive buttons.
+  /// The shared Speed panel. It floats under the Speed button over the pad,
+  /// so opening it never moves or resizes the drive buttons; picking Lo /
+  /// Med / Hi closes it.
   Widget _buildSpeedMenuOverlay(GamepadControlLayout layout) {
-    final availableWidth =
-        MediaQuery.sizeOf(context).width -
-        MediaQuery.paddingOf(context).horizontal -
-        24;
-    final painter = TextPainter(
-      text: TextSpan(text: 'Med', style: gamepadControlTextStyle(context)),
-      textDirection: Directionality.of(context),
-      textScaler: MediaQuery.textScalerOf(context),
-    )..layout();
-    final tileWidth = painter.width.ceilToDouble() + 48;
-    painter.dispose();
-    final columns = ((availableWidth - 8) / (tileWidth + 2)).floor().clamp(
-      1,
-      3,
+    final media = MediaQuery.of(context);
+    final size = ControlSpeedPanel.sizeFor(
+      media.size.width - media.padding.horizontal - 24,
     );
-    final panelWidth = columns * (tileWidth + 2) + 6;
     return GamepadToolbarDropdown(
       layout: layout,
       slotIndex: _speedSlotIndex,
-      panelWidth: panelWidth,
-      child: AnimatedSize(
-        duration: const Duration(milliseconds: 180),
-        curve: Curves.easeOut,
-        alignment: Alignment.topCenter,
-        child: !_speedMenuOpen || editMode
-            ? const SizedBox.shrink()
-            : Container(
-                width: panelWidth,
-                padding: const EdgeInsets.all(2),
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [Color(0xFFFDF9FF), Color(0xFFEDE5FF)],
-                  ),
-                  borderRadius: BorderRadius.circular(35),
-                  border: Border.all(color: const Color(0xFFD5A0F5)),
-                  boxShadow: [
-                    BoxShadow(
-                      color: const Color(0xFFD66DFF).withAlpha(56),
-                      blurRadius: 16,
-                      spreadRadius: 1,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
-                ),
-                constraints: BoxConstraints(
-                  maxHeight: math.max(
-                    48.0,
-                    math.min(
-                      150.0,
-                      MediaQuery.sizeOf(context).height -
-                          MediaQuery.paddingOf(context).vertical -
-                          layout.height -
-                          100,
-                    ),
-                  ),
-                ),
-                child: SingleChildScrollView(
-                  child: Wrap(
-                    alignment: WrapAlignment.center,
-                    spacing: 2,
-                    runSpacing: 2,
-                    children: [
-                      for (final label in const ['Lo', 'Med', 'Hi']) ...[
-                        SizedBox(
-                          width: tileWidth,
-                          child: _buildInlineSpeedOption(label),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-              ),
-      ),
-    );
-  }
-
-  Widget _buildInlineSpeedOption(String label) {
-    final selected = _speedLabel == label;
-    final optionLabel = label;
-    final color = _speedColor(label);
-    final (
-      selectedBorder,
-      selectedTop,
-      selectedBottom,
-      selectedTextColor,
-    ) = switch (label) {
-      'Lo' => (
-        const Color(0xFF65C95B),
-        const Color(0xFFF0FFE8),
-        const Color(0xFFCBF2B8),
-        const Color(0xFF214A20),
-      ),
-      'Hi' => (
-        const Color(0xFFFF694A),
-        const Color(0xFFFFEEE5),
-        const Color(0xFFFFBEAB),
-        const Color(0xFF6A2418),
-      ),
-      _ => (
-        const Color(0xFFFFC83D),
-        const Color(0xFFFFF8D9),
-        const Color(0xFFFFDF9C),
-        const Color(0xFF542B0B),
-      ),
-    };
-    final radius = selected
-        ? BorderRadius.circular(24)
-        : BorderRadius.horizontal(
-            left: Radius.circular(label == 'Lo' ? 30 : 4),
-            right: Radius.circular(label == 'Hi' ? 30 : 4),
-          );
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: optionLabel,
-      child: Tooltip(
-        message: optionLabel,
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            onTap: () => _selectSpeedMenuValue(label),
-            borderRadius: radius,
-            splashColor: Colors.transparent,
-            highlightColor: Colors.transparent,
-            hoverColor: Colors.transparent,
-            child: SizedBox(
-              height: 48,
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 150),
-                decoration: BoxDecoration(
-                  borderRadius: radius,
-                  gradient: selected
-                      ? LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: [selectedTop, selectedBottom],
-                        )
-                      : null,
-                  border: Border.all(
-                    color: selected
-                        ? selectedBorder
-                        : Colors.white.withAlpha(210),
-                    width: selected ? 1.8 : 1,
-                  ),
-                  boxShadow: selected
-                      ? [
-                          BoxShadow(
-                            color: selectedBorder.withAlpha(102),
-                            blurRadius: 10,
-                          ),
-                        ]
-                      : const [],
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 3,
-                    vertical: 1,
-                  ),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Image.asset(
-                        _speedAsset(label),
-                        width: 32,
-                        height: 32,
-                        fit: BoxFit.contain,
-                        errorBuilder: (_, __, ___) =>
-                            Icon(Icons.speed_rounded, color: color, size: 32),
-                      ),
-                      Flexible(
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text(
-                            optionLabel,
-                            maxLines: 1,
-                            style: gamepadControlTextStyle(context).copyWith(
-                              height: 1,
-                              fontWeight: FontWeight.w700,
-                              color: selected
-                                  ? selectedTextColor
-                                  : const Color(0xFF8071AA),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
+      panelWidth: size.width,
+      child: !_speedMenuOpen || editMode
+          ? const SizedBox.shrink()
+          : ControlSpeedPanel(
+              speed: _speed,
+              width: size.width,
+              showSteppers: size.steppers,
+              onChanged: _setSpeed,
+              onLevelPicked: (_) => setState(() => _speedMenuOpen = false),
             ),
-          ),
-        ),
-      ),
     );
   }
 
@@ -1256,10 +989,9 @@ class _Gamepad4ButtonPageState extends State<Gamepad4ButtonPage>
     return GamepadSpeedTogglePill(
       expanded: _speedMenuOpen,
       onTap: _openSpeedMenu,
-      accent: _speedColor(_speedLabel),
-      // The level on the button itself: no need to read the CMD pill.
-      label: 'Speed · $_speedLabel',
-      iconAsset: _speedAsset(_speedLabel),
+      accent: CleanPalette.ink,
+      // The speed on the button itself: "Speed · Med", or "Speed · 60".
+      label: 'Speed · ${_speed.shortLabel}',
     );
   }
 
@@ -1334,7 +1066,7 @@ class _Gamepad4ButtonPageState extends State<Gamepad4ButtonPage>
                   : SizedBox(
                       child: _appBarBadge(
                         'CMD',
-                        '= ${_commandByteLabel()} | $_speedLabel = ${_speedLevelByte()}',
+                        '= ${_commandByteLabel()} | ${_speed.level.label} = ${_speedLevelByte()}',
                       ),
                     ),
               bleBadge: editMode
