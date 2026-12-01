@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pb_controller/core/ui/control_mode.dart';
 import 'package:pb_controller/core/ui/control_mode_preference.dart';
+import 'package:pb_controller/core/widgets/clean_widgets.dart';
 import 'package:pb_controller/features/gamepad/control_mode_settings_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -72,6 +73,42 @@ void main() {
         expect(four.height, greaterThanOrEqualTo(48));
         expect(eight.height, greaterThanOrEqualTo(48));
         expect(four.top, eight.top);
+        // Back, the mode rows and the layout rows are 48 px or more.
+        expect(
+          tester.getSize(find.bySemanticsLabel('Back')).height,
+          greaterThanOrEqualTo(48),
+        );
+        for (final label in [
+          RegExp(r'^Gamepad[.,]'),
+          RegExp(r'^Joystick[.,]'),
+          RegExp('^Edit layout'),
+          RegExp('^Saved layouts'),
+        ]) {
+          expect(
+            tester.getSize(find.bySemanticsLabel(label)).height,
+            greaterThanOrEqualTo(48),
+            reason: label.pattern,
+          );
+        }
+        if (twoColumn) {
+          // The two columns' first cards start level.
+          final cards = find.byType(CleanCard);
+          final modeCard = tester.getRect(
+            find.descendant(
+              of: find.byKey(const ValueKey('control-mode-section')),
+              matching: cards,
+            ),
+          );
+          final layoutCard = tester.getRect(
+            find
+                .descendant(
+                  of: find.byKey(const ValueKey('layout-section')),
+                  matching: cards,
+                )
+                .first,
+          );
+          expect(layoutCard.top, closeTo(modeCard.top, 0.5));
+        }
         expect(tester.takeException(), isNull);
       }
     }

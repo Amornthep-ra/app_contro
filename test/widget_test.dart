@@ -24,6 +24,7 @@ import 'package:pb_controller/core/widgets/cat_glass_popup.dart';
 import 'package:pb_controller/core/widgets/connection_status_badge.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'support/gamepad_finders.dart';
+import 'package:pb_controller/core/widgets/clean_widgets.dart';
 
 void main() {
   setUp(OrientationUtils.resetForTesting);
@@ -674,7 +675,7 @@ void main() {
 
     await openSettings();
     expect(find.text('Settings'), findsOneWidget);
-    expect(find.text('Control mode'), findsOneWidget);
+    expect(find.text('CONTROL MODE'), findsOneWidget);
     // Two modes: Gamepad (4 buttons / 8 buttons) and Joystick.
     expect(find.text('Gamepad'), findsOneWidget);
     expect(find.text('4 buttons'), findsOneWidget);
@@ -685,7 +686,7 @@ void main() {
     expect(find.text('Edit layout'), findsOneWidget);
     expect(find.text('Saved layouts'), findsOneWidget);
     // The Layout section names the mode it applies to.
-    expect(find.text('Layout · Gamepad · 4 buttons'), findsOneWidget);
+    expect(find.text('Gamepad · 4 buttons'), findsOneWidget);
 
     await tester.tap(find.text('Edit layout'));
     await tester.pumpAndSettle();
@@ -715,7 +716,7 @@ void main() {
     await tester.tap(find.text('8 buttons'));
     await tester.pumpAndSettle();
     expect(find.text('Settings'), findsOneWidget);
-    expect(find.text('Layout · Gamepad · 8 buttons'), findsOneWidget);
+    expect(find.text('Gamepad · 8 buttons'), findsOneWidget);
     await tester.tap(find.bySemanticsLabel('Back'));
     await tester.pumpAndSettle();
     expect(result?.mode, ControlMode.eightButton);
@@ -725,7 +726,7 @@ void main() {
     await openSettings();
     await tester.tap(find.text('Joystick'));
     await tester.pumpAndSettle();
-    expect(find.text('Layout · Joystick'), findsOneWidget);
+    expect(find.widgetWithText(CleanChip, 'Joystick'), findsOneWidget);
     await tester.tap(find.text('Edit layout'));
     await tester.pumpAndSettle();
     expect(result?.mode, ControlMode.joystick);

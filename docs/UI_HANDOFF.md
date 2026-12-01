@@ -10,6 +10,7 @@
 > **รอบล่าสุดบน `main` (หัวข้อ 11):** ทำ design system กลางสไตล์ clean (`clean_tokens.dart`, `clean_widgets.dart`, `clean_chrome.dart`) แล้วหน้า BLE กับ BLE sheet ใช้ panel กลางชุดเดียวกัน (หุ่นยนต์แบบ Home, ROBOTS NEARBY, แถว Last robot) · กด Scan devices ที่ Home = เปิดหน้า BLE แล้วสแกนทันที ไม่ต่อตัวเก่าเอง และกลับ Home เองเมื่อพร้อมใช้ · ป้าย Bluetooth ในเมนู LineSonic เปิด sheet · test ผ่าน 560 ตัว
 > **ต่อจากนั้นบน `main` (หัวข้อ 12–14):** หน้ากรอก PIN แบบ clean (12) · แถบเครื่องมือหน้า Controller: Back/Settings วงกลม, Start/Stop แคปซูล `▶ Start`/`■ Stop`, ป้ายตัวเลขสีเทา, แจ้งเตือนการ์ดขาวใต้แถบพร้อมข้อความภาษาง่าย, ลบป้าย "Tap Start to drive" ใต้แถบ (13) · แผง Speed ร่วม 4 BTN/8 BTN: Lo/Med/Hi = 25/50/100 + slider Drive/Turn, ค่าความเร็วเดียวกันทั้งสองหน้า, 4 BTN ส่ง lx/rx และ 8 BTN ส่งปุ่มระดับ (14) · ต่อมา: ปุ่ม −/+ ปรับทีละ 1 (เดิม 5) และแผง Speed อยู่กลางแถบเครื่องมือเมื่อเริ่มใต้ปุ่ม Speed ไม่พอดี จึงอยู่ตำแหน่งเดียวกันไม่ว่าหันกล้องหน้าไปฝั่งไหน (14)
 > **รวม 4 BTN + 8 BTN เป็นโหมด Gamepad (หัวข้อ 15, branch `gamepad-merge`):** หน้าเดียว `GamepadPage(variant: four | eight)`; Settings เหลือ Gamepad (เลือก `4 buttons` / `8 buttons`) กับ Joystick; packet, button ID, ข้อความ CMD และค่าที่บันทึกของผู้ใช้เหมือนเดิมทั้งหมด; ภาพก่อน/หลังตรงกันทุก pixel · test ผ่าน 616 ตัว
+> **หน้า Settings แบบ clean (หัวข้อ 16):** แถบหัวแบบหน้า BLE, หัวข้อสีเทา, การ์ดโหมดมีคำอธิบายสั้นๆ และปุ่ม `4 buttons | 8 buttons` แบบ Lo/Med/Hi, Edit layout / Saved layouts เป็น `CleanNavRow`; ไม่มีรูปแมว/เท้าแมวแล้ว
 > **สำคัญ:** `main` ยังไม่มี 27 commits สุดท้ายของ PR #2 (LineSonic Lavender, ระยะปุ่ม 4dp, editor leftovers, backend fix 2 ข้อ) — เจ้าของเลือกว่า LineSonic จะทำใหม่เป็น clean ภายหลัง ส่วนที่เหลือยังไม่ได้ port (ดูหัวข้อ 0)
 > **กฎจากเจ้าของ:** ห้ามแก้อะไรที่กระทบ Arduino Library (ดูหัวข้อ 0)
 
@@ -78,7 +79,7 @@
 0. Owner device test of sections 11–14 on the phone (Home → Scan devices → connect → back to Home; the BLE sheet; PIN dialog with the keyboard; control toolbar, notices; Speed panel sliders while driving).
 0. Owner device test of the Gamepad mode (section 15): Settings → Gamepad 4 / 8 buttons → Joystick and back, switching while driving, each layout keeping its arrangement and Saved layouts.
 0. Port the PR #2 leftovers above: spacing, then editor (backend done).
-0. Move the next pages to the clean style with the shared widgets: Controller chrome left (Settings page, Buttons sheet, editor toolbar; the play toolbar and Speed panel are done, sections 13-14), LineSonic (PIN dialog done, section 12); then delete `lavender_glass.dart` once nothing imports it.
+0. Move the next pages to the clean style with the shared widgets: Controller chrome left (Buttons sheet, editor toolbar; Settings done in section 16; the play toolbar and Speed panel are done, sections 13-14), LineSonic (PIN dialog done, section 12); then delete `lavender_glass.dart` once nothing imports it.
 1. **Owner re-test on the phone** of section 9 and the BLE status sheet (section 7), Android and iOS (the iOS sheet path uses `showCupertinoModalPopup`). The owner has a device checklist artifact (65 checks, copyable report).
 2. Owner re-test of section 10 on the phone (Buttons sheet on all modes, selecting/moving Joystick buttons, Settings → other mode → Edit layout).
 3. **Layout editor leftovers** the owner did not pick yet (section 6, "Layout editor — not done"): group the edit toolbar, 12 px top edge, even 4 BTN default spacing.
@@ -404,3 +405,20 @@ Settings → 4 / 8 buttons → Joystick and back; switching while driving (Start
 ### Next
 - PR #2 leftovers (spacing `4b8276d`, editor commits) now port once, into `gamepad_page.dart` (+ Joystick).
 - Settings, Buttons sheet and the editor toolbar are still Lavender; the Gamepad tile gets its own art when Settings moves to the clean style.
+
+---
+
+## 16. Settings page (`lib/features/gamepad/control_mode_settings_page.dart`) — DONE (clean style)
+
+Owner approved "ตามที่แนะนำ" (S1 grey-disc Back like the BLE page, S2 Material icons in grey wells, S3 short hints, S4 ink for the picked mode).
+
+- Before (Lavender): black/pink cat Back (50 px), "Settings" in a glowing violet pill, violet section tabs with 13 px white text (about 4.0:1 contrast), four paw decorations behind the page, cat art icons (Gamepad borrowed the 8 BTN art), violet selection, titles without hints, sizes off the token scale.
+- Now:
+  - `cleanAppBar` with `CleanBackButton` and "Settings" (56 px bar when the screen is under 650 x 900, else 64). Back still goes through `PopScope`, so it returns the picked mode as before.
+  - `CleanSectionLabel` "CONTROL MODE" / "LAYOUT"; the layout label names the mode in a `CleanChip` ("Gamepad · 4 buttons", "Joystick"). The control mode label carries an invisible chip so both labels are the same height and the two columns' cards start level (test).
+  - Control mode card: Gamepad row (`sports_esports`, "Tap and hold buttons to drive.") with the `[4 buttons | 8 buttons]` bar under it, a hairline, Joystick row (`control_camera`, "Drag the sticks to drive."). Rows are 64 px+, picked = 24 px ink ring with a tick. The bar is the Speed panel's Lo/Med/Hi style: grey well, picked = ink pill with white text, the remembered layout while Joystick is picked = white pill; each half takes taps over its full 48 px, the pill drawn inside is 42 px.
+  - Layout: `CleanNavRow` Edit layout (`dashboard_customize`, "Move, add or resize buttons.") and Saved layouts (`bookmarks`, "Save or load your layouts."). Edit layout's icon is not the four-arrow one from the plan: next to Joystick's `control_camera` the two looked the same.
+  - Kept: two columns from 600 px of content and text scale <= 1.3, else one column (layout first in landscape or at large text); all behaviour (Edit layout / Saved layouts for another mode switch there, last Gamepad layout remembered); semantics labels used by tests ("Back", "Gamepad, selected. …", "4 buttons").
+- Removed from the page: `lavender_glass` import, cat Back image, paws, `_CatSettingsTile`, `_SettingsSection`, `_SettingsHeader`. The `AppAssets.settings*` images are no longer used by any page (left in `assets/` for now).
+- Tests: `control_mode_settings_responsive_test.dart` now also checks 48 px Back / mode rows / layout rows and level cards at 5 sizes x 3 text scales; `widget_test.dart` follows the new labels.
+- Not yet verified on a real device.

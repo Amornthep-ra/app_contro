@@ -1,13 +1,14 @@
 import 'dart:async';
-import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../../core/ui/app_assets.dart';
+import '../../core/ui/clean_palette.dart';
+import '../../core/ui/clean_tokens.dart';
 import '../../core/ui/control_mode.dart';
-import '../../core/ui/lavender_glass.dart';
 import '../../core/ui/control_mode_preference.dart';
+import '../../core/widgets/clean_chrome.dart';
+import '../../core/widgets/clean_widgets.dart';
 
 PageRouteBuilder<ControlModeSettingsResult> controlModeSettingsRoute({
   required ControlMode mode,
@@ -25,6 +26,9 @@ PageRouteBuilder<ControlModeSettingsResult> controlModeSettingsRoute({
   );
 }
 
+/// The control pages' Settings: which mode to drive with (Gamepad in its
+/// "4 buttons" / "8 buttons" layout, or Joystick) and that mode's layout
+/// tools. Closing it (Back) switches to the mode picked.
 class ControlModeSettingsPage extends StatefulWidget {
   const ControlModeSettingsPage({
     super.key,
@@ -43,9 +47,10 @@ class ControlModeSettingsPage extends StatefulWidget {
 class _ControlModeSettingsPageState extends State<ControlModeSettingsPage> {
   late ControlMode _selectedMode;
 
-  /// The Gamepad layout offered under the Gamepad tile: the open one, or
+  /// The Gamepad layout offered under the Gamepad row: the open one, or
   /// the one used last when Joystick is open.
   late ControlMode _gamepadMode;
+  bool _scrolled = false;
 
   @override
   void initState() {
@@ -65,146 +70,155 @@ class _ControlModeSettingsPageState extends State<ControlModeSettingsPage> {
 
   @override
   Widget build(BuildContext context) {
+    final size = MediaQuery.sizeOf(context);
+    final compact = size.height < 650 || size.width < 900;
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, result) {
         if (!didPop) _closeSettings(context);
       },
       child: Scaffold(
-        backgroundColor: LavenderPalette.canvas,
-        body: Stack(
-          fit: StackFit.expand,
-          children: [
-            const _SettingsBackdropDecoration(),
-            SafeArea(
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final compact =
-                      constraints.maxHeight < 650 || constraints.maxWidth < 900;
-                  final horizontalPadding = compact ? 12.0 : 18.0;
-                  final safeContentWidth =
-                      constraints.maxWidth - (horizontalPadding * 2);
-                  final textScale = MediaQuery.textScalerOf(context).scale(1);
-                  final twoColumn = safeContentWidth >= 600 && textScale <= 1.3;
-                  final layoutFirst =
-                      !twoColumn &&
-                      (textScale > 1.3 ||
-                          constraints.maxWidth > constraints.maxHeight);
-                  return Column(
-                    children: [
-                      _SettingsHeader(
-                        title: _SettingsLabels.settings,
-                        backLabel: _SettingsLabels.back,
-                        onBack: () => _closeSettings(context),
-                        compact: compact,
-                      ),
-                      Expanded(
-                        child: SingleChildScrollView(
-                          padding: EdgeInsets.fromLTRB(
-                            horizontalPadding,
-                            compact ? 8 : 12,
-                            horizontalPadding,
-                            compact ? 16 : 20,
-                          ),
-                          child: Center(
-                            child: ConstrainedBox(
-                              constraints: const BoxConstraints(maxWidth: 960),
-                              child: _ResponsiveSettingsSections(
-                                twoColumn: twoColumn,
-                                layoutFirst: layoutFirst,
-                                gap: compact ? 12 : 14,
-                                sections: [
-                                  _SettingsSection(
-                                    key: const ValueKey('control-mode-section'),
-                                    title: _SettingsLabels.controlMode,
-                                    compact: compact,
-                                    child: Column(
-                                      children: [
-                                        _CatSettingsTile.mode(
-                                          // Until Settings moves to the
-                                          // clean style (merge plan D5).
-                                          asset:
-                                              AppAssets.settingsModeEightButton,
-                                          title: _SettingsLabels.gamepad,
-                                          selected: isGamepadMode(
-                                            _selectedMode,
-                                          ),
-                                          selectedLabel:
-                                              _SettingsLabels.selected,
-                                          compact: compact,
-                                          onTap: () =>
-                                              _selectMode(_gamepadMode),
-                                        ),
-                                        SizedBox(height: compact ? 5 : 7),
-                                        _GamepadLayoutChoice(
-                                          key: const ValueKey(
-                                            'gamepad-layout-choice',
-                                          ),
-                                          value: _gamepadMode,
-                                          active: isGamepadMode(_selectedMode),
-                                          compact: compact,
-                                          onChanged: _selectMode,
-                                        ),
-                                        SizedBox(height: compact ? 5 : 7),
-                                        _CatSettingsTile.mode(
-                                          asset: AppAssets.settingsModeJoystick,
-                                          title: _SettingsLabels.joystick,
-                                          selected:
-                                              _selectedMode ==
-                                              ControlMode.joystick,
-                                          selectedLabel:
-                                              _SettingsLabels.selected,
-                                          compact: compact,
-                                          onTap: () =>
-                                              _selectMode(ControlMode.joystick),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  SizedBox(height: compact ? 12 : 14),
-                                  _SettingsSection(
-                                    key: const ValueKey('layout-section'),
-                                    // Edit layout and Saved layouts act
-                                    // on the mode picked above.
-                                    title:
-                                        '${_SettingsLabels.layout} · '
-                                        '${controlModeName(_selectedMode)}',
-                                    compact: compact,
-                                    child: Column(
-                                      children: [
-                                        _CatSettingsTile.action(
-                                          asset: AppAssets.settingsEditLayout,
-                                          title: _SettingsLabels.editLayout,
-                                          trailingLabel: _SettingsLabels.open,
-                                          compact: compact,
-                                          onTap: () => _openEditLayout(context),
-                                        ),
-                                        SizedBox(height: compact ? 5 : 7),
-                                        _CatSettingsTile.action(
-                                          asset: AppAssets.settingsSavedLayouts,
-                                          title: _SettingsLabels.savedLayouts,
-                                          trailingLabel: _SettingsLabels.open,
-                                          compact: compact,
-                                          onTap: () =>
-                                              _openSavedLayouts(context),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  );
+        backgroundColor: CleanPalette.canvas,
+        appBar: cleanAppBar(
+          context: context,
+          title: const CleanPageTitle(_SettingsLabels.settings),
+          scrolled: _scrolled,
+          showBack: true,
+          toolbarHeight: compact ? 56 : 64,
+        ),
+        body: SafeArea(
+          top: false,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final horizontalPadding = compact
+                  ? CleanSpace.lg
+                  : CleanSpace.page;
+              final safeContentWidth =
+                  constraints.maxWidth - (horizontalPadding * 2);
+              final textScale = MediaQuery.textScalerOf(context).scale(1);
+              final twoColumn = safeContentWidth >= 600 && textScale <= 1.3;
+              final layoutFirst =
+                  !twoColumn &&
+                  (textScale > 1.3 ||
+                      constraints.maxWidth > constraints.maxHeight);
+              return NotificationListener<ScrollNotification>(
+                onNotification: (notification) {
+                  final scrolled = notification.metrics.pixels > 0;
+                  if (scrolled != _scrolled) {
+                    setState(() => _scrolled = scrolled);
+                  }
+                  return false;
                 },
-              ),
-            ),
-          ],
+                child: SingleChildScrollView(
+                  padding: EdgeInsets.fromLTRB(
+                    horizontalPadding,
+                    CleanSpace.xs,
+                    horizontalPadding,
+                    CleanSpace.page,
+                  ),
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 960),
+                      child: _ResponsiveSettingsSections(
+                        twoColumn: twoColumn,
+                        layoutFirst: layoutFirst,
+                        gap: CleanSpace.section,
+                        sections: [
+                          _buildModeSection(),
+                          _buildLayoutSection(context),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
         ),
       ),
+    );
+  }
+
+  Widget _buildModeSection() {
+    return Column(
+      key: const ValueKey('control-mode-section'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const CleanSectionLabel(
+          _SettingsLabels.controlMode,
+          // An unseen chip, so this label is as tall as Layout's (which
+          // names the mode in a chip) and the two columns' cards start level.
+          trailing: ExcludeSemantics(
+            child: Opacity(opacity: 0, child: CleanChip(label: ' ')),
+          ),
+        ),
+        CleanCard(
+          padding: EdgeInsets.zero,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _ModeRow(
+                icon: Icons.sports_esports_rounded,
+                title: _SettingsLabels.gamepad,
+                subtitle: _SettingsLabels.gamepadHint,
+                selected: isGamepadMode(_selectedMode),
+                onTap: () => _selectMode(_gamepadMode),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  CleanSpace.md,
+                  0,
+                  CleanSpace.md,
+                  CleanSpace.md,
+                ),
+                child: _GamepadLayoutChoice(
+                  key: const ValueKey('gamepad-layout-choice'),
+                  value: _gamepadMode,
+                  active: isGamepadMode(_selectedMode),
+                  onChanged: _selectMode,
+                ),
+              ),
+              const CleanDivider(indent: CleanSpace.lg),
+              _ModeRow(
+                icon: Icons.control_camera_rounded,
+                title: _SettingsLabels.joystick,
+                subtitle: _SettingsLabels.joystickHint,
+                selected: _selectedMode == ControlMode.joystick,
+                onTap: () => _selectMode(ControlMode.joystick),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildLayoutSection(BuildContext context) {
+    return Column(
+      key: const ValueKey('layout-section'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // Edit layout and Saved layouts act on the mode picked.
+        CleanSectionLabel(
+          _SettingsLabels.layout,
+          trailing: Flexible(
+            child: CleanChip(label: controlModeName(_selectedMode)),
+          ),
+        ),
+        CleanNavRow(
+          icon: Icons.dashboard_customize_outlined,
+          title: _SettingsLabels.editLayout,
+          subtitle: _SettingsLabels.editLayoutHint,
+          onTap: () => _openEditLayout(context),
+        ),
+        const SizedBox(height: CleanSpace.gap),
+        CleanNavRow(
+          icon: Icons.bookmarks_outlined,
+          title: _SettingsLabels.savedLayouts,
+          subtitle: _SettingsLabels.savedLayoutsHint,
+          onTap: () => _openSavedLayouts(context),
+        ),
+      ],
     );
   }
 
@@ -276,12 +290,13 @@ class _ResponsiveSettingsSections extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Expanded(child: mode),
-          const SizedBox(width: 16),
+          const SizedBox(width: CleanSpace.lg),
           Expanded(child: layout),
         ],
       );
     }
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (layoutFirst) layout else mode,
         SizedBox(height: gap),
@@ -291,405 +306,139 @@ class _ResponsiveSettingsSections extends StatelessWidget {
   }
 }
 
-class _SettingsHeader extends StatelessWidget {
-  const _SettingsHeader({
+/// A control mode in the Control mode card: icon, name, a short hint and a
+/// round mark when it is the one picked.
+class _ModeRow extends StatelessWidget {
+  const _ModeRow({
+    required this.icon,
     required this.title,
-    required this.backLabel,
-    required this.onBack,
-    required this.compact,
-  });
-
-  final String title;
-  final String backLabel;
-  final VoidCallback onBack;
-  final bool compact;
-
-  @override
-  Widget build(BuildContext context) {
-    final height = compact ? 52.0 : 62.0;
-    return Container(
-      constraints: BoxConstraints(minHeight: height),
-      width: double.infinity,
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          Positioned(
-            left: compact ? 10 : 24,
-            child: Semantics(
-              button: true,
-              label: backLabel,
-              child: Tooltip(
-                message: backLabel,
-                child: InkResponse(
-                  onTap: onBack,
-                  radius: 30,
-                  child: SizedBox(
-                    width: compact ? 50 : 54,
-                    height: compact ? 50 : 54,
-                    child: Image.asset(
-                      AppAssets.controlBack,
-                      fit: BoxFit.contain,
-                      errorBuilder: (_, __, ___) => const Icon(
-                        Icons.arrow_back_rounded,
-                        color: Color(0xFF4B2A86),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-          IgnorePointer(
-            child: Container(
-              constraints: BoxConstraints(
-                maxWidth: compact ? 220 : 300,
-                minHeight: compact ? 40 : 48,
-              ),
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 6),
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: Colors.white.withAlpha(126),
-                borderRadius: BorderRadius.circular(28),
-                border: Border.all(color: Colors.white.withAlpha(220)),
-                boxShadow: [
-                  BoxShadow(
-                    color: const Color(0xFFC084FC).withAlpha(92),
-                    blurRadius: 20,
-                    spreadRadius: 1,
-                  ),
-                ],
-              ),
-              child: Text(
-                title,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: const Color(0xFF4B278B),
-                  fontSize: compact ? 20 : 24,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _SettingsSection extends StatelessWidget {
-  const _SettingsSection({
-    super.key,
-    required this.title,
-    required this.child,
-    required this.compact,
-  });
-
-  final String title;
-  final Widget child;
-  final bool compact;
-
-  @override
-  Widget build(BuildContext context) {
-    final tabHeight = compact ? 26.0 : 30.0;
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        Padding(
-          padding: EdgeInsets.only(top: tabHeight * .56),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(compact ? 18 : 22),
-            child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-              child: Container(
-                padding: EdgeInsets.fromLTRB(
-                  compact ? 8 : 12,
-                  tabHeight * .70,
-                  compact ? 8 : 12,
-                  compact ? 8 : 12,
-                ),
-                decoration: BoxDecoration(
-                  color: Colors.white.withAlpha(104),
-                  borderRadius: BorderRadius.circular(compact ? 18 : 22),
-                  border: Border.all(color: Colors.white.withAlpha(180)),
-                  boxShadow: [
-                    BoxShadow(
-                      color: const Color(0xFF8B5CF6).withAlpha(44),
-                      blurRadius: 20,
-                      offset: const Offset(0, 8),
-                    ),
-                  ],
-                ),
-                child: child,
-              ),
-            ),
-          ),
-        ),
-        Positioned(
-          top: 0,
-          left: compact ? 16 : 20,
-          child: Container(
-            constraints: BoxConstraints(minHeight: tabHeight),
-            padding: EdgeInsets.symmetric(
-              horizontal: compact ? 15 : 20,
-              vertical: compact ? 3 : 5,
-            ),
-            decoration: BoxDecoration(
-              color: const Color(0xFF8270D9).withAlpha(224),
-              borderRadius: const BorderRadius.vertical(
-                top: Radius.circular(18),
-                bottom: Radius.circular(14),
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: const Color(0xFF6D4CCB).withAlpha(80),
-                  blurRadius: 12,
-                ),
-              ],
-            ),
-            child: Text(
-              title,
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: compact ? 13 : 15,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-enum _SettingsTileTrailing { selection, chevron }
-
-class _CatSettingsTile extends StatelessWidget {
-  const _CatSettingsTile._({
-    required this.asset,
-    required this.title,
-    required this.onTap,
-    required this.trailing,
+    required this.subtitle,
     required this.selected,
-    required this.selectedLabel,
-    required this.trailingLabel,
-    required this.compact,
+    required this.onTap,
   });
 
-  factory _CatSettingsTile.mode({
-    required String asset,
-    required String title,
-    required bool selected,
-    required String selectedLabel,
-    required bool compact,
-    required VoidCallback onTap,
-  }) => _CatSettingsTile._(
-    asset: asset,
-    title: title,
-    onTap: onTap,
-    trailing: _SettingsTileTrailing.selection,
-    selected: selected,
-    selectedLabel: selectedLabel,
-    compact: compact,
-    trailingLabel: '',
-  );
-
-  factory _CatSettingsTile.action({
-    required String asset,
-    required String title,
-    required String trailingLabel,
-    required bool compact,
-    required VoidCallback onTap,
-  }) => _CatSettingsTile._(
-    asset: asset,
-    title: title,
-    onTap: onTap,
-    trailing: _SettingsTileTrailing.chevron,
-    selected: false,
-    selectedLabel: '',
-    compact: compact,
-    trailingLabel: trailingLabel,
-  );
-
-  final String asset;
+  final IconData icon;
   final String title;
-  final VoidCallback onTap;
-  final _SettingsTileTrailing trailing;
+  final String subtitle;
   final bool selected;
-  final String selectedLabel;
-  final String trailingLabel;
-  final bool compact;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    // Same violet as the rest of the app (was pink).
-    const accent = LavenderPalette.violet;
-    final semanticLabel = selected ? '$title, $selectedLabel' : title;
-    final tileHeight = compact ? 56.0 : 66.0;
-    final iconSize = compact ? 40.0 : 48.0;
+    final label = selected
+        ? '$title, ${_SettingsLabels.selected}. $subtitle'
+        : '$title. $subtitle';
     return Semantics(
       button: true,
       selected: selected,
-      label: semanticLabel,
-      child: ConstrainedBox(
-        constraints: BoxConstraints(minHeight: tileHeight),
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(16),
-            onTap: onTap,
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 160),
-              curve: Curves.easeOut,
-              padding: EdgeInsets.symmetric(
-                horizontal: compact ? 8 : 12,
-                vertical: 6,
-              ),
-              decoration: BoxDecoration(
-                color: selected
-                    ? const Color(0xFFF1EBFF).withAlpha(225)
-                    : Colors.white.withAlpha(148),
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(
-                  color: selected ? accent.withAlpha(230) : Colors.white,
-                  width: selected ? 2 : 1.2,
+      label: label,
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: onTap,
+        splashColor: CleanPalette.ink.withValues(alpha: .06),
+        highlightColor: CleanPalette.ink.withValues(alpha: .03),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 64),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              CleanSpace.md,
+              CleanSpace.md,
+              CleanSpace.lg,
+              CleanSpace.md,
+            ),
+            child: Row(
+              children: [
+                CleanIconWell(icon: icon),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(title, style: CleanText.headline),
+                      const SizedBox(height: CleanSpace.xxs),
+                      Text(subtitle, style: CleanText.bodySmall),
+                    ],
+                  ),
                 ),
-                boxShadow: selected
-                    ? [
-                        BoxShadow(
-                          color: accent.withAlpha(105),
-                          blurRadius: 16,
-                          spreadRadius: 1,
-                        ),
-                      ]
-                    : const [],
-              ),
-              child: Row(
-                children: [
-                  Container(
-                    width: iconSize,
-                    height: iconSize,
-                    padding: EdgeInsets.all(compact ? 4 : 5),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withAlpha(138),
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: Colors.white.withAlpha(210)),
-                    ),
-                    child: Image.asset(
-                      asset,
-                      fit: BoxFit.contain,
-                      errorBuilder: (_, __, ___) => Icon(
-                        trailing == _SettingsTileTrailing.selection
-                            ? Icons.gamepad_rounded
-                            : Icons.tune_rounded,
-                        color: const Color(0xFF7655B7),
-                      ),
-                    ),
-                  ),
-                  SizedBox(width: compact ? 10 : 14),
-                  Expanded(
-                    child: Text(
-                      title,
-                      style: TextStyle(
-                        color: Color(0xFF39206D),
-                        fontSize: compact ? 16 : 19,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                  SizedBox(width: compact ? 6 : 10),
-                  _buildTrailing(accent, compact),
-                ],
-              ),
+                const SizedBox(width: CleanSpace.sm),
+                _SelectionMark(selected: selected),
+              ],
             ),
           ),
         ),
       ),
     );
   }
+}
 
-  Widget _buildTrailing(Color accent, bool compact) {
-    if (trailing == _SettingsTileTrailing.chevron) {
-      return Semantics(
-        label: trailingLabel,
-        child: Icon(
-          Icons.chevron_right_rounded,
-          size: compact ? 24 : 30,
-          color: Color(0xFF8063C2),
-        ),
-      );
-    }
+/// A 24 px ring that fills with ink and a tick when picked.
+class _SelectionMark extends StatelessWidget {
+  const _SelectionMark({required this.selected});
+
+  final bool selected;
+
+  @override
+  Widget build(BuildContext context) {
     return AnimatedContainer(
       duration: const Duration(milliseconds: 160),
-      width: compact ? 30 : 34,
-      height: compact ? 30 : 34,
-      alignment: Alignment.center,
+      width: 24,
+      height: 24,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: selected ? accent : Colors.transparent,
+        color: selected ? CleanPalette.ink : Colors.transparent,
         border: Border.all(
-          color: selected ? accent : const Color(0xFFB8A8E7),
-          width: 2.5,
+          color: selected ? CleanPalette.ink : CleanPalette.border,
+          width: 2,
         ),
-        boxShadow: selected
-            ? [BoxShadow(color: accent.withAlpha(156), blurRadius: 14)]
-            : const [],
       ),
       child: selected
-          ? Icon(
-              Icons.check_rounded,
-              color: Colors.white,
-              size: compact ? 20 : 24,
-            )
+          ? const Icon(Icons.check_rounded, size: 16, color: Colors.white)
           : null,
     );
   }
 }
 
-/// "4 buttons" / "8 buttons" under the Gamepad tile. Picking one also picks
-/// Gamepad. While Joystick is picked, the layout Gamepad would open keeps a
-/// light outline.
+/// "4 buttons" / "8 buttons" under the Gamepad row, styled like the Speed
+/// panel's Lo / Med / Hi. Picking one also picks Gamepad. While Joystick is
+/// picked, the layout Gamepad would open stays raised in white.
 class _GamepadLayoutChoice extends StatelessWidget {
   const _GamepadLayoutChoice({
     super.key,
     required this.value,
     required this.active,
-    required this.compact,
     required this.onChanged,
   });
 
   final ControlMode value;
   final bool active;
-  final bool compact;
   final ValueChanged<ControlMode> onChanged;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.only(left: compact ? 18 : 26),
-      child: Container(
-        padding: const EdgeInsets.all(3),
-        decoration: BoxDecoration(
-          color: Colors.white.withAlpha(148),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: Colors.white, width: 1.2),
-        ),
+    return Container(
+      decoration: BoxDecoration(
+        color: CleanPalette.well,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: IntrinsicHeight(
         child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             for (final mode in const [
               ControlMode.fourButton,
               ControlMode.eightButton,
-            ]) ...[
-              if (mode != ControlMode.fourButton) const SizedBox(width: 4),
+            ])
               Expanded(child: _segment(mode)),
-            ],
           ],
         ),
       ),
     );
   }
 
+  /// The whole 48 px half of the bar takes the tap; the pill drawn inside
+  /// it is 42 px, like Lo / Med / Hi.
   Widget _segment(ControlMode mode) {
-    const accent = LavenderPalette.violet;
     final chosen = value == mode;
     final selected = active && chosen;
     final label = gamepadLayoutName(mode);
@@ -700,32 +449,38 @@ class _GamepadLayoutChoice extends StatelessWidget {
       excludeSemantics: true,
       child: Material(
         color: Colors.transparent,
+        borderRadius: BorderRadius.circular(14),
+        clipBehavior: Clip.antiAlias,
         child: InkWell(
-          borderRadius: BorderRadius.circular(13),
           onTap: () => onChanged(mode),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 160),
-            curve: Curves.easeOut,
-            constraints: const BoxConstraints(minHeight: 48),
-            alignment: Alignment.center,
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            decoration: BoxDecoration(
-              color: selected ? accent : Colors.transparent,
-              borderRadius: BorderRadius.circular(13),
-              border: Border.all(
-                color: chosen
-                    ? accent.withAlpha(selected ? 255 : 150)
-                    : Colors.transparent,
-                width: 1.5,
-              ),
-            ),
-            child: Text(
-              label,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: selected ? Colors.white : const Color(0xFF39206D),
-                fontSize: compact ? 15 : 17,
-                fontWeight: FontWeight.w700,
+          splashColor: CleanPalette.ink.withValues(alpha: .06),
+          highlightColor: CleanPalette.ink.withValues(alpha: .03),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: CleanSpace.minTap),
+            child: Padding(
+              padding: const EdgeInsets.all(3),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 160),
+                alignment: Alignment.center,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: CleanSpace.sm,
+                  vertical: CleanSpace.xs,
+                ),
+                decoration: BoxDecoration(
+                  color: selected
+                      ? CleanPalette.ink
+                      : (chosen ? CleanPalette.surface : Colors.transparent),
+                  borderRadius: BorderRadius.circular(11),
+                ),
+                child: Text(
+                  label,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w700,
+                    color: selected ? Colors.white : CleanPalette.ink,
+                  ),
+                ),
               ),
             ),
           ),
@@ -735,48 +490,17 @@ class _GamepadLayoutChoice extends StatelessWidget {
   }
 }
 
-class _SettingsBackdropDecoration extends StatelessWidget {
-  const _SettingsBackdropDecoration();
-
-  @override
-  Widget build(BuildContext context) {
-    return IgnorePointer(
-      child: Stack(
-        children: const [
-          Positioned(left: 44, top: 132, child: _PawDecoration(size: 26)),
-          Positioned(right: 54, top: 180, child: _PawDecoration(size: 34)),
-          Positioned(left: 82, bottom: 38, child: _PawDecoration(size: 32)),
-          Positioned(right: 92, bottom: 44, child: _PawDecoration(size: 24)),
-        ],
-      ),
-    );
-  }
-}
-
-class _PawDecoration extends StatelessWidget {
-  const _PawDecoration({required this.size});
-
-  final double size;
-
-  @override
-  Widget build(BuildContext context) {
-    return Icon(
-      Icons.pets_rounded,
-      size: size,
-      color: Colors.white.withAlpha(116),
-    );
-  }
-}
-
 abstract final class _SettingsLabels {
   static const settings = 'Settings';
-  static const back = 'Back';
-  static const controlMode = 'Control mode';
-  static const layout = 'Layout';
-  static const joystick = 'Joystick';
+  static const controlMode = 'CONTROL MODE';
+  static const layout = 'LAYOUT';
   static const gamepad = 'Gamepad';
+  static const gamepadHint = 'Tap and hold buttons to drive.';
+  static const joystick = 'Joystick';
+  static const joystickHint = 'Drag the sticks to drive.';
   static const editLayout = 'Edit layout';
+  static const editLayoutHint = 'Move, add or resize buttons.';
   static const savedLayouts = 'Saved layouts';
+  static const savedLayoutsHint = 'Save or load your layouts.';
   static const selected = 'selected';
-  static const open = 'Open';
 }
