@@ -266,6 +266,43 @@ void main() {
     });
   }
 
+  // The owner's phone is about 800 x 360 in landscape: every page keeps
+  // one toolbar row there with Start's word, and every control is 48 px.
+  // At 640 px 4 BTN and Joystick still fit one row (Start keeps only ▶);
+  // 8 BTN wraps there because of its long CMD text (Arduino rule).
+  for (final (size, pages) in [
+    (const Size(800, 360), modes.keys.toList()),
+    (const Size(640, 360), ['four-button', 'joystick']),
+  ]) {
+    for (final name in pages) {
+      testWidgets('$name at ${size.width.toInt()} px: one toolbar row, '
+          '48 px controls', (tester) async {
+        await mount(tester, modes[name]!(), size: size);
+        final rows = tester.widget<GamepadControlRows>(
+          find.byType(GamepadControlRows),
+        );
+        expect(rows.layout.rows, hasLength(1));
+        for (final finder in [
+          find.byType(GamepadAppBarBackButton),
+          find.byType(ControlStartStopButton),
+          find.byTooltip('Settings'),
+        ]) {
+          expect(tester.getSize(finder).height, greaterThanOrEqualTo(48));
+        }
+        for (var i = 0; i < rows.layout.widths.length; i++) {
+          expect(
+            tester
+                .getSize(find.byKey(ValueKey('gamepad-control-slot-$i')))
+                .height,
+            greaterThanOrEqualTo(48),
+          );
+        }
+        expect(tester.takeException(), isNull);
+        await unmount(tester);
+      });
+    }
+  }
+
   testWidgets('wide screens keep the full Bluetooth wording', (tester) async {
     await mount(tester, const JoystickPage(), size: const Size(914, 411));
 
