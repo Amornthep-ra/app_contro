@@ -2,10 +2,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../../core/ble/ble_manager.dart';
 import '../../core/widgets/cat_back_button.dart';
+import '../../core/widgets/connection_status_badge.dart';
+import '../../core/widgets/gamepad_app_bar.dart';
 import '../../core/widgets/portrait_background.dart';
-import '../bluetooth/bluetooth_ble_page.dart';
 import 'linesonic_pid_page.dart';
 import 'linesonic_sensor_page.dart';
 
@@ -13,15 +13,12 @@ class _LineSonicPalette {
   static const deepPlum = Color(0xFF261B39);
   static const pidCyan = Color(0xFF37D8FF);
   static const sensorMint = Color(0xFF45D6A1);
-  static const coral = Color(0xFFF05264);
   static const glass = Color(0xEAFDF9FF);
   static const glassBorder = Color(0xCCFFFFFF);
 }
 
 class LineSonicPage extends StatefulWidget {
-  const LineSonicPage({super.key, this.blePageBuilder});
-
-  final WidgetBuilder? blePageBuilder;
+  const LineSonicPage({super.key});
 
   @override
   State<LineSonicPage> createState() => _LineSonicPageState();
@@ -29,7 +26,6 @@ class LineSonicPage extends StatefulWidget {
 
 class _LineSonicPageState extends State<LineSonicPage> {
   bool _openingPage = false;
-  bool _openingBlePage = false;
 
   Widget _lineSonicIcon(String name, {double size = 28}) {
     return Image.asset(
@@ -40,125 +36,17 @@ class _LineSonicPageState extends State<LineSonicPage> {
     );
   }
 
-  Future<void> _openBlePage() async {
-    if (_openingBlePage) return;
-    _openingBlePage = true;
-    HapticFeedback.selectionClick();
-    try {
-      await Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: widget.blePageBuilder ?? (_) => const BluetoothBlePage(),
-        ),
-      );
-    } finally {
-      _openingBlePage = false;
-    }
-  }
-
+  /// The shared Bluetooth badge: it opens the connection sheet, like PID
+  /// Tuning and Read Sensor.
   Widget _buildBleBadge() {
-    return StreamBuilder<BleConnectionStatus>(
-      stream: BleManager.instance.statusStream,
-      initialData: BleManager.instance.connectionStatus,
-      builder: (context, snapshot) {
-        final status = snapshot.data ?? BleConnectionStatus.disconnected;
-        final connected = isBleStatusConnected(status);
-        final busy = isBleStatusBusy(status);
-        final failed = isBleStatusFailed(status);
-        final accent = connected
-            ? const Color(0xFF16A34A)
-            : busy
-            ? const Color(0xFFF59E0B)
-            : failed
-            ? const Color(0xFFDC2626)
-            : _LineSonicPalette.coral;
-        final icon = connected
-            ? Icons.bluetooth_connected_rounded
-            : busy
-            ? Icons.bluetooth_searching_rounded
-            : Icons.bluetooth_disabled_rounded;
-        final label = connected
-            ? 'BLE On'
-            : busy
-            ? 'Reconnecting...'
-            : failed
-            ? 'Failed'
-            : 'BLE Off';
-
-        return Padding(
-          padding: const EdgeInsets.only(right: 12),
-          child: Tooltip(
-            message: 'Open BLE connection',
-            child: Material(
-              color: Colors.transparent,
-              child: InkWell(
-                borderRadius: BorderRadius.circular(999),
-                onTap: _openBlePage,
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 140),
-                  height: 32,
-                  constraints: const BoxConstraints(maxWidth: 108),
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  decoration: BoxDecoration(
-                    color: Color.lerp(_LineSonicPalette.glass, accent, 0.10),
-                    borderRadius: BorderRadius.circular(999),
-                    border: Border.all(
-                      color:
-                          Color.lerp(
-                            _LineSonicPalette.glassBorder,
-                            accent,
-                            0.52,
-                          ) ??
-                          _LineSonicPalette.glassBorder,
-                    ),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(icon, size: 15, color: accent),
-                      const SizedBox(width: 4),
-                      Flexible(
-                        child: Text(
-                          label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 0,
-                            color:
-                                Color.lerp(
-                                  accent,
-                                  _LineSonicPalette.deepPlum,
-                                  0.45,
-                                ) ??
-                                _LineSonicPalette.deepPlum,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 4),
-                      Container(
-                        width: 6,
-                        height: 6,
-                        decoration: BoxDecoration(
-                          color: accent,
-                          shape: BoxShape.circle,
-                          boxShadow: [
-                            BoxShadow(
-                              color: accent.withAlpha(90),
-                              blurRadius: 6,
-                              spreadRadius: 0.5,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-        );
-      },
+    final media = MediaQuery.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: ConnectionStatusBadge(
+        appBarMetrics: media.textScaler.scale(1) > 1.3
+            ? GamepadAppBarMetrics.forWidth(media.size.width)
+            : null,
+      ),
     );
   }
 

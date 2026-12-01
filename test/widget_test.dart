@@ -539,13 +539,7 @@ void main() {
           body: Builder(
             builder: (context) => TextButton(
               onPressed: () => Navigator.of(context).push<void>(
-                MaterialPageRoute<void>(
-                  builder: (_) => LineSonicPage(
-                    blePageBuilder: (_) => const BluetoothBlePage(
-                      enableBlePlatformBindings: false,
-                    ),
-                  ),
-                ),
+                MaterialPageRoute<void>(builder: (_) => const LineSonicPage()),
               ),
               child: const Text('Open LineSonic'),
             ),
@@ -582,9 +576,9 @@ void main() {
     await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byTooltip('Open BLE connection'));
-    await tester.pumpAndSettle();
-    expect(find.text('BLE Connection'), findsOneWidget);
+    // Bluetooth opens the shared connection sheet, as on PID Tuning and
+    // Read Sensor.
+    expect(find.byType(ConnectionStatusBadge), findsOneWidget);
   });
 
   test(
