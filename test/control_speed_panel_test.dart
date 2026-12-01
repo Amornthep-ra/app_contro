@@ -31,12 +31,15 @@ Future<void> _loadRoboto() async {
 }
 
 /// Screen size plus left/right safe-area insets (a notch in landscape).
-typedef _Screen = ({Size size, double inset});
+typedef _Screen = ({Size size, double left, double right});
 
 const _screens = <String, _Screen>{
-  '914x411': (size: Size(914, 411), inset: 0),
-  '844x390 notch': (size: Size(844, 390), inset: 47),
-  '640x360': (size: Size(640, 360), inset: 0),
+  '914x411': (size: Size(914, 411), left: 0, right: 0),
+  '844x390 notch': (size: Size(844, 390), left: 47, right: 47),
+  '640x360': (size: Size(640, 360), left: 0, right: 0),
+  // Android punch-hole camera: the cutout side changes with rotation.
+  '914x411 cutout left': (size: Size(914, 411), left: 60, right: 0),
+  '914x411 cutout right': (size: Size(914, 411), left: 0, right: 60),
 };
 
 void main() {
@@ -51,7 +54,7 @@ void main() {
   Future<void> mount(WidgetTester tester, Widget page, _Screen screen) async {
     tester.view.physicalSize = screen.size;
     tester.view.devicePixelRatio = 1;
-    final padding = FakeViewPadding(left: screen.inset, right: screen.inset);
+    final padding = FakeViewPadding(left: screen.left, right: screen.right);
     tester.view.padding = padding;
     tester.view.viewPadding = padding;
     addTearDown(tester.view.reset);
@@ -99,23 +102,21 @@ void main() {
         // The drive buttons keep their exact place and size.
         expect(padButtonRects(tester), before);
 
-        // Left edge under Speed, kept inside the toolbar's margins.
+        // Left edge under Speed when it fits from there, else centred on
+        // the toolbar row; always inside the toolbar's margins.
         final size = screen.value.size;
-        final inset = screen.value.inset;
         final speed = tester.getRect(
           find.byKey(const ValueKey('gamepad-control-slot-2')),
         );
         final panel = tester.getRect(openPanel().first);
         final bar = tester.getRect(find.byType(AppBar));
-        final minLeft = inset + 12;
-        final maxRight = size.width - inset - 12;
-        expect(
-          panel.left,
-          moreOrLessEquals(
-            math.max(minLeft, math.min(speed.left, maxRight - panel.width)),
-            epsilon: 0.5,
-          ),
-        );
+        final minLeft = screen.value.left + 12;
+        final maxRight = size.width - screen.value.right - 12;
+        final expectedLeft = speed.left + panel.width <= maxRight + 0.5
+            ? speed.left
+            : math.max(minLeft, (minLeft + maxRight - panel.width) / 2);
+        expect(panel.left, moreOrLessEquals(expectedLeft, epsilon: 0.5));
+        expect(panel.left, greaterThanOrEqualTo(minLeft - 0.5));
         expect(panel.right, lessThanOrEqualTo(maxRight + 0.5));
         expect(panel.top, greaterThanOrEqualTo(bar.bottom));
 
@@ -143,8 +144,9 @@ void main() {
           final layout = tester
               .widget<GamepadControlRows>(find.byType(GamepadControlRows))
               .layout;
-          final inset = screen.value.inset;
-          final rowWidth = screen.value.size.width - inset * 2 - 24;
+          final inset = screen.value.left;
+          final rowWidth =
+              screen.value.size.width - inset - screen.value.right - 24;
 
           for (var i = 0; i < layout.widths.length; i++) {
             final slot = tester.getRect(

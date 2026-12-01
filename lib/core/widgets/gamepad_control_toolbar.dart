@@ -287,7 +287,8 @@ class GamepadControlLayout {
 }
 
 /// Floats a dropdown panel just under the control toolbar, its left edge
-/// lined up with toolbar slot [slotIndex] and kept inside the screen.
+/// lined up with toolbar slot [slotIndex], or centred on the toolbar row when
+/// it is too wide to start there (see [dropdownLeft]).
 ///
 /// Put it in the page's top-level [Stack], after the [Scaffold], so it covers
 /// the controls instead of pushing them down while it is open.
@@ -309,6 +310,20 @@ class GamepadToolbarDropdown extends StatelessWidget {
   /// Space between the bottom of the toolbar and the top of the panel.
   final double gap;
 
+  /// Left edge of a [panelWidth] panel in a toolbar row [rowWidth] wide that
+  /// starts at [contentLeft]: under its slot ([slotLeft], row-relative) when
+  /// it fits from there, else centred on the row, so it sits the same way
+  /// whichever side a camera cutout widens the safe area.
+  static double dropdownLeft({
+    required double contentLeft,
+    required double rowWidth,
+    required double slotLeft,
+    required double panelWidth,
+  }) {
+    if (slotLeft + panelWidth <= rowWidth) return contentLeft + slotLeft;
+    return contentLeft + math.max(0.0, (rowWidth - panelWidth) / 2);
+  }
+
   @override
   Widget build(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
@@ -316,13 +331,11 @@ class GamepadToolbarDropdown extends StatelessWidget {
     // The toolbar content sits inside the safe area plus 12 px each side.
     final contentLeft = padding.left + 12;
     final rowWidth = size.width - padding.horizontal - 24;
-    final maxLeft = math.max(
-      contentLeft,
-      size.width - padding.right - 12 - panelWidth,
-    );
-    final left = (contentLeft + layout.slotLeft(slotIndex, rowWidth)).clamp(
-      contentLeft,
-      maxLeft,
+    final left = dropdownLeft(
+      contentLeft: contentLeft,
+      rowWidth: rowWidth,
+      slotLeft: layout.slotLeft(slotIndex, rowWidth),
+      panelWidth: panelWidth,
     );
     return Positioned(
       left: left,
