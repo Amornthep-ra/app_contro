@@ -250,7 +250,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Saved layouts'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Load'));
+    await tester.tap(find.text('Use'));
     await tester.pumpAndSettle();
     expect(await ControlSpeedStore.load(), const ControlSpeed(25, 25));
     await unmount(tester);

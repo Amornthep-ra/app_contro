@@ -1,8 +1,10 @@
 import 'dart:async';
-import 'dart:math' as math;
-import 'dart:ui';
 
 import 'package:flutter/material.dart';
+
+import '../ui/clean_palette.dart';
+import '../ui/clean_tokens.dart';
+import 'clean_widgets.dart';
 
 const int controlPresetSlotCount = 5;
 
@@ -24,6 +26,26 @@ typedef ControlPresetLoad = FutureOr<void> Function(ControlPresetSlot slot);
 typedef ControlPresetClear =
     FutureOr<ControlPresetSlot> Function(ControlPresetSlot slot);
 
+/// Words of the Saved layouts dialog, shared with tests.
+abstract final class ControlPresetText {
+  static const title = 'Saved layouts';
+  static const hint = 'Save your buttons. Use them again later.';
+  static const empty = 'Empty';
+  static const use = 'Use';
+  static const save = 'Save';
+  static const saveHere = 'Save here';
+  static const delete = 'Delete';
+  static const close = 'Close';
+}
+
+/// Below this dialog height (a phone held sideways) the hint under the
+/// title is left out so more rows show.
+const double _shortBelowHeight = 480;
+
+/// A row keeps its name and buttons on one line from this width (at text
+/// scale 1); narrower rows put the buttons under the name.
+const double _oneLineFromWidth = 440;
+
 Future<void> showControlPresetDialog({
   required BuildContext context,
   required List<ControlPresetSlot> slots,
@@ -34,8 +56,8 @@ Future<void> showControlPresetDialog({
   return showGeneralDialog<void>(
     context: context,
     barrierDismissible: false,
-    barrierLabel: 'Close preset dialog',
-    barrierColor: Colors.transparent,
+    barrierLabel: ControlPresetText.close,
+    barrierColor: CleanPalette.ink.withValues(alpha: 0.32),
     transitionDuration: const Duration(milliseconds: 180),
     // showGeneralDialog has no Material, so text would fall back to the
     // framework's monospace error style; this gives it the app's theme font.
@@ -48,17 +70,23 @@ Future<void> showControlPresetDialog({
         onClear: onClear,
       ),
     ),
-    transitionBuilder: (context, animation, _, child) => FadeTransition(
-      opacity: CurvedAnimation(parent: animation, curve: Curves.easeOut),
-      child: ScaleTransition(
-        scale: Tween<double>(begin: .97, end: 1).animate(
-          CurvedAnimation(parent: animation, curve: Curves.easeOutCubic),
+    transitionBuilder: (context, animation, _, child) {
+      final curved = CurvedAnimation(
+        parent: animation,
+        curve: Curves.easeOutCubic,
+      );
+      return FadeTransition(
+        opacity: curved,
+        child: ScaleTransition(
+          scale: Tween<double>(begin: 0.96, end: 1).animate(curved),
+          child: child,
         ),
-        child: child,
-      ),
-    ),
+      );
+    },
   );
 }
+
+enum _SlotAction { use, save, delete }
 
 class _ControlPresetDialog extends StatefulWidget {
   const _ControlPresetDialog({
@@ -79,7 +107,7 @@ class _ControlPresetDialog extends StatefulWidget {
 
 class _ControlPresetDialogState extends State<_ControlPresetDialog> {
   late Map<int, ControlPresetSlot> _slots;
-  final Set<int> _busySlots = <int>{};
+  final Map<int, _SlotAction> _busy = <int, _SlotAction>{};
 
   @override
   void initState() {
@@ -89,480 +117,383 @@ class _ControlPresetDialogState extends State<_ControlPresetDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 4, sigmaY: 4),
-          child: ColoredBox(color: const Color(0xFF35206B).withAlpha(42)),
-        ),
-        SafeArea(
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              // A 600px-tall landscape viewport loses enough height to the
-              // system insets that it needs the condensed three-slot layout.
-              final compact = constraints.maxHeight < 600;
-              final modalHeight = math
-                  .min(compact ? 340.0 : 560.0, constraints.maxHeight - 16)
-                  .toDouble();
-              return Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(8),
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 560),
-                    child: SizedBox(
-                      height: modalHeight,
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(compact ? 24 : 28),
-                        child: BackdropFilter(
-                          filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                                colors: [
-                                  Colors.white.withAlpha(208),
-                                  const Color(0xFFF8EEFF).withAlpha(186),
-                                ],
-                              ),
-                              borderRadius: BorderRadius.circular(
-                                compact ? 24 : 28,
-                              ),
-                              border: Border.all(
-                                color: Colors.white.withAlpha(238),
-                                width: 1.5,
-                              ),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: const Color(0xFFE9B8FF).withAlpha(145),
-                                  blurRadius: 32,
-                                  spreadRadius: 2,
-                                ),
-                              ],
-                            ),
-                            child: Padding(
-                              padding: EdgeInsets.fromLTRB(
-                                compact ? 10 : 20,
-                                compact ? 8 : 18,
-                                compact ? 10 : 20,
-                                compact ? 8 : 18,
-                              ),
-                              child: Column(
-                                children: [
-                                  _DialogHeader(compact: compact),
-                                  SizedBox(height: compact ? 4 : 14),
-                                  Expanded(
-                                    child: ListView.separated(
-                                      padding: EdgeInsets.zero,
-                                      itemCount: _slots.length,
-                                      separatorBuilder: (_, __) =>
-                                          SizedBox(height: compact ? 4 : 10),
-                                      itemBuilder: (context, index) {
-                                        final slot =
-                                            _slots[widget.slots[index].slot];
-                                        if (slot == null) {
-                                          return const SizedBox.shrink();
-                                        }
-                                        return _PresetSlotCard(
-                                          slot: slot,
-                                          compact: compact,
-                                          busy: _busySlots.contains(slot.slot),
-                                          onSave: () => _save(slot),
-                                          onLoad: () => _load(slot),
-                                          onClear: () => _clear(slot),
-                                        );
-                                      },
-                                    ),
-                                  ),
-                                  SizedBox(height: compact ? 6 : 14),
-                                  Align(
-                                    alignment: Alignment.centerRight,
-                                    child: _CloseButton(
-                                      compact: compact,
-                                      label: 'Close',
-                                      onPressed: () =>
-                                          Navigator.of(context).pop(),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
+    return SafeArea(
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final short = constraints.maxHeight < _shortBelowHeight;
+          final margin = short ? CleanSpace.sm : CleanSpace.lg;
+          return Center(
+            child: Padding(
+              padding: EdgeInsets.all(margin),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  maxWidth: CleanSpace.contentMaxWidth,
+                ),
+                child: Material(
+                  color: CleanPalette.surface,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(CleanRadius.xl),
+                    side: const BorderSide(color: CleanPalette.border),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      CleanSpace.lg,
+                      short ? CleanSpace.sm : CleanSpace.lg,
+                      CleanSpace.sm,
+                      short ? CleanSpace.xs : CleanSpace.sm,
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _DialogHeader(
+                          showHint: !short,
+                          onClose: () => Navigator.of(context).pop(),
                         ),
-                      ),
+                        SizedBox(height: short ? CleanSpace.xs : CleanSpace.sm),
+                        const Divider(
+                          height: 1,
+                          thickness: 1,
+                          color: CleanPalette.border,
+                        ),
+                        Flexible(child: _buildList()),
+                      ],
                     ),
                   ),
                 ),
-              );
-            },
-          ),
-        ),
-      ],
+              ),
+            ),
+          );
+        },
+      ),
     );
   }
 
-  Future<void> _save(ControlPresetSlot slot) async {
-    if (_busySlots.contains(slot.slot)) return;
-    setState(() => _busySlots.add(slot.slot));
+  Widget _buildList() {
+    final rows = <Widget>[];
+    for (final listed in widget.slots) {
+      final slot = _slots[listed.slot];
+      if (slot == null) continue;
+      if (rows.isNotEmpty) rows.add(const _RowDivider());
+      rows.add(
+        _PresetRow(
+          slot: slot,
+          busy: _busy[slot.slot],
+          onUse: () => _run(slot, _SlotAction.use),
+          onSave: () => _run(slot, _SlotAction.save),
+          onDelete: () => _run(slot, _SlotAction.delete),
+        ),
+      );
+    }
+    return SingleChildScrollView(
+      padding: const EdgeInsets.only(right: CleanSpace.sm),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: rows,
+      ),
+    );
+  }
+
+  Future<void> _run(ControlPresetSlot slot, _SlotAction action) async {
+    if (_busy.containsKey(slot.slot)) return;
+    setState(() => _busy[slot.slot] = action);
     try {
-      final updated = await widget.onSave(slot);
-      if (updated != null && mounted) {
-        setState(() => _slots[slot.slot] = updated);
+      switch (action) {
+        case _SlotAction.use:
+          await widget.onLoad(slot);
+          if (mounted) Navigator.of(context).pop();
+        case _SlotAction.save:
+          final updated = await widget.onSave(slot);
+          if (updated != null && mounted) {
+            setState(() => _slots[slot.slot] = updated);
+          }
+        case _SlotAction.delete:
+          final updated = await widget.onClear(slot);
+          if (mounted) setState(() => _slots[slot.slot] = updated);
       }
     } finally {
-      if (mounted) setState(() => _busySlots.remove(slot.slot));
-    }
-  }
-
-  Future<void> _load(ControlPresetSlot slot) async {
-    if (_busySlots.contains(slot.slot)) return;
-    setState(() => _busySlots.add(slot.slot));
-    try {
-      await widget.onLoad(slot);
-      if (mounted) Navigator.of(context).pop();
-    } finally {
-      if (mounted) setState(() => _busySlots.remove(slot.slot));
-    }
-  }
-
-  Future<void> _clear(ControlPresetSlot slot) async {
-    if (_busySlots.contains(slot.slot)) return;
-    setState(() => _busySlots.add(slot.slot));
-    try {
-      final updated = await widget.onClear(slot);
-      if (mounted) setState(() => _slots[slot.slot] = updated);
-    } finally {
-      if (mounted) setState(() => _busySlots.remove(slot.slot));
+      if (mounted) setState(() => _busy.remove(slot.slot));
     }
   }
 }
 
 class _DialogHeader extends StatelessWidget {
-  const _DialogHeader({required this.compact});
+  const _DialogHeader({required this.showHint, required this.onClose});
 
-  final bool compact;
+  final bool showHint;
+  final VoidCallback onClose;
 
   @override
   Widget build(BuildContext context) {
     return Row(
       children: [
-        Container(
-          width: compact ? 36 : 58,
-          height: compact ? 36 : 58,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: const Color(0xFFF4E7FF).withAlpha(220),
-            border: Border.all(color: Colors.white, width: 1.5),
-            boxShadow: [
-              BoxShadow(
-                color: const Color(0xFFC084FC).withAlpha(112),
-                blurRadius: 14,
-              ),
-            ],
-          ),
-          child: Icon(
-            Icons.bookmark_rounded,
-            color: Color(0xFFF4B62D),
-            size: compact ? 21 : 31,
-          ),
-        ),
-        SizedBox(width: compact ? 8 : 14),
+        const CleanIconWell(icon: Icons.bookmarks_outlined, size: 40),
+        const SizedBox(width: CleanSpace.md),
         Expanded(
           child: Column(
+            mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                'Presets',
-                style: TextStyle(
-                  color: Color(0xFF3D217A),
-                  fontSize: compact ? 19 : 26,
-                  fontWeight: FontWeight.w800,
-                  decoration: TextDecoration.none,
-                ),
-              ),
-              SizedBox(height: compact ? 0 : 2),
-              Text(
-                'Save your buttons and speed. Use them again later.',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: Color(0xFF7655B7),
-                  fontSize: compact ? 10 : 14,
-                  fontWeight: FontWeight.w600,
-                  decoration: TextDecoration.none,
-                ),
-              ),
+              const Text(ControlPresetText.title, style: CleanText.title),
+              if (showHint) ...[
+                const SizedBox(height: CleanSpace.xxs),
+                const Text(ControlPresetText.hint, style: CleanText.bodySmall),
+              ],
             ],
           ),
+        ),
+        const SizedBox(width: CleanSpace.xs),
+        CleanTextButton(
+          label: ControlPresetText.close,
+          icon: Icons.close_rounded,
+          onPressed: onClose,
         ),
       ],
     );
   }
 }
 
-class _PresetSlotCard extends StatelessWidget {
-  const _PresetSlotCard({
+class _RowDivider extends StatelessWidget {
+  const _RowDivider();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Padding(
+      padding: EdgeInsets.only(left: 44),
+      child: Divider(height: 1, thickness: 1, color: CleanPalette.border),
+    );
+  }
+}
+
+class _PresetRow extends StatelessWidget {
+  const _PresetRow({
     required this.slot,
-    required this.compact,
     required this.busy,
+    required this.onUse,
     required this.onSave,
-    required this.onLoad,
-    required this.onClear,
+    required this.onDelete,
   });
 
   final ControlPresetSlot slot;
-  final bool compact;
-  final bool busy;
+  final _SlotAction? busy;
+  final VoidCallback onUse;
   final VoidCallback onSave;
-  final VoidCallback onLoad;
-  final VoidCallback onClear;
+  final VoidCallback onDelete;
 
   @override
   Widget build(BuildContext context) {
     final saved = slot.hasData;
-    // Room for the theme font (Roboto) name line above the action row.
-    final cardHeight = compact ? 56.0 : null;
-    return Container(
-      height: cardHeight,
-      padding: EdgeInsets.symmetric(
-        horizontal: compact ? 7 : 14,
-        vertical: compact ? 5 : 14,
-      ),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [
-            Colors.white.withAlpha(158),
-            const Color(0xFFF4E8FF).withAlpha(126),
-          ],
-        ),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.white.withAlpha(230)),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: compact ? 30 : 42,
-            height: compact ? 30 : 42,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: const Color(0xFFFFE9B5),
-              boxShadow: [
-                BoxShadow(
-                  color: const Color(0xFFF4B62D).withAlpha(74),
-                  blurRadius: 10,
-                ),
-              ],
+    final idle = busy == null;
+    final name = Text(
+      saved ? slot.name : ControlPresetText.empty,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: saved
+          ? CleanText.headline
+          : CleanText.headline.copyWith(
+              color: CleanPalette.inkMuted,
+              fontWeight: FontWeight.w500,
             ),
-            child: Text(
-              '${slot.slot}',
-              style: TextStyle(
-                color: Color(0xFFDD8A00),
-                fontSize: compact ? 14 : 20,
-                fontWeight: FontWeight.w800,
-                decoration: TextDecoration.none,
+    );
+    final actions = <Widget>[
+      if (saved)
+        _RowButton(
+          label: ControlPresetText.use,
+          primary: true,
+          busy: busy == _SlotAction.use,
+          onPressed: idle ? onUse : null,
+        ),
+      _RowButton(
+        label: saved ? ControlPresetText.saveHere : ControlPresetText.save,
+        primary: !saved,
+        busy: busy == _SlotAction.save,
+        onPressed: idle ? onSave : null,
+      ),
+      if (saved)
+        _RowButton(
+          label: ControlPresetText.delete,
+          tone: CleanPalette.danger,
+          busy: busy == _SlotAction.delete,
+          onPressed: idle ? onDelete : null,
+        ),
+    ];
+    final number = _SlotNumber(slot.slot, saved: saved);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final scale = MediaQuery.textScalerOf(context).scale(1);
+        final oneLine =
+            constraints.maxWidth >= _oneLineFromWidth * scale.clamp(1, 3);
+        if (oneLine) {
+          return ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 60),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: CleanSpace.xs),
+              child: Row(
+                children: [
+                  number,
+                  const SizedBox(width: CleanSpace.md),
+                  Expanded(child: name),
+                  const SizedBox(width: CleanSpace.sm),
+                  for (final (i, button) in actions.indexed) ...[
+                    if (i > 0) const SizedBox(width: CleanSpace.sm),
+                    button,
+                  ],
+                ],
+              ),
+            ),
+          );
+        }
+        return Padding(
+          padding: const EdgeInsets.symmetric(vertical: CleanSpace.md),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              number,
+              const SizedBox(width: CleanSpace.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 32),
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: name,
+                      ),
+                    ),
+                    const SizedBox(height: CleanSpace.xs),
+                    Wrap(
+                      spacing: CleanSpace.sm,
+                      runSpacing: CleanSpace.sm,
+                      children: actions,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// The slot's number in a round well: ink when something is saved there.
+class _SlotNumber extends StatelessWidget {
+  const _SlotNumber(this.number, {required this.saved});
+
+  final int number;
+  final bool saved;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 32,
+      height: 32,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: saved ? CleanPalette.ink : CleanPalette.well,
+      ),
+      child: Text(
+        '$number',
+        textScaler: TextScaler.noScaling,
+        style: TextStyle(
+          color: saved ? Colors.white : CleanPalette.inkSoft,
+          fontSize: 14,
+          fontWeight: FontWeight.w700,
+          fontFeatures: CleanText.tabular,
+        ),
+      ),
+    );
+  }
+}
+
+/// A word-only pill in a 48 px target: ink for the main action of the row,
+/// white with a hairline otherwise.
+class _RowButton extends StatelessWidget {
+  const _RowButton({
+    required this.label,
+    required this.onPressed,
+    required this.busy,
+    this.primary = false,
+    this.tone = CleanPalette.ink,
+  });
+
+  final String label;
+  final VoidCallback? onPressed;
+  final bool busy;
+  final bool primary;
+  final Color tone;
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = onPressed != null;
+    final background = primary
+        ? (enabled || busy
+              ? CleanPalette.ink
+              : CleanPalette.ink.withValues(alpha: .35))
+        : CleanPalette.surface;
+    final foreground = primary
+        ? Colors.white
+        : (enabled || busy ? tone : CleanPalette.inkMuted);
+    final text = Text(
+      label,
+      maxLines: 1,
+      style: CleanText.button.copyWith(color: foreground, fontSize: 15),
+    );
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      label: label,
+      excludeSemantics: true,
+      // The whole 48 px slot takes taps; the pill drawn inside is 40 px.
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          onTap: onPressed,
+          customBorder: const StadiumBorder(),
+          splashColor: foreground.withValues(alpha: .12),
+          highlightColor: foreground.withValues(alpha: .06),
+          child: SizedBox(
+            height: CleanSpace.minTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: CleanSpace.xs),
+              child: Ink(
+                decoration: ShapeDecoration(
+                  color: background,
+                  shape: StadiumBorder(
+                    side: primary
+                        ? BorderSide.none
+                        : const BorderSide(color: CleanPalette.border),
+                  ),
+                ),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minWidth: 64),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    // The word keeps its width while the spinner shows.
+                    child: Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        Opacity(opacity: busy ? 0 : 1, child: text),
+                        if (busy)
+                          SizedBox.square(
+                            dimension: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: foreground,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
               ),
             ),
           ),
-          SizedBox(width: compact ? 7 : 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  slot.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: Color(0xFF3D217A),
-                    fontSize: compact ? 14 : 19,
-                    fontWeight: FontWeight.w800,
-                    decoration: TextDecoration.none,
-                  ),
-                ),
-                SizedBox(height: compact ? 1 : 8),
-                Wrap(
-                  spacing: compact ? 4 : 7,
-                  runSpacing: compact ? 3 : 6,
-                  children: [
-                    if (saved)
-                      _PresetActionButton(
-                        label: 'Load',
-                        icon: Icons.download_rounded,
-                        color: const Color(0xFF22A85A),
-                        compact: compact,
-                        onPressed: busy ? null : onLoad,
-                      ),
-                    _PresetActionButton(
-                      label: saved ? 'Replace' : 'Save',
-                      icon: Icons.save_rounded,
-                      color: const Color(0xFF9B5DE5),
-                      compact: compact,
-                      onPressed: busy ? null : onSave,
-                    ),
-                    if (saved)
-                      _PresetActionButton(
-                        label: 'Clear',
-                        icon: Icons.delete_outline_rounded,
-                        color: const Color(0xFFE85D75),
-                        compact: compact,
-                        onPressed: busy ? null : onClear,
-                      ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          SizedBox(width: compact ? 4 : 10),
-          SizedBox(
-            width: compact ? 48 : 62,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                _StatusBadge(saved: saved, compact: compact),
-                if (busy) ...[
-                  const SizedBox(height: 8),
-                  const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2.5),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _StatusBadge extends StatelessWidget {
-  const _StatusBadge({required this.saved, required this.compact});
-
-  final bool saved;
-  final bool compact;
-
-  @override
-  Widget build(BuildContext context) {
-    final color = saved ? const Color(0xFF22A85A) : const Color(0xFF8D74C6);
-    return Container(
-      padding: EdgeInsets.symmetric(
-        horizontal: compact ? 5 : 9,
-        vertical: compact ? 2 : 5,
-      ),
-      decoration: BoxDecoration(
-        color: color.withAlpha(28),
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: color.withAlpha(82)),
-      ),
-      child: Text(
-        saved ? 'Saved' : 'Empty',
-        textAlign: TextAlign.center,
-        style: TextStyle(
-          color: color,
-          fontSize: compact ? 8 : 11,
-          fontWeight: FontWeight.w800,
-          decoration: TextDecoration.none,
         ),
-      ),
-    );
-  }
-}
-
-class _PresetActionButton extends StatelessWidget {
-  const _PresetActionButton({
-    required this.label,
-    required this.icon,
-    required this.color,
-    required this.compact,
-    required this.onPressed,
-  });
-
-  final String label;
-  final IconData icon;
-  final Color color;
-  final bool compact;
-  final VoidCallback? onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final style = TextButton.styleFrom(
-      foregroundColor: color,
-      padding: compact
-          ? EdgeInsets.zero
-          : const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      minimumSize: compact ? const Size(24, 22) : const Size(44, 38),
-      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
-      textStyle: Theme.of(
-        context,
-      ).textTheme.labelLarge?.copyWith(decoration: TextDecoration.none),
-    );
-    final button = compact
-        ? TextButton(
-            onPressed: onPressed,
-            style: style,
-            child: Icon(icon, size: 13, semanticLabel: label),
-          )
-        : TextButton.icon(
-            onPressed: onPressed,
-            icon: Icon(icon, size: 16),
-            label: Text(label),
-            style: style,
-          );
-    return Semantics(
-      button: true,
-      label: label,
-      child: Tooltip(
-        message: label,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: color.withAlpha(35),
-            borderRadius: BorderRadius.circular(999),
-            border: Border.all(color: color.withAlpha(125)),
-            boxShadow: [BoxShadow(color: color.withAlpha(70), blurRadius: 9)],
-          ),
-          child: button,
-        ),
-      ),
-    );
-  }
-}
-
-class _CloseButton extends StatelessWidget {
-  const _CloseButton({
-    required this.label,
-    required this.onPressed,
-    required this.compact,
-  });
-
-  final String label;
-  final VoidCallback onPressed;
-  final bool compact;
-
-  @override
-  Widget build(BuildContext context) {
-    return TextButton.icon(
-      onPressed: onPressed,
-      icon: const Icon(Icons.close_rounded),
-      label: Text(label),
-      style: TextButton.styleFrom(
-        foregroundColor: const Color(0xFF57349B),
-        minimumSize: Size(compact ? 88 : 116, compact ? 30 : 46),
-        padding: EdgeInsets.symmetric(
-          horizontal: compact ? 11 : 18,
-          vertical: compact ? 3 : 10,
-        ),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(999),
-          side: const BorderSide(color: Color(0xFFCFA8FA), width: 1.5),
-        ),
-        backgroundColor: Colors.white.withAlpha(140),
-        textStyle: Theme.of(
-          context,
-        ).textTheme.labelLarge?.copyWith(decoration: TextDecoration.none),
       ),
     );
   }

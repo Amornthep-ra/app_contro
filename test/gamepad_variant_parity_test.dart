@@ -310,7 +310,7 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.text('Saved layouts'));
         await tester.pumpAndSettle();
-        await tester.tap(find.byTooltip('Save').first);
+        await tester.tap(find.text('Save').first);
         // The name field's cursor blinks: step instead of settling.
         await tester.pump(const Duration(seconds: 1));
         final field = find.byType(TextField);

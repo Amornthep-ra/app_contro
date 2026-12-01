@@ -904,12 +904,12 @@ void main() {
 
     await tester.tap(find.text('Open presets'));
     await tester.pumpAndSettle();
-    expect(find.text('Presets'), findsOneWidget);
-    expect(find.text('Empty'), findsNWidgets(4));
+    expect(find.text('Saved layouts'), findsOneWidget);
+    expect(find.text('Empty'), findsNWidgets(5));
     // Theme font, not the framework's monospace "no Material" text style.
     expect(
       DefaultTextStyle.of(
-        tester.element(find.text('Presets')),
+        tester.element(find.text('Saved layouts')),
       ).style.fontFamily,
       isNot('monospace'),
     );
@@ -917,34 +917,33 @@ void main() {
     await tester.tap(find.text('Save').first);
     await tester.pumpAndSettle();
     expect(find.text('Cruise'), findsOneWidget);
-    expect(find.text('Saved'), findsOneWidget);
+    expect(find.text('Empty'), findsNWidgets(4));
+    expect(find.text('Use'), findsOneWidget);
+    expect(find.text('Save here'), findsOneWidget);
 
-    await tester.tap(find.text('Clear'));
+    await tester.tap(find.text('Delete'));
     await tester.pumpAndSettle();
     expect(clearCalls, 1);
-    expect(find.text('Empty'), findsNWidgets(4));
+    expect(find.text('Empty'), findsNWidgets(5));
 
     await tester.tap(find.text('Save').first);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Load'));
+    await tester.tap(find.text('Use'));
     await tester.pumpAndSettle();
     expect(loadCalls, 1);
-    expect(find.text('Presets'), findsNothing);
+    expect(find.text('Saved layouts'), findsNothing);
 
-    await tester.binding.setSurfaceSize(const Size(1024, 600));
+    // A phone held sideways: the list scrolls and Close stays in view.
+    await tester.binding.setSurfaceSize(const Size(800, 360));
     await tester.tap(find.text('Open presets'));
     await tester.pumpAndSettle();
-    expect(find.text('Preset 1'), findsOneWidget);
-    expect(find.text('Preset 2'), findsOneWidget);
-    expect(find.text('Preset 3'), findsOneWidget);
-    expect(find.text('Close'), findsOneWidget);
+    expect(find.text('Close').hitTestable(), findsOneWidget);
     await tester.scrollUntilVisible(
-      find.text('Preset 5'),
+      find.text('5'),
       100,
       scrollable: find.byType(Scrollable).first,
     );
-    expect(find.text('Preset 4'), findsOneWidget);
-    expect(find.text('Preset 5'), findsOneWidget);
+    expect(find.text('5').hitTestable(), findsOneWidget);
   });
 
   testWidgets('Cat preset name dialog validates and returns the saved name', (
