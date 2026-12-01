@@ -61,7 +61,17 @@ class _LayoutNameDialog extends StatefulWidget {
 }
 
 class _LayoutNameDialogState extends State<_LayoutNameDialog> {
+  /// Below this much height (screen minus keyboard and safe areas), e.g. a
+  /// phone held sideways with the keyboard up, the dialog becomes one row
+  /// (name, Cancel, Save) above the keyboard.
+  static const double compactBelowHeight = 230;
+
   late final TextEditingController _controller;
+
+  // The field moves between the two layouts when the keyboard opens. A
+  // GlobalKey and an owned FocusNode keep its state, so it stays focused and
+  // the keyboard stays up instead of closing and flipping the layout back.
+  final _fieldKey = GlobalKey();
   late final FocusNode _focusNode;
 
   /// Errors show once the user has typed or pressed Save.
@@ -108,13 +118,14 @@ class _LayoutNameDialogState extends State<_LayoutNameDialog> {
     Navigator.of(context).pop();
   }
 
-  Widget _buildField() {
+  Widget _buildField({required bool compact}) {
     OutlineInputBorder border(Color color, [double width = 1]) =>
         OutlineInputBorder(
           borderRadius: BorderRadius.circular(CleanRadius.md),
           borderSide: BorderSide(color: color, width: width),
         );
     return TextField(
+      key: _fieldKey,
       controller: _controller,
       focusNode: _focusNode,
       autofocus: true,
@@ -123,22 +134,26 @@ class _LayoutNameDialogState extends State<_LayoutNameDialog> {
       style: CleanText.headline,
       cursorColor: CleanPalette.ink,
       decoration: InputDecoration(
-        hintText: LayoutNameText.hint,
+        // One row has no title above the field, so the field says it.
+        hintText: compact ? LayoutNameText.title : LayoutNameText.hint,
         hintStyle: CleanText.headline.copyWith(
           color: CleanPalette.inkMuted,
           fontWeight: FontWeight.w400,
         ),
-        helperText: LayoutNameText.helper,
+        helperText: compact ? null : LayoutNameText.helper,
         helperStyle: CleanText.bodySmall,
         errorText: _error,
         errorStyle: CleanText.bodySmall.copyWith(color: CleanPalette.danger),
-        errorMaxLines: 2,
+        errorMaxLines: compact ? 1 : 2,
+        // The 0/24 counter would add a line the one row has no room for.
+        counterText: compact ? '' : null,
         counterStyle: CleanText.bodySmall,
+        isDense: compact,
         filled: true,
         fillColor: CleanPalette.surface,
-        contentPadding: const EdgeInsets.symmetric(
+        contentPadding: EdgeInsets.symmetric(
           horizontal: 14,
-          vertical: 14,
+          vertical: compact ? 13 : 14,
         ),
         border: border(CleanPalette.border),
         enabledBorder: border(CleanPalette.border),
@@ -178,31 +193,87 @@ class _LayoutNameDialogState extends State<_LayoutNameDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
-      child: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(CleanSpace.lg),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 400),
-            child: Material(
-              color: CleanPalette.surface,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(CleanRadius.xl),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(22, 22, 22, 20),
-                child: SingleChildScrollView(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      const Text(LayoutNameText.title, style: CleanText.title),
-                      const SizedBox(height: 14),
-                      _buildField(),
-                      const SizedBox(height: CleanSpace.md),
-                      _buildButtons(),
-                    ],
+    final insets = MediaQuery.viewInsetsOf(context);
+    // The dialog sits above the keyboard: showGeneralDialog has no
+    // Scaffold to take the keyboard out of its box.
+    return AnimatedPadding(
+      duration: const Duration(milliseconds: 120),
+      curve: Curves.easeOut,
+      padding: EdgeInsets.only(bottom: insets.bottom),
+      child: SafeArea(
+        child: LayoutBuilder(
+          builder: (context, constraints) =>
+              constraints.maxHeight < compactBelowHeight
+              ? _buildCompact()
+              : _buildFull(),
+        ),
+      ),
+    );
+  }
+
+  static final _shape = RoundedRectangleBorder(
+    borderRadius: BorderRadius.circular(CleanRadius.xl),
+  );
+
+  Widget _buildCompact() {
+    return Align(
+      alignment: Alignment.bottomCenter,
+      child: Padding(
+        padding: const EdgeInsets.all(CleanSpace.sm),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 640),
+          child: Material(
+            color: CleanPalette.surface,
+            shape: _shape,
+            child: Padding(
+              padding: const EdgeInsets.all(CleanSpace.sm),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(child: _buildField(compact: true)),
+                  const SizedBox(width: CleanSpace.sm),
+                  CleanSecondaryButton(
+                    label: LayoutNameText.cancel,
+                    height: CleanSpace.minTap,
+                    onPressed: _closing ? null : _cancel,
                   ),
+                  const SizedBox(width: CleanSpace.sm),
+                  CleanPrimaryButton(
+                    label: LayoutNameText.save,
+                    height: CleanSpace.minTap,
+                    onPressed: _canSave ? _submit : null,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildFull() {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(CleanSpace.lg),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 400),
+          child: Material(
+            color: CleanPalette.surface,
+            shape: _shape,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(22, 22, 22, 20),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const Text(LayoutNameText.title, style: CleanText.title),
+                    const SizedBox(height: 14),
+                    _buildField(compact: false),
+                    const SizedBox(height: CleanSpace.md),
+                    _buildButtons(),
+                  ],
                 ),
               ),
             ),
