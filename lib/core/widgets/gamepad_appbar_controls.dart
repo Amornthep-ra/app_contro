@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'gamepad_control_toolbar.dart';
 
@@ -5,132 +7,227 @@ import 'app_back_button.dart';
 import 'gamepad_app_bar.dart';
 import '../ui/app_assets.dart';
 import '../ui/clean_palette.dart';
+import '../ui/clean_tokens.dart';
 
 Color _opacity(Color color, double opacity) =>
     color.withAlpha((opacity * 255).round());
 
 OverlayEntry? _activeGamepadTopNotice;
 
-enum GamepadNoticeStyle { ble, warning, error, success }
+/// What a control-page notice is about:
+/// - [info]: what to do next ("Tap Start to drive."), ink ▶;
+/// - [ble]: a Bluetooth step ("Tap Stop first, then open Bluetooth."), ink;
+/// - [warning]: the layout editor refused a move, amber;
+/// - [error]: Start could not run (no robot, Bluetooth off…), red;
+/// - [success]: something worked, green.
+enum GamepadNoticeStyle { info, ble, warning, error, success }
 
-class _GamepadNoticePalette {
-  const _GamepadNoticePalette({
-    required this.icon,
-    required this.iconColor,
-    required this.gradient,
-    required this.border,
-  });
+(IconData, Color) _noticeIcon(GamepadNoticeStyle style) => switch (style) {
+  GamepadNoticeStyle.info => (Icons.play_arrow_rounded, CleanPalette.ink),
+  GamepadNoticeStyle.ble => (Icons.bluetooth_rounded, CleanPalette.ink),
+  GamepadNoticeStyle.warning => (
+    Icons.warning_amber_rounded,
+    CleanPalette.warning,
+  ),
+  GamepadNoticeStyle.error => (
+    Icons.error_outline_rounded,
+    CleanPalette.danger,
+  ),
+  GamepadNoticeStyle.success => (
+    Icons.check_circle_outline_rounded,
+    CleanPalette.success,
+  ),
+};
 
-  final IconData icon;
-  final Color iconColor;
-  final List<Color> gradient;
-  final Color border;
-}
+/// How long a notice stays when the caller does not say: 3 s, or 5 s for a
+/// message long enough to wrap, so it can be read to the end.
+@visibleForTesting
+Duration gamepadNoticeDuration(String message) => message.length > 48
+    ? const Duration(seconds: 5)
+    : const Duration(seconds: 3);
 
-_GamepadNoticePalette _noticePalette(GamepadNoticeStyle style) {
-  switch (style) {
-    case GamepadNoticeStyle.ble:
-      return const _GamepadNoticePalette(
-        icon: Icons.bluetooth_disabled_rounded,
-        iconColor: Color(0xFF7256B6),
-        gradient: [Color(0xFFFFFCFF), Color(0xFFF0E9FF)],
-        border: Color(0xFFB79DFF),
-      );
-    case GamepadNoticeStyle.warning:
-      return const _GamepadNoticePalette(
-        icon: Icons.warning_amber_rounded,
-        iconColor: Color(0xFFD97706),
-        gradient: [Color(0xFFFFFCFF), Color(0xFFFFE8D2)],
-        border: Color(0xFFFFB56B),
-      );
-    case GamepadNoticeStyle.error:
-      return const _GamepadNoticePalette(
-        icon: Icons.error_outline_rounded,
-        iconColor: Color(0xFFF05264),
-        gradient: [Color(0xFFFFFBFC), Color(0xFFFFE4E8)],
-        border: Color(0xFFF7A0AB),
-      );
-    case GamepadNoticeStyle.success:
-      return const _GamepadNoticePalette(
-        icon: Icons.check_circle_outline_rounded,
-        iconColor: Color(0xFF20A878),
-        gradient: [Color(0xFFFBFFFD), Color(0xFFDDF9EE)],
-        border: Color(0xFF78D8B2),
-      );
+/// Bottom of the page's control toolbar (one or two rows of controls; it
+/// can reach below the app bar's own box), else of its app bar, in global
+/// coordinates; null when [context] has neither below it.
+double? _toolbarBottom(BuildContext context) {
+  double? bottomOf(Element element) {
+    final box = element.findRenderObject();
+    if (box is RenderBox && box.hasSize && box.attached) {
+      return box.localToGlobal(Offset(0, box.size.height)).dy;
+    }
+    return null;
   }
+
+  double? rows;
+  double? appBar;
+  void visit(Element element) {
+    if (rows != null) return;
+    final widget = element.widget;
+    if (widget is GamepadControlRows) {
+      rows = bottomOf(element);
+      return;
+    }
+    if (appBar == null && widget is PreferredSizeWidget && widget is! TabBar) {
+      appBar = bottomOf(element);
+    }
+    element.visitChildren(visit);
+  }
+
+  if (context is Element) context.visitChildren(visit);
+  return rows ?? appBar;
 }
 
+/// Shows [message] in a white card just under the control toolbar, over
+/// the pad. It never takes touches, replaces the notice already showing,
+/// and leaves after [duration] (default: [gamepadNoticeDuration]).
 void showGamepadTopNotice(
   BuildContext context, {
   required String message,
-  Duration duration = const Duration(seconds: 3),
+  Duration? duration,
   GamepadNoticeStyle style = GamepadNoticeStyle.warning,
 }) {
   final overlay = Overlay.of(context, rootOverlay: true);
-  final palette = _noticePalette(style);
+  final media = MediaQuery.of(context);
+  // 8 px under the toolbar, wherever it ends (it wraps to two rows on
+  // narrow screens); 60 px below the safe area when there is no toolbar.
+  final top =
+      (_toolbarBottom(context) ?? media.padding.top + 52) + CleanSpace.sm;
   _activeGamepadTopNotice?.remove();
   late final OverlayEntry entry;
-
   entry = OverlayEntry(
-    builder: (overlayContext) => IgnorePointer(
-      child: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 60, 16, 0),
-          child: Align(
-            alignment: Alignment.topCenter,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
-              child: Material(
-                color: Colors.transparent,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: palette.gradient,
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                    ),
-                    borderRadius: BorderRadius.circular(18),
-                    border: Border.all(
-                      color: palette.border.withAlpha(190),
-                      width: 1.25,
-                    ),
-                    boxShadow: [
-                      const BoxShadow(
-                        color: Color(0x40A860B8),
-                        blurRadius: 18,
-                        offset: Offset(0, 7),
-                      ),
-                      BoxShadow(
-                        color: palette.border.withAlpha(38),
-                        blurRadius: 8,
-                        spreadRadius: 1,
-                      ),
-                    ],
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 11,
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(palette.icon, color: palette.iconColor, size: 20),
-                        const SizedBox(width: 9),
-                        Flexible(
-                          child: Text(
-                            message,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: Color(0xFF261B39),
-                              fontSize: 14,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: 0,
-                            ),
-                          ),
+    builder: (_) => _GamepadNotice(
+      top: top,
+      message: message,
+      style: style,
+      duration: duration ?? gamepadNoticeDuration(message),
+      animate: !(media.disableAnimations),
+      onDone: () {
+        if (!identical(_activeGamepadTopNotice, entry)) return;
+        entry.remove();
+        _activeGamepadTopNotice = null;
+      },
+    ),
+  );
+  _activeGamepadTopNotice = entry;
+  overlay.insert(entry);
+}
+
+class _GamepadNotice extends StatefulWidget {
+  const _GamepadNotice({
+    required this.top,
+    required this.message,
+    required this.style,
+    required this.duration,
+    required this.animate,
+    required this.onDone,
+  });
+
+  final double top;
+  final String message;
+  final GamepadNoticeStyle style;
+  final Duration duration;
+  final bool animate;
+  final VoidCallback onDone;
+
+  @override
+  State<_GamepadNotice> createState() => _GamepadNoticeState();
+}
+
+class _GamepadNoticeState extends State<_GamepadNotice>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _show = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 200),
+    value: widget.animate ? 0 : 1,
+  );
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.animate) _show.forward();
+    _timer = Timer(widget.duration, () async {
+      if (!mounted) return;
+      if (widget.animate) await _show.reverse();
+      widget.onDone();
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _show.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final (icon, tone) = _noticeIcon(widget.style);
+    final curved = CurvedAnimation(parent: _show, curve: Curves.easeOutCubic);
+    return Positioned(
+      top: widget.top,
+      left: CleanSpace.lg,
+      right: CleanSpace.lg,
+      child: IgnorePointer(
+        child: FadeTransition(
+          opacity: curved,
+          child: SlideTransition(
+            position: Tween<Offset>(
+              begin: const Offset(0, -0.25),
+              end: Offset.zero,
+            ).animate(curved),
+            child: Align(
+              alignment: Alignment.topCenter,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 440),
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: DecoratedBox(
+                    key: const ValueKey('gamepad-notice'),
+                    // White card, hairline, and a soft shadow outside it so
+                    // it reads apart from the pad buttons behind it.
+                    decoration: BoxDecoration(
+                      color: CleanPalette.surface,
+                      borderRadius: BorderRadius.circular(CleanRadius.md),
+                      border: Border.all(color: CleanPalette.border),
+                      boxShadow: [
+                        BoxShadow(
+                          color: CleanPalette.ink.withValues(alpha: .10),
+                          blurRadius: 16,
+                          offset: const Offset(0, 6),
                         ),
                       ],
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(10, 10, 16, 10),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: 32,
+                            height: 32,
+                            decoration: BoxDecoration(
+                              color: tone.withValues(alpha: .10),
+                              shape: BoxShape.circle,
+                            ),
+                            child: Icon(icon, color: tone, size: 19),
+                          ),
+                          const SizedBox(width: 10),
+                          Flexible(
+                            child: Text(
+                              widget.message,
+                              maxLines: 3,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: CleanPalette.ink,
+                                fontSize: 14,
+                                height: 1.3,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -139,16 +236,8 @@ void showGamepadTopNotice(
           ),
         ),
       ),
-    ),
-  );
-
-  _activeGamepadTopNotice = entry;
-  overlay.insert(entry);
-  Future<void>.delayed(duration).then((_) {
-    if (!identical(_activeGamepadTopNotice, entry)) return;
-    entry.remove();
-    _activeGamepadTopNotice = null;
-  });
+    );
+  }
 }
 
 class GamepadGlassTopPill extends StatelessWidget {
