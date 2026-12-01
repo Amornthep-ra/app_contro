@@ -16,6 +16,7 @@
 > **Pad ไม่มีที่ / คีย์บอร์ดบนหน้าเล่น (หัวข้อ 19):** หน้าเล่นไม่หดตามคีย์บอร์ดของ dialog แล้ว (pad อยู่ที่เดิม) · pad ที่สูง 0 px ไม่วาดปุ่ม แทนที่จะคำนวณได้ NaN · Joystick ยังมีจุด NaN/clamp เดิมตอน pad เตี้ยมาก (ยังไม่แก้) · test ผ่าน 650 ตัว
 > **วิธีทำงานตอนนี้:** ทำบน branch สั้นจาก `main` → commit → เจ้าของสั่ง "Merge, push, ลบ" → fast-forward เข้า `main`, push `origin main`, ลบ branch (PR #2 เป็นประวัติเก่า ดูหัวข้อ 0) · กฎทั้งหมดอยู่ใน `CLAUDE.md` ที่ root (ทุก session/subagent อ่านเอง) · subagent เลือก model ตามงาน: Sonnet 5.5 งานทั่วไป, Opus 5.5 review/ลงมือทำ, Fable 5.2 เฉพาะงานยากเสี่ยงสูง · ก่อนขอ merge ให้ subagent ใหม่ review diff ก่อน
 > **สำคัญ:** `main` ยังไม่มี 27 commits สุดท้ายของ PR #2 (LineSonic Lavender, ระยะปุ่ม 4dp, editor leftovers, backend fix 2 ข้อ) — เจ้าของเลือกว่า LineSonic จะทำใหม่เป็น clean ภายหลัง ส่วนที่เหลือยังไม่ได้ port (ดูหัวข้อ 0)
+> **ปุ่มบน pad และจอยแบบ clean (หัวข้อ 21):** ปุ่ม 4/8 BTN และ △○✕□ ของ Joystick เป็นปุ่มกลมสีกรมท่าวาดด้วยโค้ด (ไม่ใช้รูปแมวแล้ว) กดแล้วเป็นสีน้ำเงิน · จอยฐานเทา knob สีกรมท่า ค่า X/Y เหมือนเดิม · ลบรูป PNG แมว 8 รูป (8.1 MB) · test ผ่าน 674 ตัว
 > **กฎจากเจ้าของ:** ห้ามแก้อะไรที่กระทบ Arduino Library (ดูหัวข้อ 0)
 
 ---
@@ -27,7 +28,7 @@
 | Working branch | **`main`** (= `origin/main`, `99cb5cc` on 2026-12-01). Work on a short branch from `main`, commit, then on the owner's "Merge, push, ลบ": fast-forward into `main`, `git push origin main`, delete the branch. The short branch is never pushed. |
 | Rules file | `CLAUDE.md` at the repo root: every session and subagent loads it (owner rules, workflow, line endings, which model to use for subagents). Keep it short; details stay in this handoff. |
 | Skills | pstack (Lauren Tan's skills) is installed on the owner's PC since 2026-12-01; here its skills run only when the owner types them. See "pstack skills" in section 1. |
-| Tests | `flutter test` → 658 passing (12 skipped); `flutter analyze lib test` → no issues |
+| Tests | `flutter test` → 674 passing (12 skipped); `flutter analyze lib test` → no issues |
 | Flutter used | Owner's PC: 3.44.0 stable at `C:/flutter` (since section 11 work); cloud sessions used 3.47.9. `pubspec.lock` needs Flutter ≥ 3.44 |
 | PR #2 | Still open (`claude/admiring-tesla-o410lj` → `release/2.1.0-android`), history only: `main` already has its work up to `a2d6d12`; its last 27 commits are being ported or skipped one by one ("State on `main`" below). Do not push new work there. |
 | Old branches | `claude/home-lavender-glass`, `claude/quirky-albattani-uads8u`, `claude/clever-johnson-5fxeqr`: old copies, do not use. |
@@ -127,7 +128,7 @@ Write a temporary widget test (e.g. `test/zz_preview_test.dart`, **never commit 
 ### Testing gotchas found
 - The default test font is much wider than real fonts. Layout-fit tests (toolbar rows) must load Roboto (see `test/control_start_stop_test.dart`).
 - A `Completer` created in `setUp` completes outside the fake-async zone; create it inside the test body.
-- **Precache images before measuring or tapping controls.** Pad buttons size themselves from their images; until decoded under `flutter_test` they are 0×0, so they are not hit-testable and rects are wrong. (This was the cause of the old "8 BTN edit-mode items are not hit-testable" note; it is not an app bug.) `test/gamepad_edit_layout_test.dart` shows the `runAsync(() => precacheImage(...))` pattern.
+- **Pad buttons are vector since section 21**, so no precaching is needed before tapping them. History: pad buttons used to size themselves from their images; until decoded under `flutter_test` they are 0×0, so they are not hit-testable and rects are wrong. (This was the cause of the old "8 BTN edit-mode items are not hit-testable" note; it is not an app bug.) `test/gamepad_edit_layout_test.dart` shows the `runAsync(() => precacheImage(...))` pattern.
 - Taps that call `gamepadBuzz()` need a mock for the `vibration` method channel, or the test fails with `MissingPluginException`.
 - Opening the layout editor in a test: tap the `Settings` tooltip, then the `Edit layout` text.
 - The BLE status sheet can be rendered with a fake `BleConnectionCoordinator` (`enableBlePlatformBindings: false`, `debugEmitForTesting(state)`) and an injected badge `presentationState`, see `test/ble_sheet_ui_test.dart`. It has busy spinners while scanning/connecting, so step with `pump(Duration)` instead of `pumpAndSettle`. With `securityState: pairingRequired` and connected, the sheet closes itself for the automatic pairing prompt unless `coordinator.markPairingPromptPresented()` was called first.
@@ -513,3 +514,20 @@ Owner approved "ตามที่แนะนำ" (A–C plus D). Commits `cef6
   - Not fixed (pre-existing, waits for the owner): size − / + and pinch still call `clamp(min, max)` with min > max on a short pad: Joystick `_adjustSelectedSize` and pinch when the pad's shorter side is under about 133 px (sticks) or 121 px (face buttons), 4 / 8 BTN size − / + and pinch when the pad unit is under 60 px. Found by reading the code, not yet run.
   - Not fixed (low risk): the Joystick pad with no room now unmounts its controls like 4 / 8 BTN; a stick or face button held at that moment is not released (no `onPanEnd` / release on dispose). A guard would be `resetInputState()` when the pad first goes empty.
 - Not yet verified on a real device.
+
+---
+
+## 21. Pad buttons and joysticks (clean style) — DONE
+
+Owner approved "ตามที่แนะนำ" (D1 direction B "ink key", D2 disc 86 % of the box, D3 accent while held, D4 no dark mode now, D5 delete the cat PNGs, D6 no rim chevrons) and asked again to delete the PNGs. Branch `pad-style-clean`: `bbdad69` (face), `15ab4f2` (4 / 8 BTN), `6b3e717` (Joystick face buttons), `0de1eed` (sticks), `2bc2499` (PNGs deleted).
+
+- Before (rendered 914×411 and 640×360, text ×1 / ×2, drive and Edit): 8 dark neon "cat" PNGs (1024 px, 8.1 MB) in 8 glow colours; the visible disc was ~72 % of the touch box and off-centre (ears, tail), e.g. 8 BTN at 640×360 text ×2: 48 dp box, ~35 dp disc, ~14 dp arrow; pressed = 20 % brighter + coloured glow that hardly showed on the canvas; locked = muddy grey-brown; sticks were vector but Lavender (violet / pink rims), so the Joystick page mixed two styles.
+- Now:
+  - `lib/core/ui/pad_button_face.dart`: `PadGlyph` (↑ ↓ ← → △ ○ ✕ □), `PadButtonFace` / `PadButtonPainter` (ink disc with a slight top light and a soft shadow, white symbol, stroke 7.5 % of the box; held = accent `#2F6BFF`, no shadow), `kPadButtonDiscFraction` 0.86, `kPadButtonPressedScale` 0.96, `PadControlColors` (every pad / stick colour in one place for a later dark set).
+  - 4 / 8 BTN: `GamepadPadHoldButton` (was `GamepadImageHoldButton`) and the editor's `_EditableButton` draw the face; `GamepadButtonSpec` has a `glyph` instead of an asset path. Joystick: `_JoyPressHoldButton` (was `_JoyImagePressHoldButton`) and `_EditableButtonItem` likewise. The Buttons sheet tiles (`GamepadControlChoice.glyph`) show the same face; the sheet itself is still Lavender.
+  - Sticks (`joystick_view.dart`): grey well base with a hairline, lighter travel area, cross guides (an axis-locked stick shows its axis line), ink knob that turns the accent while dragged (`JoystickView.knobKey`); Y- / Y+ / X- / X+ chips grey with inkSoft text (5.2:1). `JoystickTheme` keeps only the geometry (size 200, knob 60); the unused knob / base image options are gone.
+  - Contrast: disc edge vs canvas 16.9:1, symbol 18.2:1, white on accent 4.5:1.
+- Unchanged: send values, button IDs and names, packets, axes (Y- up), the △ ○ ✕ □ symbols, CMD / DRV / TRN / X / Y text, touch boxes and hit-testing (`CircularHoldDetector`), saved layouts, haptics, the locked look (`ControlInputGate`), the editor's selection ring on the touch box (now 3–7 dp outside the disc).
+- Tests: `pad_button_face_test.dart` (colours idle / held, 86 % disc, every symbol, 48 dp and 0 size), `joystick_values_kept_test.dart` (X / Y for 7 drags × 4 sizes × 3 axis locks follow the old maths; passes on the old and the new code), `hold_button_reset_test.dart` uses `kPadButtonPressedScale`, `joystick_send_test.dart` finds the knob by key; image precaching removed from five tests. Renders: `build/pad_style/before`, `after` (not committed).
+- Seen in the renders, not changed (layout, pre-existing): at 914×411 the Joystick editor's default △ sits under the tip card's right end; at 640×360 text ×2 the right stick's X+ chip is under ○. The bigger disc makes these easier to see.
+- Not yet verified on a real device (sunlight, feel of the held colour, Android text scale).
