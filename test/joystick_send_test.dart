@@ -157,12 +157,7 @@ void main() {
     // The knob went back to the centre of the base.
     final knob = find.descendant(
       of: find.byType(JoystickView),
-      matching: find.byWidgetPredicate(
-        (w) =>
-            w is DecoratedBox &&
-            w.decoration is BoxDecoration &&
-            (w.decoration as BoxDecoration).gradient is RadialGradient,
-      ),
+      matching: find.byKey(JoystickView.knobKey),
     );
     expect(
       (tester.getCenter(knob.first) - stick.center).distance,

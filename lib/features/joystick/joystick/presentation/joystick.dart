@@ -18,7 +18,6 @@ import '../widgets/joystick_widget.dart';
 import '../joystick_view.dart';
 import '../../../../core/widgets/connection_status_badge.dart';
 import '../../../../core/utils/orientation_utils.dart';
-import '../joystick_theme.dart';
 import '../../../../core/ble/joystick_packet.dart';
 import '../../../../core/ble/control_timing.dart';
 import '../../../../core/ui/pad_button_face.dart';
@@ -1637,12 +1636,6 @@ class _JoystickPageState extends State<JoystickPage>
         controller: _controller,
         isLeft: isLeft,
         axisLock: axisLock,
-        baseImage: isLeft
-            ? joystickTheme.leftBaseImage
-            : joystickTheme.rightBaseImage,
-        knobImage: isLeft
-            ? joystickTheme.leftKnobImage
-            : joystickTheme.rightKnobImage,
         resetSignal: _inputResetSignal,
         onChanged: (x, y) {
           if (editMode) return;
