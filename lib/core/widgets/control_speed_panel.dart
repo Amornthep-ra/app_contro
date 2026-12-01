@@ -11,7 +11,7 @@ import '../ui/control_speed.dart';
 ///
 /// Lo / Med / Hi set Drive and Turn to 25 / 50 / 100 in one tap (the page
 /// closes the panel then, see [onLevelPicked]); the sliders and the
-/// −/+ steps (5 at a time) fine-tune. − / + are left out on narrow screens
+/// −/+ steps (1 at a time) fine-tune. − / + are left out on narrow screens
 /// ([showSteppers]) so the panel stays one row. Every control has a 48 px
 /// target.
 class ControlSpeedPanel extends StatelessWidget {
@@ -29,7 +29,7 @@ class ControlSpeedPanel extends StatelessWidget {
   static const double widthWithSteppers = 734;
   static const double widthWithoutSteppers = 582;
   static const double height = 64;
-  static const double step = 5;
+  static const double step = 1;
 
   /// Width for a screen [available] wide: − / + only when they fit.
   static ({double width, bool steppers}) sizeFor(double available) =>

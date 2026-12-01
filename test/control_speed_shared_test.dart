@@ -180,15 +180,15 @@ void main() {
       await tester.pumpAndSettle();
       await openPanel(tester);
 
-      await tester.tap(find.byTooltip('Drive +5'));
+      await tester.tap(find.byTooltip('Drive +1'));
       await tester.pumpAndSettle();
       expect(find.byType(ControlSpeedPanel), findsOneWidget);
-      expect(valueOf(tester, 'Drive'), '55');
-      expect(sent.last.$1.lx, closeTo(.55, .001));
+      expect(valueOf(tester, 'Drive'), '51');
+      expect(sent.last.$1.lx, closeTo(.51, .001));
       expect(sent.last.$1.rx, closeTo(.5, .001));
       // Custom speed: the toolbar shows Drive.
       expect(
-        find.descendant(of: speedButton(), matching: find.text('Speed · 55')),
+        find.descendant(of: speedButton(), matching: find.text('Speed · 51')),
         findsOneWidget,
       );
 
@@ -268,7 +268,7 @@ void main() {
       expect(panel.left, greaterThanOrEqualTo(0));
       expect(panel.right, lessThanOrEqualTo(size.width));
       expect(
-        find.byTooltip('Drive +5'),
+        find.byTooltip('Drive +1'),
         steppers ? findsOneWidget : findsNothing,
       );
       for (final label in ['Lo', 'Med', 'Hi']) {
@@ -283,7 +283,7 @@ void main() {
         );
       }
       if (steppers) {
-        expect(tester.getSize(find.byTooltip('Drive +5')), const Size(48, 48));
+        expect(tester.getSize(find.byTooltip('Drive +1')), const Size(48, 48));
       }
       expect(tester.takeException(), isNull);
       await unmount(tester);
