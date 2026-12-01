@@ -75,7 +75,7 @@
 ### Suggested next steps
 0. Owner device test of section 11 (Home → Scan devices → connect → back to Home; Manage connection; the sheet on all controller pages and LineSonic, portrait and landscape).
 0. Port the PR #2 leftovers above: spacing, then editor (backend done).
-0. Move the next pages to the clean style with the shared widgets: Controller chrome (toolbar, speed panel, Settings, Buttons sheet), LineSonic, Pair dialog; then delete `lavender_glass.dart` once nothing imports it.
+0. Move the next pages to the clean style with the shared widgets: Controller chrome (toolbar, speed panel, Settings, Buttons sheet), LineSonic (PIN dialog done, section 12); then delete `lavender_glass.dart` once nothing imports it.
 1. **Owner re-test on the phone** of section 9 and the BLE status sheet (section 7), Android and iOS (the iOS sheet path uses `showCupertinoModalPopup`). The owner has a device checklist artifact (65 checks, copyable report).
 2. Owner re-test of section 10 on the phone (Buttons sheet on all modes, selecting/moving Joystick buttons, Settings → other mode → Edit layout).
 3. **Layout editor leftovers** the owner did not pick yet (section 6, "Layout editor — not done"): group the edit toolbar, 12 px top edge, even 4 BTN default spacing.
@@ -319,4 +319,17 @@ Owner approved the plan "ตามที่แนะนำ" (round sizes to the 
 
 ### Not yet verified on a real device
 All of section 11: the scan-on-open flow with the Bluetooth-off dialog, auto return after PIN, the sheet in landscape on the owner's phone, iOS.
+
+---
+
+## 12. PIN dialog (`lib/core/widgets/pairing_code_dialog.dart`) — DONE (clean style)
+
+Owner approved "ตามที่แนะนำ" (example hint "e.g. PBROBOT1", shorter errors). Commit `a61a781`.
+
+- Before: Lavender (pink `#F8EEFF`, violet gradient icon and buttons, black 54 % barrier); `AlertDialog` sized to its text, 280 px on a 411 px phone (240 px field) but 371 px with the "saved PIN no longer works" line; "PIN" three times; checking showed only a spinner on a grey button.
+- Now: white surface, hairline, 24 px corners, barrier ink 40 %; key well, "Enter PIN", hint line centred; fixed `PairingCodeDialog.maxWidth` 360 px (24 px inset); field without label, hint "e.g. PBROBOT1", text 20 px spaced 2 px, helper + 0/16 counter; `CleanSecondaryButton` Cancel and `CleanPrimaryButton` Pair, 48 px, equal width; Pair busy "Checking…" (Cancel locked); errors "Wrong PIN. Try again.", "Your robot did not answer. Try again.", "Paired, but the PIN was not saved. Try again.".
+- The landscape-keyboard one-row layout (below 300 px available height) is kept, restyled: `[field | Cancel 108 | Pair 132]`, hint "Enter PIN".
+- Unchanged: PIN rules (8–16 letters/numbers, case-insensitive), hashing, `barrierDismissible: false`, Back blocked while checking, the field keeping focus across layouts, pairing/cancel logic.
+- Tests: `test/pairing_code_dialog_test.dart` (+3: one width, 48 px equal buttons, Checking…).
+- Not yet verified on a real device (keyboard on Android/iOS, landscape).
 
