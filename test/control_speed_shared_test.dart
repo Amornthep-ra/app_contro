@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pb_controller/core/ble/ble_manager.dart';
@@ -199,6 +200,17 @@ void main() {
       await tester.pumpAndSettle();
       expect(valueOf(tester, 'Turn'), '100');
       expect(sent.last.$1.rx, closeTo(1, .001));
+      await unmount(tester);
+    });
+  }
+
+  for (final page in _pages.entries) {
+    testWidgets('${page.key}: "Speed · Med" stays on one line', (tester) async {
+      await mount(tester, page.value);
+      final label = tester.renderObject<RenderParagraph>(
+        find.descendant(of: speedButton(), matching: find.text('Speed · Med')),
+      );
+      expect(label.size.height, lessThan(20));
       await unmount(tester);
     });
   }

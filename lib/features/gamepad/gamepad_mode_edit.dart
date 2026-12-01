@@ -1077,7 +1077,8 @@ class _GamepadModeEditState extends State<GamepadModeEdit>
     final playLayout = GamepadControlLayout.measure(context, [
       '',
       '@start',
-      '@speed:Speed',
+      // Measured with the widest label, so the slot never changes size.
+      '@speed:Speed · Med',
       'CMD = 255 | DRV = 100% | TRN = 100%',
       '@ble',
       '',
