@@ -27,7 +27,7 @@
 | Working branch | **`main`** (= `origin/main`, `99cb5cc` on 2026-12-01). Work on a short branch from `main`, commit, then on the owner's "Merge, push, ลบ": fast-forward into `main`, `git push origin main`, delete the branch. The short branch is never pushed. |
 | Rules file | `CLAUDE.md` at the repo root: every session and subagent loads it (owner rules, workflow, line endings, which model to use for subagents). Keep it short; details stay in this handoff. |
 | Skills | pstack (Lauren Tan's skills) is installed on the owner's PC since 2026-12-01; here its skills run only when the owner types them. See "pstack skills" in section 1. |
-| Tests | `flutter test` → 650 passing (12 skipped); `flutter analyze lib test` → no issues |
+| Tests | `flutter test` → 658 passing (12 skipped); `flutter analyze lib test` → no issues |
 | Flutter used | Owner's PC: 3.44.0 stable at `C:/flutter` (since section 11 work); cloud sessions used 3.47.9. `pubspec.lock` needs Flutter ≥ 3.44 |
 | PR #2 | Still open (`claude/admiring-tesla-o410lj` → `release/2.1.0-android`), history only: `main` already has its work up to `a2d6d12`; its last 27 commits are being ported or skipped one by one ("State on `main`" below). Do not push new work there. |
 | Old branches | `claude/home-lavender-glass`, `claude/quirky-albattani-uads8u`, `claude/clever-johnson-5fxeqr`: old copies, do not use. |
@@ -486,8 +486,30 @@ Owner approved "ตามที่แนะนำ" (A: guard the size maths, B: 
 - Unchanged: BLE packets, button IDs, telemetry, saved layouts. Renders without a keyboard are pixel-identical before/after (`build/pad_nan/before`, `after`, not committed).
 - Tests: `control_short_pad_test.dart` (4 BTN / 8 BTN / Joystick at a 0 px pad: no exception, no NaN box, buttons back inside the pad when there is room; pad keeps its rect under a 200 px keyboard; 4 BTN / 8 BTN default layouts finite at 640×0, 0×360, 0×0).
 - Found by the Opus branch review, not fixed (pre-existing):
-  - Joystick edit mode on a pad under about 32 px (`joystick.dart` `_EditableJoystick` / `_EditableButtonItem`): `.clamp(min, max)` with max < min throws `ArgumentError` (seen with 640×120, text ×2, then Edit).
-  - Joystick face buttons on a 0 px pad: `buildDualClusterDefaultLayout` (`gamepad_edit_shared.dart`) and `_fitToPanel` (`joystick.dart`) give NaN; hidden in drive mode, but Edit or applying a saved layout at 0 px could store NaN and `jsonEncode` would then fail to save.
-  - 4 BTN / 8 BTN drag in edit mode on a pad under about 16 px: `cx.clamp` / `cy.clamp` with max < min throws.
+  - The editor on a very short pad (Joystick under 32 px, NaN on a 0 px Joystick pad, 4 / 8 BTN drag under 16 px): fixed in section 20.
   - A button held when the pad drops to 0 px is unmounted without a release (same as any unmount; now only on a window resize).
+- Not yet verified on a real device.
+
+---
+
+## 20. Layout editor on a pad too short for a control — DONE
+
+Owner approved "ตามที่แนะนำ" (A–C plus D). Commits `cef6558` (A), `b97b138` (B), `345ed38` (D), `fd6feee` and `67ba379` (tests).
+
+- Before (review with a temporary harness, 640 px wide window):
+  - Joystick Edit threw `ArgumentError` whenever the editor's pad was under 32 px: text ×1 with a window of 84 px or less (pad 0–28 px), text ×2 with 164 px or less (pad 0–30 px). Cause: the control's diameter is capped at `max(0, h − 32)`, so `clamp(16 + half, h − 16 − half)` had max < min.
+  - Joystick with the face buttons on, Edit on a 0 px pad: `buildDualClusterDefaultLayout` and `_fitToPanel` divided by 0, NaN went into the layout, and the next save failed in `jsonEncode` (nothing saved). The pad still showed finite spots, so nothing looked wrong.
+  - 4 / 8 BTN: a button on a pad under 16 px is 0×0, so a drag cannot start there; a drag that goes on while the pad shrinks to 10 px threw `ArgumentError` (`safeEdgePad` 12: min 4, max h − 12).
+  - Joystick Edit on a 14 px pad stored all four face buttons on one spot (0.72, 0.5); they stayed stacked after the window grew.
+- Now:
+  - A: `GamepadEditMetrics.clampCentre(value, min, max)` gives the middle when max < min (what `fitLayout` already did). Used by the Joystick editor's build and drag (`_EditableJoystick`, `_EditableButtonItem`) and the 4 / 8 BTN drag.
+  - B: the face buttons' default layout uses 0.5 for a zero side and a 0.40 size when the pad unit is 0; the Joystick size mapping skips 0 / 0; `_fitToPanel` returns the layout unchanged for an empty pad; the Joystick pad with no room keeps its `ControlInputGate` but draws no controls and keeps the last real `_panelSize` (as the 4 / 8 BTN pads do since section 19).
+  - D: Joystick Edit writes the fitted spots back into the layout only when the pad's shorter side is at least 80 px (16 + 48 + 16: one pressable control inside the editor margin). Below that the saved layout stays and only what is drawn is fitted.
+- On a 30 px editor pad (640×164, text ×2) the editor now opens without an error; the sticks are 0 px and only their small "Y-" labels show (before: the red error screen).
+- Unchanged: BLE packets, button IDs, axes, telemetry, saved layout format. Renders at 914×411 (Joystick, 4 BTN, 8 BTN, drive and Edit), 640×360 Joystick Edit and 640×360 text ×2 are pixel-identical before/after (`build/short_pad/before`, `after`, not committed).
+- Tests (`control_short_pad_test.dart`): `clampCentre`; face-button default layout finite at 640×0, 0×360, 0×0; Joystick Edit with the editor's pad 0 / 14 / 30 / 86 px, then room again: no exception, no NaN box, no two face buttons overlapping, finite saved JSON after a drag and Done; 4 / 8 BTN drag while the pad shrinks to 10 px. All fail on the old code.
+- Branch review (fresh Opus subagent): the fixes hold; no inverted clamp or division by a zero side is left on the build, drag, fit, default-layout or preset paths. It also raised:
+  - The 80 px threshold might still let face buttons stack on an 80–87 px pad. Measured: not so. Edit at every Joystick pad height from 0 to 184 px (text ×1 and ×2), then room again, leaves at least 8.7 px between face buttons, so 80 px stays.
+  - Not fixed (pre-existing, waits for the owner): size − / + and pinch still call `clamp(min, max)` with min > max on a short pad: Joystick `_adjustSelectedSize` and pinch when the pad's shorter side is under about 133 px (sticks) or 121 px (face buttons), 4 / 8 BTN size − / + and pinch when the pad unit is under 60 px. Found by reading the code, not yet run.
+  - Not fixed (low risk): the Joystick pad with no room now unmounts its controls like 4 / 8 BTN; a stick or face button held at that moment is not released (no `onPanEnd` / release on dispose). A guard would be `resetInputState()` when the pad first goes empty.
 - Not yet verified on a real device.
