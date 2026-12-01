@@ -1288,16 +1288,18 @@ class _JoystickPageState extends State<JoystickPage>
     required double actionGap,
   }) {
     return [
-      ConnectionStatusBadge(
-        autoPromptPairing: !editMode,
-        pairingPromptEnabled: !editMode,
-        appBarMetrics: appBarMetrics,
-        iconAsset: AppAssets.controlBle,
-        subdued: true,
-        onManagementBlocked: () => showGamepadTopNotice(
-          context,
-          message: 'Tap Stop first, then open Bluetooth.',
-          style: GamepadNoticeStyle.ble,
+      withBluetoothAttention(
+        ConnectionStatusBadge(
+          autoPromptPairing: !editMode,
+          pairingPromptEnabled: !editMode,
+          appBarMetrics: appBarMetrics,
+          iconAsset: AppAssets.controlBle,
+          subdued: true,
+          onManagementBlocked: () => showGamepadTopNotice(
+            context,
+            message: 'Tap Stop first, then open Bluetooth.',
+            style: GamepadNoticeStyle.ble,
+          ),
         ),
       ),
       GamepadAppBarActionGroup(

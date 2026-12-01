@@ -1005,15 +1005,17 @@ class _GamepadPageState extends State<GamepadPage>
                     ),
               bleBadge: editMode
                   ? null
-                  : ConnectionStatusBadge(
-                      autoPromptPairing: true,
-                      appBarMetrics: appBarMetrics,
-                      iconAsset: AppAssets.controlBle,
-                      subdued: true,
-                      onManagementBlocked: () => showGamepadTopNotice(
-                        context,
-                        message: 'Tap Stop first, then open Bluetooth.',
-                        style: GamepadNoticeStyle.ble,
+                  : withBluetoothAttention(
+                      ConnectionStatusBadge(
+                        autoPromptPairing: true,
+                        appBarMetrics: appBarMetrics,
+                        iconAsset: AppAssets.controlBle,
+                        subdued: true,
+                        onManagementBlocked: () => showGamepadTopNotice(
+                          context,
+                          message: 'Tap Stop first, then open Bluetooth.',
+                          style: GamepadNoticeStyle.ble,
+                        ),
                       ),
                     ),
               actionsBuilder: editMode

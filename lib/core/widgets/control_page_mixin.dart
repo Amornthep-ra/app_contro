@@ -6,6 +6,8 @@ import '../ble/ble_connection_coordinator.dart';
 import '../ble/ble_manager.dart';
 import '../ui/control_mode.dart';
 import '../ui/control_mode_preference.dart';
+import '../ui/clean_palette.dart';
+import 'control_attention_ring.dart';
 import 'control_start_stop.dart';
 import 'gamepad_appbar_controls.dart';
 import 'pairing_code_dialog.dart';
@@ -89,6 +91,10 @@ mixin ControlPageMixin<T extends StatefulWidget> on State<T> {
   void toggleEdit();
   Future<void> showPresetSheet();
 
+  /// Rings Start / the Bluetooth badge when a locked tap says to use it.
+  final startAttention = ControlAttentionSignal();
+  final bluetoothAttention = ControlAttentionSignal();
+
   bool get canStartControl =>
       !leavingControlPage && !startInProgress && !modeSwitchInProgress;
 
@@ -124,6 +130,8 @@ mixin ControlPageMixin<T extends StatefulWidget> on State<T> {
     BleManager.instance.controlSuspendedListenable.removeListener(
       handleControlSuspended,
     );
+    startAttention.dispose();
+    bluetoothAttention.dispose();
     unawaited(releaseControl());
   }
 
@@ -302,6 +310,7 @@ mixin ControlPageMixin<T extends StatefulWidget> on State<T> {
         message: 'Tap Start to drive.',
         style: GamepadNoticeStyle.info,
       );
+      startAttention.ping();
       return;
     }
     showGamepadTopNotice(
@@ -311,9 +320,25 @@ mixin ControlPageMixin<T extends StatefulWidget> on State<T> {
       ),
       style: GamepadNoticeStyle.ble,
     );
+    bluetoothAttention.ping();
   }
 
+  /// The toolbar's Bluetooth badge, ringed when a locked tap points at it.
+  Widget withBluetoothAttention(Widget badge) => ControlAttentionRing(
+    signal: bluetoothAttention,
+    color: CleanPalette.accent,
+    child: badge,
+  );
+
   Widget buildToolbarStartStop() {
+    return ControlAttentionRing(
+      signal: startAttention,
+      color: GamepadStartStopControlButton.startColor,
+      child: _buildStartStop(),
+    );
+  }
+
+  Widget _buildStartStop() {
     return ValueListenableBuilder<bool>(
       valueListenable: BleManager.instance.controlSuspendedListenable,
       builder: (context, suspended, _) => ControlStartStopButton(
