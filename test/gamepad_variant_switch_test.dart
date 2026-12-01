@@ -47,11 +47,6 @@ void main() {
       MaterialApp(onGenerateRoute: AppRoutes.onGenerateRoute, home: home),
     );
     await tester.pumpAndSettle();
-    // Pad buttons size themselves from their images; decode them first.
-    for (final element in find.byType(Image).evaluate().toList()) {
-      final image = (element.widget as Image).image;
-      await tester.runAsync(() => precacheImage(image, element));
-    }
     await tester.pumpAndSettle();
   }
 
@@ -63,10 +58,6 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.bySemanticsLabel('Back'));
     await tester.pumpAndSettle();
-    for (final element in find.byType(Image).evaluate().toList()) {
-      final image = (element.widget as Image).image;
-      await tester.runAsync(() => precacheImage(image, element));
-    }
     await tester.pumpAndSettle();
   }
 

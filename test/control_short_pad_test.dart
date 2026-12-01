@@ -228,12 +228,6 @@ void main() {
         ),
       );
       await tester.pump(const Duration(milliseconds: 300));
-      // Pad buttons are 0 x 0 (not touchable) until their images decode.
-      await tester.runAsync(() async {
-        for (final e in find.byType(Image).evaluate()) {
-          await precacheImage((e.widget as Image).image, e);
-        }
-      });
       await tester.pump();
       final state = tester.state(find.byType(GamepadPage)) as ControlPageMixin;
       state.toggleEdit();

@@ -309,11 +309,6 @@ void main() {
     tester,
   ) async {
     await mount(tester, const GamepadPage(variant: GamepadVariant.four));
-    // Pad buttons size themselves from their images; decode them first.
-    for (final element in find.byType(Image).evaluate().toList()) {
-      final image = (element.widget as Image).image;
-      await tester.runAsync(() => precacheImage(image, element));
-    }
     await tester.pumpAndSettle();
     expect(find.text('Tap Start to drive.'), findsNothing);
 

@@ -295,11 +295,6 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Edit layout'));
       await tester.pumpAndSettle();
-      // Controls size themselves from their images; decode them first.
-      for (final element in find.byType(Image).evaluate().toList()) {
-        final image = (element.widget as Image).image;
-        await tester.runAsync(() => precacheImage(image, element));
-      }
       await tester.pumpAndSettle();
     }
 
