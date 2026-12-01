@@ -21,7 +21,6 @@ import '../../../../core/utils/orientation_utils.dart';
 import '../joystick_theme.dart';
 import '../../../../core/ble/joystick_packet.dart';
 import '../../../../core/ble/control_timing.dart';
-import '../../../../core/ui/gamepad_assets.dart';
 import '../../../../core/ui/pad_button_face.dart';
 import '../../../../core/widgets/gamepad_controls_sheet.dart';
 import '../../../../core/ui/control_mode.dart';
@@ -1559,7 +1558,7 @@ class _JoystickPageState extends State<JoystickPage>
                                 _buildButton(
                                   id: kBtnTriangleId,
                                   label: 'Triangle',
-                                  asset: kGamepad8AssetTriangle,
+                                  glyph: PadGlyph.triangle,
                                   size: size,
                                   layout: effective[kBtnTriangleId]!,
                                   allLayouts: effective,
@@ -1571,7 +1570,7 @@ class _JoystickPageState extends State<JoystickPage>
                                 _buildButton(
                                   id: kBtnCrossId,
                                   label: 'Cross',
-                                  asset: kGamepad8AssetCross,
+                                  glyph: PadGlyph.cross,
                                   size: size,
                                   layout: effective[kBtnCrossId]!,
                                   allLayouts: effective,
@@ -1583,7 +1582,7 @@ class _JoystickPageState extends State<JoystickPage>
                                 _buildButton(
                                   id: kBtnSquareId,
                                   label: 'Square',
-                                  asset: kGamepad8AssetSquare,
+                                  glyph: PadGlyph.square,
                                   size: size,
                                   layout: effective[kBtnSquareId]!,
                                   allLayouts: effective,
@@ -1595,7 +1594,7 @@ class _JoystickPageState extends State<JoystickPage>
                                 _buildButton(
                                   id: kBtnCircleId,
                                   label: 'Circle',
-                                  asset: kGamepad8AssetCircle,
+                                  glyph: PadGlyph.circle,
                                   size: size,
                                   layout: effective[kBtnCircleId]!,
                                   allLayouts: effective,
@@ -1713,7 +1712,7 @@ class _JoystickPageState extends State<JoystickPage>
   Widget _buildButton({
     required String id,
     required String label,
-    required String asset,
+    required PadGlyph glyph,
     required Size size,
     required GamepadButtonLayout layout,
     required Map<String, GamepadButtonLayout> allLayouts,
@@ -1727,9 +1726,9 @@ class _JoystickPageState extends State<JoystickPage>
     final btnWidget = SizedBox(
       width: btnSize,
       height: btnSize,
-      child: _JoyImagePressHoldButton(
+      child: _JoyPressHoldButton(
         label: label,
-        asset: asset,
+        glyph: glyph,
         diameter: btnSize,
         resetSignal: _inputResetSignal,
         onPressChanged: (down) => _onButtonChanged(id, down),
@@ -1747,7 +1746,7 @@ class _JoystickPageState extends State<JoystickPage>
       selected: selected,
       dimmed: dimmed,
       locked: _lockedIds.contains(id),
-      asset: asset,
+      glyph: glyph,
       onSelect: () => _selectJoystick(id),
       onChanged: (next) {
         setState(() => _layout[id] = next);
@@ -1777,9 +1776,9 @@ class _JoystickPageState extends State<JoystickPage>
   }
 }
 
-class _JoyImagePressHoldButton extends StatefulWidget {
+class _JoyPressHoldButton extends StatefulWidget {
   final String label;
-  final String asset;
+  final PadGlyph glyph;
   final double diameter;
   final ValueChanged<bool>? onPressChanged;
 
@@ -1788,22 +1787,20 @@ class _JoyImagePressHoldButton extends StatefulWidget {
   /// finger on the button lifts (CircularHoldDetector reports no new
   /// press while one is held).
   final Listenable? resetSignal;
-  const _JoyImagePressHoldButton({
+  const _JoyPressHoldButton({
     required this.label,
-    required this.asset,
+    required this.glyph,
     this.diameter = 120,
     this.onPressChanged,
     this.resetSignal,
   });
   @override
-  State<_JoyImagePressHoldButton> createState() =>
-      _JoyImagePressHoldButtonState();
+  State<_JoyPressHoldButton> createState() =>
+      _JoyPressHoldButtonState();
 }
 
-class _JoyImagePressHoldButtonState extends State<_JoyImagePressHoldButton> {
+class _JoyPressHoldButtonState extends State<_JoyPressHoldButton> {
   bool _pressed = false;
-  Color _opacity(Color color, double opacity) =>
-      color.withAlpha((opacity * 255).round());
 
   @override
   void initState() {
@@ -1812,7 +1809,7 @@ class _JoyImagePressHoldButtonState extends State<_JoyImagePressHoldButton> {
   }
 
   @override
-  void didUpdateWidget(_JoyImagePressHoldButton oldWidget) {
+  void didUpdateWidget(_JoyPressHoldButton oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.resetSignal != widget.resetSignal) {
       oldWidget.resetSignal?.removeListener(_onInputReset);
@@ -1846,111 +1843,16 @@ class _JoyImagePressHoldButtonState extends State<_JoyImagePressHoldButton> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scale = _pressed ? 0.95 : 1.0;
-    final glowColor = _opacity(
-      theme.colorScheme.primary,
-      theme.brightness == Brightness.dark ? 0.65 : 0.45,
-    );
     return CircularHoldDetector(
       onHoldChanged: (held) => held ? _onDown() : _onUpOrCancel(),
       child: SizedBox(
         width: widget.diameter,
         height: widget.diameter,
         child: AnimatedScale(
-          scale: scale,
+          scale: _pressed ? kPadButtonPressedScale : 1.0,
           duration: const Duration(milliseconds: 90),
-          curve: Curves.easeOutBack,
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 50),
-            curve: Curves.easeOut,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              boxShadow: _pressed
-                  ? [
-                      BoxShadow(
-                        color: glowColor,
-                        blurRadius: 18,
-                        spreadRadius: 2,
-                      ),
-                    ]
-                  : const [],
-            ),
-            child: Padding(
-              padding: const EdgeInsets.all(2),
-              child: ColorFiltered(
-                colorFilter: _pressed
-                    ? const ColorFilter.matrix([
-                        1,
-                        0,
-                        0,
-                        0,
-                        51,
-                        0,
-                        1,
-                        0,
-                        0,
-                        51,
-                        0,
-                        0,
-                        1,
-                        0,
-                        51,
-                        0,
-                        0,
-                        0,
-                        1,
-                        0,
-                      ])
-                    : const ColorFilter.matrix([
-                        1,
-                        0,
-                        0,
-                        0,
-                        0,
-                        0,
-                        1,
-                        0,
-                        0,
-                        0,
-                        0,
-                        0,
-                        1,
-                        0,
-                        0,
-                        0,
-                        0,
-                        0,
-                        1,
-                        0,
-                      ]),
-                child: Image.asset(
-                  widget.asset,
-                  fit: BoxFit.contain,
-                  errorBuilder: (context, _, __) {
-                    return SizedBox.expand(
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: _opacity(theme.colorScheme.onSurface, 0.35),
-                            width: 1.4,
-                          ),
-                        ),
-                        child: Center(
-                          child: Text(
-                            widget.label,
-                            style: theme.textTheme.bodySmall,
-                            textAlign: TextAlign.center,
-                          ),
-                        ),
-                      ),
-                    );
-                  },
-                ),
-              ),
-            ),
-          ),
+          curve: Curves.easeOutCubic,
+          child: PadButtonFace(glyph: widget.glyph, pressed: _pressed),
         ),
       ),
     );
@@ -2216,7 +2118,7 @@ class _EditableButtonItem extends StatefulWidget {
   final bool selected;
   final bool dimmed;
   final bool locked;
-  final String asset;
+  final PadGlyph glyph;
   final VoidCallback onSelect;
   final ValueChanged<GamepadButtonLayout> onChanged;
   final VoidCallback onEnd;
@@ -2235,7 +2137,7 @@ class _EditableButtonItem extends StatefulWidget {
     required this.selected,
     required this.dimmed,
     required this.locked,
-    required this.asset,
+    required this.glyph,
     required this.onSelect,
     required this.onChanged,
     required this.onEnd,
@@ -2438,14 +2340,7 @@ class _EditableButtonItemState extends State<_EditableButtonItem> {
           (_colliding && _dragging) ||
           _nearEdgeWarning ||
           widget.externalWarning,
-      selectionMask: Padding(
-        padding: const EdgeInsets.all(2),
-        child: Image.asset(
-          widget.asset,
-          fit: BoxFit.contain,
-          errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-        ),
-      ),
+      selectionMask: PadButtonFace(glyph: widget.glyph),
       onScaleStart: _onScaleStart,
       onScaleUpdate: _onScaleUpdate,
       onScaleEnd: (_) {

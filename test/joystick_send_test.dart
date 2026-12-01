@@ -73,7 +73,7 @@ void main() {
       'past the rate limiter', (tester) async {
     await mountAndStart(tester);
     final triangle = find.byWidgetPredicate(
-      (w) => w.runtimeType.toString() == '_JoyImagePressHoldButton',
+      (w) => w.runtimeType.toString() == '_JoyPressHoldButton',
     );
     final gesture = await tester.startGesture(tester.getRect(triangle).center);
     await tester.pump(const Duration(milliseconds: 10));
@@ -192,7 +192,7 @@ void main() {
       'released until the finger lifts', (tester) async {
     await mountAndStart(tester);
     final triangle = find.byWidgetPredicate(
-      (w) => w.runtimeType.toString() == '_JoyImagePressHoldButton',
+      (w) => w.runtimeType.toString() == '_JoyPressHoldButton',
     );
     double pressScale() => tester
         .widget<AnimatedScale>(

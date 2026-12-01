@@ -1030,7 +1030,7 @@ void main() {
     Finder playButtons() => find.byWidgetPredicate(
       (w) =>
           w.runtimeType.toString() == 'GamepadPadHoldButton' ||
-          w.runtimeType.toString() == '_JoyImagePressHoldButton',
+          w.runtimeType.toString() == '_JoyPressHoldButton',
     );
 
     // Where the driving toolbar wraps to two rows (8 BTN on a small phone).
