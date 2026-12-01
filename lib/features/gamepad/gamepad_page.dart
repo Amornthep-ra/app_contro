@@ -469,6 +469,8 @@ class _GamepadPageState extends State<GamepadPage>
     setState(() {
       editMode = !editMode;
       _editWarningId = null;
+      // A drag cut off by Done never ends; the tip must show next time.
+      _editDragging = false;
     });
   }
 
@@ -616,6 +618,8 @@ class _GamepadPageState extends State<GamepadPage>
     final id = _selectedId;
     if (id == null) return;
     setState(() {
+      // Locking stops a drag of this button without an end event.
+      _editDragging = false;
       if (_lockedIds.contains(id)) {
         _lockedIds.remove(id);
       } else {
@@ -672,6 +676,8 @@ class _GamepadPageState extends State<GamepadPage>
       if (ids.contains(id)) {
         ids.remove(id);
         _layoutAll.remove(id);
+        // Its drag (if any) ends with it, without an end event.
+        _editDragging = false;
         // Nothing is held in the editor.
         _held.clear();
         _lockedIds.remove(id);

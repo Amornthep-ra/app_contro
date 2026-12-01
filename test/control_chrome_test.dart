@@ -82,6 +82,40 @@ void main() {
         await gesture.up();
         await tester.pumpAndSettle();
         expect(fadeOpacity(), 1);
+
+        // A drag cut off by another finger never reports its end (Lock
+        // stops the control taking gestures; Done closes the editor). The
+        // tip must not stay hidden.
+        Future<TestGesture> dragPicked() async {
+          final g = await tester.startGesture(tester.getCenter(picked));
+          await g.moveBy(const Offset(0, 20));
+          await tester.pump();
+          await g.moveBy(const Offset(0, 10));
+          await tester.pump();
+          expect(fadeOpacity(), 0);
+          return g;
+        }
+
+        var cut = await dragPicked();
+        await tester.tap(find.byTooltip('Lock'));
+        await tester.pumpAndSettle();
+        await cut.up();
+        await tester.pumpAndSettle();
+        expect(fadeOpacity(), 1);
+        await tester.tap(find.byTooltip('Unlock'));
+        await tester.pumpAndSettle();
+
+        cut = await dragPicked();
+        await tester.tap(find.byTooltip('Done'));
+        await tester.pumpAndSettle();
+        await cut.up();
+        await tester.pumpAndSettle();
+        await tester.tap(find.byTooltip('Settings'));
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.text('Edit layout'));
+        await tester.tap(find.text('Edit layout'));
+        await tester.pumpAndSettle();
+        expect(fadeOpacity(), 1);
       }
 
       await tester.tap(find.byTooltip('Done'));

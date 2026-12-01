@@ -684,6 +684,8 @@ class _JoystickPageState extends State<JoystickPage>
     stopControlForEditor();
     setState(() {
       editMode = !editMode;
+      // A drag cut off by Done never ends; the tip must show next time.
+      _forgetDrags();
       if (editMode && _panelSize != null) {
         final defaults = _defaultLayout(_panelSize!, _activeIds);
         // Edit what the pad shows, already fitted to this screen.
@@ -758,6 +760,8 @@ class _JoystickPageState extends State<JoystickPage>
     if (id == null) return;
     _pushHistory();
     setState(() {
+      // Locking stops a drag of this control without an end event.
+      _forgetDrags();
       if (_lockedIds.contains(id)) {
         _lockedIds.remove(id);
       } else {
@@ -891,6 +895,8 @@ class _JoystickPageState extends State<JoystickPage>
   void _removeSelected() {
     final id = _selectedId;
     if (id == null) return;
+    // Its drag (if any) ends with it, without an end event.
+    setState(_forgetDrags);
     _toggleActive(id);
   }
 
@@ -905,12 +911,7 @@ class _JoystickPageState extends State<JoystickPage>
       _activeIds = defaultActive;
       _lockedIds.clear();
       _selectedId = null;
-      _dragCount = 0;
-      _showVGuide = false;
-      _showHGuide = false;
-      _guideSnap = false;
-      _guideV = null;
-      _guideH = null;
+      _forgetDrags();
       _clearButtonState(null);
     });
     _resetLeftJoystick();
@@ -943,6 +944,18 @@ class _JoystickPageState extends State<JoystickPage>
       _guideH = showH ? guideH : null;
       _guideSnap = snap && (showV || showH);
     });
+  }
+
+  /// No drag is going on any more (call inside setState). For drags whose
+  /// control went away or stopped taking gestures (Done, Lock, Delete
+  /// with another finger): those never report their end.
+  void _forgetDrags() {
+    _dragCount = 0;
+    _showVGuide = false;
+    _showHGuide = false;
+    _guideSnap = false;
+    _guideV = null;
+    _guideH = null;
   }
 
   void _beginDrag() {
