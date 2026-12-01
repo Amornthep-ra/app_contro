@@ -292,7 +292,7 @@ class _JoystickPageState extends State<JoystickPage>
   }) {
     if (!canSendControl) return;
     final owner = controlOwner!;
-    _lastControlSendMs = DateTime.now().millisecondsSinceEpoch;
+    _lastControlSendMs = ControlClock.nowMs();
     final testSink = widget.sendControlPacket;
     if (testSink != null) {
       testSink(packet, buttons ?? const <int>{}, force);
@@ -474,7 +474,7 @@ class _JoystickPageState extends State<JoystickPage>
       // dropped by BleManager yet recorded here as sent. Skip the tick so the
       // next one, 25 ms later, sends the latest value.
       if (isWithinBinaryMinGap(
-        nowMs: DateTime.now().millisecondsSinceEpoch,
+        nowMs: ControlClock.nowMs(),
         lastSendMs: _lastControlSendMs,
       )) {
         return;
@@ -490,7 +490,7 @@ class _JoystickPageState extends State<JoystickPage>
         // robot watchdog (kControlWatchdogMs).
         final active = !nearZero || buttonsKey != 0;
         final interval = active ? kMinActiveMs : kMinIdleMs;
-        final now = DateTime.now().millisecondsSinceEpoch;
+        final now = ControlClock.nowMs();
         if (now - _lastControlSendMs < interval) {
           return;
         }

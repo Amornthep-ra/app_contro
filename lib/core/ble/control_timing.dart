@@ -6,6 +6,8 @@
 /// consecutive lost packets.
 library;
 
+import 'package:flutter/foundation.dart';
+
 /// Firmware watchdog timeout (reference only; enforced on the robot).
 const int kControlWatchdogMs = 400;
 
@@ -31,3 +33,24 @@ const int kBinaryMinGapMs = 20;
 
 bool isWithinBinaryMinGap({required int nowMs, required int lastSendMs}) =>
     nowMs - lastSendMs < kBinaryMinGapMs;
+
+/// The clock control pages time their sends with: milliseconds on a
+/// [Stopwatch], which only moves forward. The phone's time of day
+/// (DateTime.now) can jump back when it is synced or set by hand, and a
+/// page comparing against it would stop re-sending until it caught up,
+/// letting the robot's watchdog drop the session while the app still
+/// shows Start.
+abstract final class ControlClock {
+  static final Stopwatch _watch = Stopwatch()..start();
+
+  /// Starts well above 0, so "never sent" (0) always reads as long ago.
+  static const int _origin = 1 << 20;
+
+  /// Replaces the clock in tests (widget tests do not advance a real
+  /// Stopwatch when they pump).
+  @visibleForTesting
+  static int Function()? debugNowMs;
+
+  static int nowMs() =>
+      debugNowMs?.call() ?? _origin + _watch.elapsedMilliseconds;
+}

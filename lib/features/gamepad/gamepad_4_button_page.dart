@@ -842,7 +842,7 @@ class _Gamepad4ButtonPageState extends State<Gamepad4ButtonPage>
   void _sendBinary({bool force = false}) {
     if (!canSendControl || !BleManager.instance.isConnected) return;
     final owner = controlOwner!;
-    final now = DateTime.now().millisecondsSinceEpoch;
+    final now = ControlClock.nowMs();
     final key = _packetKey();
     if (!force) {
       if ((now - _lastSendMs) < kMaxSendMs) return;
