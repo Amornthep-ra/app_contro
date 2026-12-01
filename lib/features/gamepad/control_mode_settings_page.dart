@@ -495,12 +495,12 @@ abstract final class _SettingsLabels {
   static const controlMode = 'CONTROL MODE';
   static const layout = 'LAYOUT';
   static const gamepad = 'Gamepad';
-  static const gamepadHint = 'Tap and hold buttons to drive.';
+  static const gamepadHint = 'Hold a button to drive.';
   static const joystick = 'Joystick';
-  static const joystickHint = 'Drag the sticks to drive.';
+  static const joystickHint = 'Move the joysticks to drive.';
   static const editLayout = 'Edit layout';
-  static const editLayoutHint = 'Move, add or resize buttons.';
+  static const editLayoutHint = 'Add, move and size your buttons.';
   static const savedLayouts = 'Saved layouts';
-  static const savedLayoutsHint = 'Save or load your layouts.';
+  static const savedLayoutsHint = 'Save your buttons. Use them again later.';
   static const selected = 'selected';
 }

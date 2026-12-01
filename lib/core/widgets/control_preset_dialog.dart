@@ -283,7 +283,7 @@ class _DialogHeader extends StatelessWidget {
               ),
               SizedBox(height: compact ? 0 : 2),
               Text(
-                'Save and load layouts with speed settings.',
+                'Save your buttons and speed. Use them again later.',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(

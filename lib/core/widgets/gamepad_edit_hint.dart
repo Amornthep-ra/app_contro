@@ -15,7 +15,7 @@ class GamepadEditHint extends StatelessWidget {
   static const idleMessage =
       'Tap a control to select it · Long-press a tool to see its name';
   static const selectedMessage =
-      'Drag to move · − / + to resize · Done when finished';
+      'Drag to move · − / + to change size · Done when finished';
 
   @override
   Widget build(BuildContext context) {
