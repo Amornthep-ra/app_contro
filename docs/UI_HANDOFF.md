@@ -11,7 +11,7 @@
 > **ต่อจากนั้นบน `main` (หัวข้อ 12–14):** หน้ากรอก PIN แบบ clean (12) · แถบเครื่องมือหน้า Controller: Back/Settings วงกลม, Start/Stop แคปซูล `▶ Start`/`■ Stop`, ป้ายตัวเลขสีเทา, แจ้งเตือนการ์ดขาวใต้แถบพร้อมข้อความภาษาง่าย, ลบป้าย "Tap Start to drive" ใต้แถบ (13) · แผง Speed ร่วม 4 BTN/8 BTN: Lo/Med/Hi = 25/50/100 + slider Drive/Turn, ค่าความเร็วเดียวกันทั้งสองหน้า, 4 BTN ส่ง lx/rx และ 8 BTN ส่งปุ่มระดับ (14) · ต่อมา: ปุ่ม −/+ ปรับทีละ 1 (เดิม 5) และแผง Speed อยู่กลางแถบเครื่องมือเมื่อเริ่มใต้ปุ่ม Speed ไม่พอดี จึงอยู่ตำแหน่งเดียวกันไม่ว่าหันกล้องหน้าไปฝั่งไหน (14)
 > **รวม 4 BTN + 8 BTN เป็นโหมด Gamepad (หัวข้อ 15, อยู่บน `main` แล้ว):** หน้าเดียว `GamepadPage(variant: four | eight)`; Settings เหลือ Gamepad (เลือก `4 buttons` / `8 buttons`) กับ Joystick; packet, button ID, ข้อความ CMD และค่าที่บันทึกของผู้ใช้เหมือนเดิมทั้งหมด; ภาพก่อน/หลังตรงกันทุก pixel · test ผ่าน 616 ตัว
 > **หน้า Settings แบบ clean (หัวข้อ 16):** แถบหัวแบบหน้า BLE, หัวข้อสีเทา, การ์ดโหมดมีคำอธิบายสั้นๆ และปุ่ม `4 buttons | 8 buttons` แบบ Lo/Med/Hi, Edit layout / Saved layouts เป็น `CleanNavRow`; ไม่มีรูปแมว/เท้าแมวแล้ว · คำอธิบายใช้คำง่าย ไม่มีศัพท์คอมพิวเตอร์ ("Hold a button to drive.", "− / + to change size") · test ผ่าน 616 ตัว
-> **วิธีทำงานตอนนี้:** ทำบน branch สั้นจาก `main` → commit → เจ้าของสั่ง "Merge, push, ลบ" → fast-forward เข้า `main`, push `origin main`, ลบ branch (PR #2 เป็นประวัติเก่า ดูหัวข้อ 0)
+> **วิธีทำงานตอนนี้:** ทำบน branch สั้นจาก `main` → commit → เจ้าของสั่ง "Merge, push, ลบ" → fast-forward เข้า `main`, push `origin main`, ลบ branch (PR #2 เป็นประวัติเก่า ดูหัวข้อ 0) · กฎทั้งหมดอยู่ใน `CLAUDE.md` ที่ root (ทุก session/subagent อ่านเอง) · subagent เลือก model ตามงาน: Sonnet 5.5 งานทั่วไป, Opus 5.5 review/ลงมือทำ, Fable 5.2 เฉพาะงานยากเสี่ยงสูง · ก่อนขอ merge ให้ subagent ใหม่ review diff ก่อน
 > **สำคัญ:** `main` ยังไม่มี 27 commits สุดท้ายของ PR #2 (LineSonic Lavender, ระยะปุ่ม 4dp, editor leftovers, backend fix 2 ข้อ) — เจ้าของเลือกว่า LineSonic จะทำใหม่เป็น clean ภายหลัง ส่วนที่เหลือยังไม่ได้ port (ดูหัวข้อ 0)
 > **กฎจากเจ้าของ:** ห้ามแก้อะไรที่กระทบ Arduino Library (ดูหัวข้อ 0)
 
@@ -21,7 +21,8 @@
 
 | Item | Value |
 |---|---|
-| Working branch | **`main`** (= `origin/main`, `3272989` on 2026-12-01). Work on a short branch from `main`, commit, then on the owner's "Merge, push, ลบ": fast-forward into `main`, `git push origin main`, delete the branch. The short branch is never pushed. |
+| Working branch | **`main`** (= `origin/main`, `99cb5cc` on 2026-12-01). Work on a short branch from `main`, commit, then on the owner's "Merge, push, ลบ": fast-forward into `main`, `git push origin main`, delete the branch. The short branch is never pushed. |
+| Rules file | `CLAUDE.md` at the repo root: every session and subagent loads it (owner rules, workflow, line endings, which model to use for subagents). Keep it short; details stay in this handoff. |
 | Tests | `flutter test` → 616 passing (12 skipped); `flutter analyze lib test` → no issues |
 | Flutter used | Owner's PC: 3.44.0 stable at `C:/flutter` (since section 11 work); cloud sessions used 3.47.9. `pubspec.lock` needs Flutter ≥ 3.44 |
 | PR #2 | Still open (`claude/admiring-tesla-o410lj` → `release/2.1.0-android`), history only: `main` already has its work up to `a2d6d12`; its last 27 commits are being ported or skipped one by one ("State on `main`" below). Do not push new work there. |
@@ -81,7 +82,9 @@
 5. Candidates to make the same in both Gamepad layouts (section 15, "Kept per layout"), only with the owner's OK.
 
 ### How the owner likes to work
-Review first (render real sizes, measure, list findings with numbers) → written plan with recommended defaults and the decisions they need to make → implement only after "ตามที่แนะนำ" or explicit choices → one commit per fix, tests, before/after screenshots. Answers in Thai; code, commits and PR text in English.
+Review first (render real sizes, measure, list findings with numbers) → written plan with recommended defaults and the decisions they need to make → implement only after "ตามที่แนะนำ" or explicit choices → one commit per fix, tests, before/after screenshots → a fresh subagent reviews the branch diff → ask to merge. Answers in Thai; code, commits and PR text in English.
+
+Sessions and subagents (owner asked 2026-12-01): keep one main session for the work; use subagents for independent review and routine chores, each on the model that fits (table in `CLAUDE.md`: Sonnet 5.5 routine, Opus 5.5 review and implementation, Fable 5.2 only hard, high-risk work) and say which model was used. Open a separate work session in its own worktree only for a large task that touches different files (e.g. LineSonic while the editor is being worked on). Start a fresh session for a new big task when this one gets long; it picks up `CLAUDE.md` and this handoff.
 
 ---
 
