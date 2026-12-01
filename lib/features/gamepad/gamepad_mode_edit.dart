@@ -382,11 +382,8 @@ class _GamepadModeEditState extends State<GamepadModeEdit>
           children: [
             ControlStartHint(
               // Only under a one-row toolbar, where it sits right below Start.
-              visible:
-                  layout.rows.length == 1 &&
-                  !(controlStarted && !suspended) &&
-                  !startInProgress &&
-                  !_speedPanelOpen,
+              visible: layout.rows.length == 1 && !_speedPanelOpen,
+              stopped: !(controlStarted && !suspended) && !startInProgress,
               anchorX: ControlStartHint.anchorXFor(layout),
             ),
           ],

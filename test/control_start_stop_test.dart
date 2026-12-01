@@ -303,6 +303,53 @@ void main() {
     }
   }
 
+  Finder hint() => find.byKey(const ValueKey('start-hint'));
+  Future<void> wait(WidgetTester tester, Duration d) async {
+    await tester.pump(d);
+    await tester.pump(const Duration(milliseconds: 400)); // fade
+  }
+
+  testWidgets('"Tap Start to drive" shows for 4 s, and again after Stop', (
+    tester,
+  ) async {
+    await mount(tester, Gamepad4ButtonPage(acquireControl: () async => 1));
+    expect(hint(), findsOneWidget);
+
+    await wait(tester, const Duration(seconds: 3));
+    expect(hint(), findsOneWidget, reason: 'still within 4 s');
+    await wait(tester, const Duration(seconds: 1));
+    expect(hint(), findsNothing, reason: 'faded after 4 s');
+
+    // Start hides it; Stop brings it back for another 4 s.
+    await tester.tap(find.byType(ControlStartStopButton));
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('Emergency Stop'), findsOneWidget);
+    expect(hint(), findsNothing);
+    await tester.tap(find.byType(ControlStartStopButton));
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('Start control'), findsOneWidget);
+    expect(hint(), findsOneWidget);
+    await wait(tester, ControlStartHint.defaultShowFor);
+    expect(hint(), findsNothing);
+
+    await unmount(tester);
+  });
+
+  testWidgets('with animations off the hint stays until Start', (tester) async {
+    await mount(
+      tester,
+      Builder(
+        builder: (context) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(disableAnimations: true),
+          child: Gamepad4ButtonPage(acquireControl: () async => 1),
+        ),
+      ),
+    );
+    await wait(tester, const Duration(seconds: 10));
+    expect(hint(), findsOneWidget);
+    await unmount(tester);
+  });
+
   testWidgets('wide screens keep the full Bluetooth wording', (tester) async {
     await mount(tester, const JoystickPage(), size: const Size(914, 411));
 

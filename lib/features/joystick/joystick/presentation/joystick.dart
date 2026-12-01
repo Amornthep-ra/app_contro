@@ -531,10 +531,8 @@ class _JoystickPageState extends State<JoystickPage>
           children: [
             ControlStartHint(
               // Only under a one-row toolbar, where it sits right below Start.
-              visible:
-                  layout.rows.length == 1 &&
-                  !(controlStarted && !suspended) &&
-                  !startInProgress,
+              visible: layout.rows.length == 1,
+              stopped: !(controlStarted && !suspended) && !startInProgress,
               anchorX: ControlStartHint.anchorXFor(layout),
             ),
           ],

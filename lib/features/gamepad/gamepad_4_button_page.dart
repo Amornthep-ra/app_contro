@@ -927,11 +927,8 @@ class _Gamepad4ButtonPageState extends State<Gamepad4ButtonPage>
           children: [
             ControlStartHint(
               // Only under a one-row toolbar, where it sits right below Start.
-              visible:
-                  layout.rows.length == 1 &&
-                  !(controlStarted && !suspended) &&
-                  !startInProgress &&
-                  !_speedMenuOpen,
+              visible: layout.rows.length == 1 && !_speedMenuOpen,
+              stopped: !(controlStarted && !suspended) && !startInProgress,
               anchorX: ControlStartHint.anchorXFor(layout),
             ),
           ],
