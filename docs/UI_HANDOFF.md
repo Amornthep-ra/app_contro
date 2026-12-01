@@ -1,4 +1,4 @@
-# UI Handoff — PB Controller (updated 2026-11-02, BLE status sheet + device-test fixes, round 2)
+# UI Handoff — PB Controller (updated 2026-12-01, clean design system + BLE panel on main)
 
 > **สรุปสั้น (ไทย):** ปรับ UI ทั้งแอปเป็นธีม "Lavender Glass" แล้ว 5 ส่วน คือ Splash, หน้า Home, หน้า BLE Connection, หน้า Controller (4 BTN / 8 BTN / Joystick) และ **BLE status sheet** (แผ่นที่เปิดจากปุ่ม Bluetooth บน toolbar)
 > รอบก่อน: แผงความเร็ว 4/8 BTN ลอยใต้ปุ่ม Speed, หน้า Edit layout (ปุ่มเครื่องมือกดได้เต็ม 48px, กริด 24dp ตรงจุด snap, ปุ่มห่างกันอย่างน้อย 6dp)
@@ -7,6 +7,8 @@
 > งานทั้งหมดอยู่ใน **PR #2** (`claude/admiring-tesla-o410lj` → `release/2.1.0-android`); `claude/quirky-albattani-uads8u` เป็นสำเนาเดียวกัน
 > ทดสอบมือถือรอบ 2 (หัวข้อ 10): ปุ่ม △✕□○ ของ Joystick เลือก/ลาก/ลบได้แล้ว, ปุ่มที่เพิ่มใหม่ไปวางที่ว่าง, เมนู Buttons แบบ Lavender ใช้ร่วมกันทุกโหมด (มีใน 4 BTN/8 BTN ด้วย), ปุ่ม Start/Stop เหลือแต่รูป, Settings เลือกโหมดแล้วกด Edit layout/Saved layouts ไปโหมดนั้นเลย
 > test ผ่าน 331 ตัว และ `flutter analyze` ไม่เจอปัญหา
+> **รอบล่าสุดบน `main` (หัวข้อ 11):** ทำ design system กลางสไตล์ clean (`clean_tokens.dart`, `clean_widgets.dart`, `clean_chrome.dart`) แล้วหน้า BLE กับ BLE sheet ใช้ panel กลางชุดเดียวกัน (หุ่นยนต์แบบ Home, ROBOTS NEARBY, แถว Last robot) · กด Scan devices ที่ Home = เปิดหน้า BLE แล้วสแกนทันที ไม่ต่อตัวเก่าเอง และกลับ Home เองเมื่อพร้อมใช้ · ป้าย Bluetooth ในเมนู LineSonic เปิด sheet · test ผ่าน 560 ตัว
+> **สำคัญ:** `main` ยังไม่มี 27 commits สุดท้ายของ PR #2 (LineSonic Lavender, ระยะปุ่ม 4dp, editor leftovers, backend fix 2 ข้อ) — เจ้าของเลือกว่า LineSonic จะทำใหม่เป็น clean ภายหลัง ส่วนที่เหลือยังไม่ได้ port (ดูหัวข้อ 0)
 > **กฎจากเจ้าของ:** ห้ามแก้อะไรที่กระทบ Arduino Library (ดูหัวข้อ 0)
 
 ---
@@ -63,7 +65,14 @@
 | `e459fed` | Device test 2: Start/Stop artwork only (no glow, halo, breathing ring) |
 | `412c76b` | Device test 2: Settings' Edit layout / Saved layouts act on the chosen mode (`ControlModeSettingsResult`) |
 
+### State on `main` (2026-12-01)
+- `main` already has PR #2 up to `a2d6d12` plus release 2.2.0 work, the Home clean redesign and section 11 below.
+- **Not on `main`: 27 later PR #2 commits** (`bb27d8f` … `bc403bf` on `origin/claude/admiring-tesla-o410lj`): LineSonic Lavender restyle, 4 dp control spacing (`4b8276d`), editor leftovers (`b26a669`, `76a5e28`, `1f921ca`, `753f922`, `07f870b`) and backend fixes (`1f54651`, `8e455c0`). A dry-run merge conflicts in 9 files (3 control pages, 3 LineSonic pages, `gamepad_components.dart`, `gamepad_appbar_controls.dart`, `review_regressions_test.dart`) because `main` refactored those files. Owner's choice: **skip the LineSonic Lavender commits** (LineSonic will be redone in the clean style); port spacing / editor / backend one at a time, checking first whether `main` already fixed the backend items. Not started.
+
 ### Suggested next steps
+0. Owner device test of section 11 (Home → Scan devices → connect → back to Home; Manage connection; the sheet on all controller pages and LineSonic, portrait and landscape).
+0. Port the PR #2 leftovers above (except LineSonic Lavender).
+0. Move the next pages to the clean style with the shared widgets: Controller chrome (toolbar, speed panel, Settings, Buttons sheet), LineSonic, Pair dialog; then delete `lavender_glass.dart` once nothing imports it.
 1. **Owner re-test on the phone** of section 9 and the BLE status sheet (section 7), Android and iOS (the iOS sheet path uses `showCupertinoModalPopup`). The owner has a device checklist artifact (65 checks, copyable report).
 2. Owner re-test of section 10 on the phone (Buttons sheet on all modes, selecting/moving Joystick buttons, Settings → other mode → Edit layout).
 3. **Layout editor leftovers** the owner did not pick yet (section 6, "Layout editor — not done"): group the edit toolbar, 12 px top edge, even 4 BTN default spacing.
@@ -279,3 +288,32 @@ Tests: `test/gamepad_controls_sheet_test.dart`, `test/control_mode_switch_test.d
 
 ### Not yet verified on a real device
 Everything in this section.
+
+---
+
+## 11. Clean design system + shared BLE panel (on `main`) — DONE
+
+Owner approved the plan "ตามที่แนะนำ" (round sizes to the token scale, Home robot in the BLE status, back to Home after connecting, LineSonic badge opens the sheet, phases 1–5). Commits `e0cb085`, `cf0e55c`, `3f7d83c`.
+
+### Design system (`lib/core/ui/clean_tokens.dart`, `lib/core/widgets/clean_widgets.dart`, `clean_chrome.dart`)
+- Tokens: `CleanSpace` (4 dp scale; `page` 20, `section` 20, `gap` 10, `contentMaxWidth` 560, `minTap` 48), `CleanRadius` (12 / 16 / 20 / 24), `CleanText` (display 24, title 19, headline 16, body 14.5, bodySmall 13, button 15.5, label 12, caption 11; `tabular` figures). `CleanPalette.warning` added.
+- Widgets: `CleanCard`, `CleanPrimaryButton` / `CleanSecondaryButton` (busy, `tone`; natural width inside a row that gives no width; do not wrap them in `IntrinsicWidth`: they use a `LayoutBuilder`), `CleanTextButton`, `CleanIconButton` (44 px disc, 48 px target, tooltip = label), `CleanIconWell`, `CleanChip`, `CleanStatusPill`, `CleanSectionLabel(trailing:)`, `CleanNavRow`, `CleanLinkTile`, `CleanDivider`, `cleanSnackBar`.
+- Chrome: `cleanAppBar` (+ `CleanBarBackground`, `CleanBackButton` = arrow in a grey disc, no cat), `CleanPageTitle`, `PbBrandHeader`, `showCleanConfirmDialog` (destructive = red pill), `CleanSheetFrame`.
+- `test/clean_gallery_test.dart` renders all of them at 411×914, 914×411 and text scale 2 (no overflow, 48 px targets). PNGs: `flutter test test/clean_gallery_test.dart --dart-define=CLEAN_GALLERY_OUT=build/clean_gallery` (set `FLUTTER_ROOT` for the icon font).
+- Home uses the shared widgets; sizes moved to the scale (16.5→16, 13.5/12.5→13, section gap 18→20); rendered before/after within 2 px.
+
+### BLE panel (`lib/core/widgets/ble_connection_panel.dart`, `ble_robot_status.dart`)
+- `BleStatusSummary` (robot from `robot_scan_illustration.dart`, now in `core/widgets`, + title + hint / `BleSecurityLine`; `compact` for the sheet), `BleConnectionActions`, `BleLastRobotRow` (Connect / "Connected", ⋯ Forget device), `BleRobotList` ("ROBOTS NEARBY" + count, card of `BleDeviceRow`s, empty state), `confirmForgetBleRobot`. `ble_robot_status.dart`: `robotScanMoodFor`, `BleStatusPill`, `BleConnectedLine` (shared with Home).
+- Page: clean app bar, status card, last robot row, list. Sheet: compact status (actions beside it when ≥ 560 px wide), list then last robot row (list first so it stays visible on short landscape sheets), footer Diagnostics + Close. The sheet's "Connect <name>" button and footer ⋯ became the last robot row; Enter PIN is a labelled button (hidden where the page does not prompt) and "Paired" a chip.
+- Device row, signal bars, security line, Bluetooth-off and Forget dialogs use the clean palette. Sheet barrier: ink 40 % (was black 87 %). `ble_status_orb.dart` removed.
+- Behaviour: Home **Scan devices** → `BluetoothBlePage(scanOnOpen: true, popOnConnect: true)`: scans at once, skips the automatic reconnect to the last robot (`BleConnectFlowController.start(connectLast: false)`), pops when a robot it connected reaches `ready` (not while a dialog is on top). **Manage connection** → `BluetoothBlePage()` as before. LineSonic menu badge → shared `ConnectionStatusBadge` (sheet).
+- No BLE packets, commands or coordinator logic changed (Arduino rule).
+
+### Trade-offs / notes
+- Landscape sheet at 800×360: the status with the robot is ~10 px taller than the old orb header and "ROBOTS NEARBY" adds a label, so about 1.5 robot rows show before scrolling (was ~2.5). Options if the owner wants more: hide the section label in the sheet, or a 1-line hint.
+- Under `flutter test` the modal bottom sheet shows a brown full-height layer behind the sheet in renders; it is the same before and after (harness artefact, not seen on devices so far).
+- Every repo file is CRLF in git (`core.autocrlf=true` here); new files were committed CRLF too.
+
+### Not yet verified on a real device
+All of section 11: the scan-on-open flow with the Bluetooth-off dialog, auto return after PIN, the sheet in landscape on the owner's phone, iOS.
+
