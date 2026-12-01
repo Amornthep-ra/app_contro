@@ -17,7 +17,7 @@
 > **วิธีทำงานตอนนี้:** ทำบน branch สั้นจาก `main` → commit → เจ้าของสั่ง "Merge, push, ลบ" → fast-forward เข้า `main`, push `origin main`, ลบ branch (PR #2 เป็นประวัติเก่า ดูหัวข้อ 0) · กฎทั้งหมดอยู่ใน `CLAUDE.md` ที่ root (ทุก session/subagent อ่านเอง) · subagent เลือก model ตามงาน: Sonnet 5.5 งานทั่วไป, Opus 5.5 review/ลงมือทำ, Fable 5.2 เฉพาะงานยากเสี่ยงสูง · ก่อนขอ merge ให้ subagent ใหม่ review diff ก่อน
 > **สำคัญ:** `main` ยังไม่มี 27 commits สุดท้ายของ PR #2 (LineSonic Lavender, ระยะปุ่ม 4dp, editor leftovers, backend fix 2 ข้อ) — เจ้าของเลือกว่า LineSonic จะทำใหม่เป็น clean ภายหลัง ส่วนที่เหลือยังไม่ได้ port (ดูหัวข้อ 0)
 > **ปุ่มบน pad และจอยแบบ clean (หัวข้อ 21):** ปุ่ม 4/8 BTN และ △○✕□ ของ Joystick เป็นปุ่มกลมสีกรมท่าวาดด้วยโค้ด (ไม่ใช้รูปแมวแล้ว) กดแล้วเป็นสีน้ำเงิน · จอยฐานเทา knob สีกรมท่า ค่า X/Y เหมือนเดิม · ลบรูป PNG แมว 8 รูป (8.1 MB) · test ผ่าน 675 ตัว
-> **คำแนะนำ "Tap Start to drive" (หัวข้อ 22):** แตะ pad ตอนยังล็อก: ต่อหุ่นยนต์แล้วบอกให้กด Start และมีวงสีเขียวขยายออกจากปุ่ม Start ราว 1 วิ / ยังไม่ต่อบอกให้กด Bluetooth และมีวงสีน้ำเงินที่ปุ่ม Bluetooth · การ์ด Start อยู่ 2 วิ แตะซ้ำไม่กระพริบ กด Start หรือ Bluetooth แล้วการ์ดหาย · สั่นเบาๆ หนึ่งครั้ง · test ผ่าน 693 ตัว
+> **คำแนะนำ "Tap Start to drive" (หัวข้อ 22):** แตะ pad ตอนยังล็อก: ต่อหุ่นยนต์แล้วบอกให้กด Start และมีวงสีเขียวขยายออกจากปุ่ม Start ราว 1 วิ / ยังไม่ต่อบอกให้กด Bluetooth และมีวงสีน้ำเงินที่ปุ่ม Bluetooth · การ์ด Start อยู่ 2 วิ แตะซ้ำไม่กระพริบ กด Start หรือ Bluetooth แล้วการ์ดหาย · สั่นเบาๆ หนึ่งครั้ง · กด Start ตอนยังไม่ต่อแล้วต่อไม่ได้: การ์ดแบบ Bluetooth (ไม่ใช่สีแดง) และวงที่ปุ่ม Bluetooth · เคยต่อหุ่นยนต์ไว้แล้ว แตะ pad จะชี้ไปที่ Start (Start ต่อให้เอง) · test ผ่าน 700 ตัว
 > **กฎจากเจ้าของ:** ห้ามแก้อะไรที่กระทบ Arduino Library (ดูหัวข้อ 0)
 
 ---
@@ -29,7 +29,7 @@
 | Working branch | **`main`** (= `origin/main`, `99cb5cc` on 2026-12-01). Work on a short branch from `main`, commit, then on the owner's "Merge, push, ลบ": fast-forward into `main`, `git push origin main`, delete the branch. The short branch is never pushed. |
 | Rules file | `CLAUDE.md` at the repo root: every session and subagent loads it (owner rules, workflow, line endings, which model to use for subagents). Keep it short; details stay in this handoff. |
 | Skills | pstack (Lauren Tan's skills) is installed on the owner's PC since 2026-12-01; here its skills run only when the owner types them. See "pstack skills" in section 1. |
-| Tests | `flutter test` → 693 passing (12 skipped); `flutter analyze lib test` → no issues |
+| Tests | `flutter test` → 700 passing (12 skipped); `flutter analyze lib test` → no issues |
 | Flutter used | Owner's PC: 3.44.0 stable at `C:/flutter` (since section 11 work); cloud sessions used 3.47.9. `pubspec.lock` needs Flutter ≥ 3.44 |
 | PR #2 | Still open (`claude/admiring-tesla-o410lj` → `release/2.1.0-android`), history only: `main` already has its work up to `a2d6d12`; its last 27 commits are being ported or skipped one by one ("State on `main`" below). Do not push new work there. |
 | Old branches | `claude/home-lavender-glass`, `claude/quirky-albattani-uads8u`, `claude/clever-johnson-5fxeqr`: old copies, do not use. |
@@ -549,3 +549,16 @@ Plan: `docs/START_HINT_PLAN.md`. Owner approved "ตามที่แนะน�
 - Tests: `control_attention_ring_test.dart` (shows ~1 s around the control, same rect, taps go through, still ring with animations off, a second ping restarts; 8 BTN and Joystick ring Bluetooth with no robot and Start when connected), `control_start_stop_test.dart` (Bluetooth wording with no robot on 4 BTN and Joystick; one card for repeated taps, gone 2 s after the last; Start and Bluetooth take it away; one light haptic). Renders 914×411 / 640×360, text ×1 / ×2, connected and not: `build/start_hint/before`, `after` (not committed).
 - After the branch review (fresh Opus subagent, no bugs found): no hint or ring while Start is already on its way (`startInProgress`); the ring is dropped when the screen changes size (it was measured once); tests for a notice shown again while it slides out, leaving while the ring shows, and a new screen size. Left as is: a stale Bluetooth failure reason ("Bluetooth is off. …, then tap Start.") still rings Bluetooth (same words Start shows); a kept card keeps its first position (rare).
 - Not yet verified on a real device (ring visibility in sunlight, haptic strength on Android).
+
+### Follow-up: Start with no robot connected — DONE
+Plan: `docs/START_FAIL_HINT_PLAN.md`. Owner approved "ตามที่แนะนำ" (S1–S3, S4 Start stays tappable). Branch `start-fail-hint`: `7ea6287` (plan), `91ecf3d` (S1 + S2), `6c1eae2` (S3).
+
+- Found while checking: Start with no robot connected reconnects to the last robot by itself (`acquireControlForStart` → `autoConnectLastDevice`, spinner up to 8 s). Only with no last robot, or when that fails, does it show the failure wording.
+- Before: a failed Start showed "Connect your robot first. Tap Bluetooth at the top." in a red error card with nothing ringed; a locked-pad tap with no robot pointed at Bluetooth even when Start alone would reconnect.
+- Now:
+  - `controlStartFailureNeedsBluetooth(state)` (next to `controlStartFailureMessage`): true for "Connect your robot first…" and the PIN mismatch ("Forget it in Bluetooth"), false for Bluetooth off, permission, Location and the software update.
+  - `ControlPageMixin.showStartBluetoothNotice(failed:)`: a failed Start that points at Bluetooth shows the Bluetooth-look card (not red) and rings the badge; the others stay red, no ring. The locked-pad tap uses the same rule for its ring.
+  - Locked-pad tap: "Tap Start to drive." and Start rings when a robot is connected **or** a last robot is known (`state.lastDeviceId`); Bluetooth only with neither.
+- Unchanged: the connect flow, all wording, notice times.
+- Tests (`control_attention_ring_test.dart`): the rule; Start failing with no robot (Bluetooth look, badge rings) and with Bluetooth off (red, no ring) on 8 BTN and Joystick; a locked tap with a last robot known rings Start. Renders: `build/start_fail/before`, `after` (not committed).
+- Not yet verified on a real device (Start reconnecting to the last robot, then the hint when it cannot).
