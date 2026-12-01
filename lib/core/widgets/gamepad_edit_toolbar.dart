@@ -82,8 +82,8 @@ class GamepadEditToolbar extends StatelessWidget {
     if (confirmed && context.mounted) onReset();
   }
 
-  static const resetTitle = 'Reset your buttons?';
-  static const resetMessage = 'They go back to where they started.';
+  static const resetTitle = 'Put everything back?';
+  static const resetMessage = 'Everything goes back to where it started.';
 
   @override
   Widget build(BuildContext context) {
