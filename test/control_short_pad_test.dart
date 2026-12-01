@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pb_controller/core/ui/gamepad_components.dart';
 import 'package:pb_controller/core/widgets/control_input_gate.dart';
 import 'package:pb_controller/features/gamepad/gamepad_page.dart';
+import 'package:pb_controller/features/gamepad/gamepad_variant.dart';
 import 'package:pb_controller/features/joystick/joystick/presentation/joystick.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -69,6 +70,25 @@ void main() {
     await loader.load();
   });
   setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  for (final variant in GamepadVariant.values) {
+    test('${variant.name}: default layout on a pad with no room is finite', () {
+      final spec = GamepadVariantSpec.of(variant);
+      for (final size in const [Size(640, 0), Size(0, 360), Size.zero]) {
+        final ids = [for (final g in spec.groups) ...g.ids];
+        final layout = spec.defaultLayout(size, ids);
+        expect(layout, isNotEmpty);
+        for (final entry in layout.entries) {
+          final l = entry.value;
+          expect(
+            [l.cx, l.cy, l.size].every((v) => v.isFinite),
+            isTrue,
+            reason: '${entry.key} at $size: ${l.cx}, ${l.cy}, ${l.size}',
+          );
+        }
+      }
+    });
+  }
 
   for (final mode in <String, Widget Function()>{
     '4 BTN': () => const GamepadPage(variant: GamepadVariant.four),
