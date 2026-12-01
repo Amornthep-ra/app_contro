@@ -13,6 +13,7 @@ import 'ble_connection_sheet.dart';
 import 'pairing_code_dialog.dart';
 import 'ble_presentation_icon.dart';
 import 'gamepad_app_bar.dart';
+import 'gamepad_appbar_controls.dart' show hideGamepadTopNotice;
 
 class ConnectionStatusBadge extends StatefulWidget {
   const ConnectionStatusBadge({
@@ -243,6 +244,8 @@ class _ConnectionStatusBadgeState extends State<ConnectionStatusBadge>
   }
 
   void _openSheet() {
+    // A control page's hint may point here; it has done its job.
+    hideGamepadTopNotice();
     final controlSessionActive =
         widget.isControlSessionActive?.call() ??
         BleManager.instance.isControlSessionActive;

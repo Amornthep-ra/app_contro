@@ -14,6 +14,11 @@ Color _opacity(Color color, double opacity) =>
 
 OverlayEntry? _activeGamepadTopNotice;
 
+/// The card now up and what it says, so the same notice shown again
+/// stays put instead of sliding in anew.
+GlobalKey<_GamepadNoticeState>? _activeGamepadNoticeKey;
+(String, GamepadNoticeStyle)? _activeGamepadNoticeContent;
+
 /// What a control-page notice is about:
 /// - [info]: what to do next ("Tap Start to drive."), ink ▶;
 /// - [ble]: a Bluetooth step ("Tap Stop first, then open Bluetooth."), ink;
@@ -80,12 +85,23 @@ double? _toolbarBottom(BuildContext context) {
 /// Shows [message] in a white card just under the control toolbar, over
 /// the pad. It never takes touches, replaces the notice already showing,
 /// and leaves after [duration] (default: [gamepadNoticeDuration]).
+///
+/// The same message and style shown again while its card is up keeps that
+/// card (no new slide-in) and starts its time again.
 void showGamepadTopNotice(
   BuildContext context, {
   required String message,
   Duration? duration,
   GamepadNoticeStyle style = GamepadNoticeStyle.warning,
 }) {
+  final shownFor = duration ?? gamepadNoticeDuration(message);
+  final current = _activeGamepadNoticeKey?.currentState;
+  if (_activeGamepadTopNotice != null &&
+      current != null &&
+      _activeGamepadNoticeContent == (message, style)) {
+    current.restart(shownFor);
+    return;
+  }
   final overlay = Overlay.of(context, rootOverlay: true);
   final media = MediaQuery.of(context);
   // 8 px under the toolbar, wherever it ends (it wraps to two rows on
@@ -93,27 +109,45 @@ void showGamepadTopNotice(
   final top =
       (_toolbarBottom(context) ?? media.padding.top + 52) + CleanSpace.sm;
   _activeGamepadTopNotice?.remove();
+  final key = GlobalKey<_GamepadNoticeState>();
   late final OverlayEntry entry;
   entry = OverlayEntry(
     builder: (_) => _GamepadNotice(
+      key: key,
       top: top,
       message: message,
       style: style,
-      duration: duration ?? gamepadNoticeDuration(message),
+      duration: shownFor,
       animate: !(media.disableAnimations),
       onDone: () {
         if (!identical(_activeGamepadTopNotice, entry)) return;
         entry.remove();
-        _activeGamepadTopNotice = null;
+        _clearActiveGamepadNotice();
       },
     ),
   );
   _activeGamepadTopNotice = entry;
+  _activeGamepadNoticeKey = key;
+  _activeGamepadNoticeContent = (message, style);
   overlay.insert(entry);
+}
+
+/// Takes the notice card away at once (the control it pointed at was
+/// tapped). Nothing happens when no card is up.
+void hideGamepadTopNotice() {
+  _activeGamepadTopNotice?.remove();
+  _clearActiveGamepadNotice();
+}
+
+void _clearActiveGamepadNotice() {
+  _activeGamepadTopNotice = null;
+  _activeGamepadNoticeKey = null;
+  _activeGamepadNoticeContent = null;
 }
 
 class _GamepadNotice extends StatefulWidget {
   const _GamepadNotice({
+    super.key,
     required this.top,
     required this.message,
     required this.style,
@@ -146,11 +180,28 @@ class _GamepadNoticeState extends State<_GamepadNotice>
   void initState() {
     super.initState();
     if (widget.animate) _show.forward();
-    _timer = Timer(widget.duration, () async {
+    _startTimer(widget.duration);
+  }
+
+  void _startTimer(Duration duration) {
+    _timer?.cancel();
+    _timer = Timer(duration, () async {
       if (!mounted) return;
-      if (widget.animate) await _show.reverse();
+      if (widget.animate) {
+        await _show.reverse();
+        // Shown again while it was leaving: stay.
+        if (!mounted || _timer?.isActive == true) return;
+      }
       widget.onDone();
     });
+  }
+
+  /// Shown again: stay up for [duration] from now, without sliding in anew.
+  void restart(Duration duration) {
+    if (widget.animate && _show.status != AnimationStatus.completed) {
+      _show.forward();
+    }
+    _startTimer(duration);
   }
 
   @override

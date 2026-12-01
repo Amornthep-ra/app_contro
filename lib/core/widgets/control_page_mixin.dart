@@ -138,6 +138,8 @@ mixin ControlPageMixin<T extends StatefulWidget> on State<T> {
   Future<void> startControl() async {
     final suspended = BleManager.instance.controlSuspendedForLifecycle;
     if ((controlStarted && !suspended) || !canStartControl) return;
+    // Start was what the hint asked for: it has done its job.
+    hideGamepadTopNotice();
     setState(() => startInProgress = true);
     final owner =
         await (acquireControlOverride?.call() ??
@@ -300,6 +302,9 @@ mixin ControlPageMixin<T extends StatefulWidget> on State<T> {
     );
   }
 
+  /// How long "Tap Start to drive." stays (the ring on Start shows where).
+  static const startHintDuration = Duration(seconds: 2);
+
   /// A tap on the locked pad: says what to do first. With a robot
   /// connected that is Start; without one it is Bluetooth (Start would
   /// only fail with the same words).
@@ -309,6 +314,7 @@ mixin ControlPageMixin<T extends StatefulWidget> on State<T> {
         context,
         message: 'Tap Start to drive.',
         style: GamepadNoticeStyle.info,
+        duration: startHintDuration,
       );
       startAttention.ping();
       return;

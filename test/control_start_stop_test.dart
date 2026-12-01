@@ -9,6 +9,7 @@ import 'package:pb_controller/core/ble/ble_presentation_state.dart';
 import 'package:pb_controller/core/ui/ambient_motion.dart';
 import 'package:pb_controller/core/ui/gamepad_components.dart';
 import 'package:pb_controller/core/utils/orientation_utils.dart';
+import 'package:pb_controller/core/widgets/connection_status_badge.dart';
 import 'package:pb_controller/core/widgets/control_start_stop.dart';
 import 'package:pb_controller/core/widgets/gamepad_appbar_controls.dart';
 import 'package:pb_controller/core/widgets/gamepad_control_toolbar.dart';
@@ -366,6 +367,79 @@ void main() {
       await unmount(tester);
     });
   }
+
+  double noticeOpacity(WidgetTester tester) => tester
+      .widget<FadeTransition>(
+        find
+            .ancestor(
+              of: find.byKey(const ValueKey('gamepad-notice')),
+              matching: find.byType(FadeTransition),
+            )
+            .first,
+      )
+      .opacity
+      .value;
+
+  // Tapping the locked pad again and again keeps one card up (no new
+  // slide-in) and it leaves 2 s after the last tap.
+  testWidgets('repeated locked taps: one card, 2 s after the last tap', (
+    tester,
+  ) async {
+    presentConnected();
+    await mount(tester, const GamepadPage(variant: GamepadVariant.four));
+    final pad = find.byKey(const ValueKey('control-locked-tap'));
+    await tester.tap(pad, warnIfMissed: false);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(noticeOpacity(tester), 1);
+    for (var i = 0; i < 2; i++) {
+      await tester.pump(const Duration(milliseconds: 900));
+      await tester.tap(pad, warnIfMissed: false);
+      await tester.pump();
+      // Still the same card, fully shown: not sliding in again.
+      expect(find.byKey(const ValueKey('gamepad-notice')), findsOneWidget);
+      expect(noticeOpacity(tester), 1);
+    }
+    await tester.pump(const Duration(milliseconds: 1900));
+    expect(find.text('Tap Start to drive.'), findsOneWidget);
+    // 2 s, then the 0.2 s slide out.
+    await tester.pump(const Duration(milliseconds: 150));
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(find.text('Tap Start to drive.'), findsNothing);
+    await unmount(tester);
+  });
+
+  testWidgets('Start takes the hint away at once', (tester) async {
+    presentConnected();
+    await mount(tester, const GamepadPage(variant: GamepadVariant.four));
+    await tester.tap(
+      find.byKey(const ValueKey('control-locked-tap')),
+      warnIfMissed: false,
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Tap Start to drive.'), findsOneWidget);
+    await tester.tap(find.byType(ControlStartStopButton));
+    await tester.pump();
+    expect(find.text('Tap Start to drive.'), findsNothing);
+    await tester.pump(const Duration(seconds: 6));
+    await unmount(tester);
+  });
+
+  testWidgets('Bluetooth takes the hint away at once', (tester) async {
+    await mount(tester, const GamepadPage(variant: GamepadVariant.four));
+    await tester.tap(
+      find.byKey(const ValueKey('control-locked-tap')),
+      warnIfMissed: false,
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+    const hint = 'Connect your robot first. Tap Bluetooth at the top.';
+    expect(find.text(hint), findsOneWidget);
+    await tester.tap(find.byType(ConnectionStatusBadge));
+    await tester.pump();
+    expect(find.text(hint), findsNothing);
+    await tester.pump(const Duration(seconds: 1));
+    await unmount(tester);
+  });
 
   test('long notices stay 5 s, short ones 3 s', () {
     expect(
