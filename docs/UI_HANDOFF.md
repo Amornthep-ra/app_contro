@@ -144,12 +144,12 @@ Home is the first page in the clean white / light gray style (`CleanPalette` in 
 
 - Header: 40 px navy rounded-square logo showing only "PB" (`PbLogoMark(showWordmark: false)`), "PB Controller", a spaced "PRINCEBOT", and a status pill on the right (ONLINE / SEARCHING / OFFLINE from the presentation tone, excluded from semantics). When scrolled the bar gets the canvas colour and a hairline.
 - Connection card: `RobotScanIllustration` (`widgets/robot_scan_illustration.dart`, a vector robot on a dotted panel) on top, then the status title (device name when connected), the hint or the connected / security line with signal bars, then one navy pill button. Not connected: **Scan devices** (with **Reconnect** beside it when a last device exists). Connected: a round **Manage connection** button, plus **Enter pair code** when the board needs it.
-- The robot moves only while searching (scanning, connecting, reconnecting, turning on, checking): rings travel outwards, the eyes look around, the antenna pings. Idle, connected (green eyes) and unavailable (dimmed eyes) are still frames. `animate` follows `_motionEnabled` (off under `flutter test` and with reduce-motion).
+- The robot moves only while searching (scanning, connecting, reconnecting, turning on, checking): rings travel outwards, the eyes look around, the antenna pings. While idle or connected (green eyes) it plays: it breathes, the antenna sways, and every ~1.4 s it does one antic in a fixed, varied order (blink, look, hop, dance, wink, drive, wiggle, surprised, tilt, shimmy, doze). Unavailable (dimmed eyes) is a still frame. `animate` follows `_motionEnabled` (off under `flutter test` and with reduce-motion); the motion runs only while Home is on top (the tickers pause when another page covers it).
 - CONTROL MODES: two full-width rows (Controller, LineSonic), each one button with an icon tile and a chevron.
 - RESOURCES: a 2 x 2 grid of link tiles (Guide, How to use, Arduino library, Contact) with the same keys and semantics labels as before; tiles on a row share a height so text can wrap at large text scales.
 - Footer `PB CONTROLLER · vX` in monospace. Content max width 560.
 - `HomePage(animateBackground: false)` turns off the entrance and the robot's motion.
-- Tests: `test/robot_scan_illustration_test.dart` (moves only while searching with motion on); the Home tests in `test/widget_test.dart`, `home_*_test.dart`.
+- Tests: `test/robot_scan_illustration_test.dart` (searching, playing, still); the Home tests in `test/widget_test.dart`, `home_*_test.dart`.
 
 ---
 
