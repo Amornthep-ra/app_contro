@@ -32,8 +32,6 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   assets:
-    - assets/BG.png
-    - assets/BG_Portrait.png
     - assets/Back.png
     - assets/Settings.png
     - assets/icons/

@@ -11,6 +11,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/ble/ble_connection_coordinator.dart';
 import '../../core/ble/ble_manager.dart';
 import '../../core/ble/ble_presentation_state.dart';
+import '../../core/ui/ambient_motion.dart';
 import '../../core/ui/control_mode.dart';
 import '../../core/ui/control_mode_preference.dart';
 import '../../core/routes/app_routes.dart';
@@ -25,7 +26,6 @@ import '../gamepad/gamepad_4_button_page.dart';
 import '../gamepad/gamepad_mode_edit.dart';
 import '../joystick/joystick/presentation/joystick.dart';
 import '../linesonic/linesonic_page.dart';
-import 'widgets/home_backdrop.dart';
 import '../../core/ui/lavender_glass.dart';
 
 const double _kToolbarHeight = 68;
@@ -39,7 +39,6 @@ class HomePage extends StatefulWidget {
     this.blePageBuilder,
     this.blePresentationState,
     this.animateBackground,
-    this.backgroundFrameTime,
     this.readRssi,
     this.rssiPollInterval = const Duration(seconds: 3),
     this.pairingPromptLauncher = promptForBlePairingCode,
@@ -51,12 +50,9 @@ class HomePage extends StatefulWidget {
   final WidgetBuilder? blePageBuilder;
   final ValueListenable<BlePresentationState>? blePresentationState;
 
-  /// Ambient background motion. Null follows
-  /// [HomeBackdrop.motionEnabledByDefault].
+  /// Decorative motion (the entrance and the status orb). Null follows
+  /// [AmbientMotion.enabledByDefault].
   final bool? animateBackground;
-
-  /// Renders one fixed background frame (for previews/screenshots).
-  final Duration? backgroundFrameTime;
 
   /// Test seam: replaces [BleManager.readRssi].
   final Future<int?> Function()? readRssi;
@@ -203,8 +199,7 @@ class _HomePageState extends State<HomePage>
   }
 
   bool get _motionEnabled =>
-      widget.backgroundFrameTime == null &&
-      (widget.animateBackground ?? HomeBackdrop.motionEnabledByDefault) &&
+      (widget.animateBackground ?? AmbientMotion.enabledByDefault) &&
       !(MediaQuery.maybeDisableAnimationsOf(context) ?? false);
 
   void _bindBlePresentationState() {
@@ -460,10 +455,7 @@ class _HomePageState extends State<HomePage>
       body: Stack(
         fit: StackFit.expand,
         children: [
-          HomeBackdrop(
-            animate: widget.animateBackground,
-            frameTime: widget.backgroundFrameTime,
-          ),
+          const ColoredBox(color: LavenderPalette.canvas),
           BackdropGroup(
             child: NotificationListener<ScrollNotification>(
               onNotification: _handleScroll,

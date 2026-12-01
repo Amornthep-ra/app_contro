@@ -57,16 +57,10 @@ class _ControlModeSettingsPageState extends State<ControlModeSettingsPage> {
         if (!didPop) _closeSettings(context);
       },
       child: Scaffold(
-        backgroundColor: const Color(0xFFF5EDFF),
+        backgroundColor: LavenderPalette.canvas,
         body: Stack(
           fit: StackFit.expand,
           children: [
-            Image.asset(
-              AppAssets.controlBackground,
-              fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) =>
-                  const ColoredBox(color: Color(0xFFF5EDFF)),
-            ),
             const _SettingsBackdropDecoration(),
             SafeArea(
               child: LayoutBuilder(

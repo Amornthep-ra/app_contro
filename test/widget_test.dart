@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:pb_controller/core/ui/app_assets.dart';
+import 'package:pb_controller/core/ui/lavender_glass.dart';
 import 'package:pb_controller/core/ble/ble_manager.dart';
 import 'package:pb_controller/core/ui/control_mode.dart';
 import 'package:pb_controller/core/ui/control_mode_preference.dart';
@@ -74,23 +75,21 @@ void main() {
     },
   );
 
-  testWidgets('Portrait background renders the shared portrait template', (
+  testWidgets('Portrait background is the plain canvas colour', (
     WidgetTester tester,
   ) async {
     await tester.pumpWidget(
       const MaterialApp(home: PortraitBackground(child: SizedBox.expand())),
     );
 
-    expect(
-      find.byWidgetPredicate(
-        (widget) =>
-            widget is Image &&
-            widget.image is AssetImage &&
-            (widget.image as AssetImage).assetName ==
-                AppAssets.controlBackgroundPortrait,
+    final background = tester.widget<ColoredBox>(
+      find.descendant(
+        of: find.byType(PortraitBackground),
+        matching: find.byType(ColoredBox),
       ),
-      findsOneWidget,
     );
+    expect(background.color, LavenderPalette.canvas);
+    expect(find.byType(Image), findsNothing);
   });
 
   testWidgets('Orientation utility restores portrait after Control landscape', (
@@ -195,7 +194,7 @@ void main() {
     ]);
   });
 
-  testWidgets('Home page uses the portrait background below its app bar', (
+  testWidgets('Home page has the plain canvas below its app bar', (
     WidgetTester tester,
   ) async {
     final platformCalls = <MethodCall>[];
@@ -238,10 +237,7 @@ void main() {
     expect(
       find.byWidgetPredicate(
         (widget) =>
-            widget is Image &&
-            widget.image is AssetImage &&
-            (widget.image as AssetImage).assetName ==
-                AppAssets.controlBackgroundPortrait,
+            widget is ColoredBox && widget.color == LavenderPalette.canvas,
       ),
       findsOneWidget,
     );
@@ -542,7 +538,6 @@ void main() {
   testWidgets('LineSonic uses Cat Glass navigation and the shared back asset', (
     WidgetTester tester,
   ) async {
-
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
@@ -913,7 +908,9 @@ void main() {
     expect(find.text('Empty'), findsNWidgets(4));
     // Theme font, not the framework's monospace "no Material" text style.
     expect(
-      DefaultTextStyle.of(tester.element(find.text('Presets'))).style.fontFamily,
+      DefaultTextStyle.of(
+        tester.element(find.text('Presets')),
+      ).style.fontFamily,
       isNot('monospace'),
     );
 

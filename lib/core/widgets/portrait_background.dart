@@ -1,25 +1,14 @@
 import 'package:flutter/material.dart';
 
-import '../ui/app_assets.dart';
+import '../ui/lavender_glass.dart';
 
+/// The plain background of the portrait pages.
 class PortraitBackground extends StatelessWidget {
   final Widget child;
 
   const PortraitBackground({super.key, required this.child});
 
   @override
-  Widget build(BuildContext context) {
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        const ColoredBox(color: Color(0xFFF5F0FF)),
-        Image.asset(
-          AppAssets.controlBackgroundPortrait,
-          fit: BoxFit.cover,
-          filterQuality: FilterQuality.high,
-        ),
-        child,
-      ],
-    );
-  }
+  Widget build(BuildContext context) =>
+      ColoredBox(color: LavenderPalette.canvas, child: child);
 }

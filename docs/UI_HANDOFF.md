@@ -26,7 +26,7 @@
 
 ### Owner rules (must keep)
 1. **Do not change anything the Arduino library depends on**: BLE packets/commands, button IDs and names, joystick axis directions (Y- is up, Y+ down), the △ ○ ✕ □ face buttons, and the CMD / DRV / TRN / X / Y telemetry text and numbers.
-2. **Keep the backgrounds** `assets/BG_Portrait.png` (portrait pages) and `assets/BG.png` (control pages) unchanged. Restyle everything else to match them.
+2. **No background artwork.** Every page sits on the plain canvas colour `LavenderPalette.canvas` (`#F6F7F9`); `assets/BG.png` and `assets/BG_Portrait.png` are removed (first step of the move to a clean white / light gray style).
 3. English-only UI (`LanguageController` is locked to English on this branch).
 
 ### Commits on the branch (oldest → newest)
@@ -140,11 +140,10 @@ Not yet verified on a real device: Android ≤11, Android 12+, iOS.
 
 ## 4. Home (`lib/features/home/home_page.dart`) — DONE
 
-- `widgets/home_backdrop.dart` — `HomeBackdrop`: untouched `BG_Portrait.png` + optional ambient motion (drifting aurora light, twinkles on the painted sparkles, breathing glow on collar / paw sign / cat-house door, floating motes). ~30 fps timer; pauses when Home is covered, when the app is backgrounded, and with reduce-motion. `HomePage(animateBackground: false)` disables it.
+- Home has no backdrop widget any more: `HomeBackdrop` and its ambient motion (drawn on the old artwork) are removed with the artwork. `HomePage(animateBackground: false)` now only turns off the entrance and the status orb motion.
 - Header: logo badge + Kanit title + "Robot remote by PrinceBot"; frosted strip when scrolled.
 - BLE hero card: status orb, hint text, **Reconnect** + **Scan devices** when a last device exists, device name + signal + Manage when connected. The old "No recent device yet" card is merged into it.
 - Controller / LineSonic glass tiles with subtitles; Contact + Arduino Library grouped into a "Resources" list; version line `PB Controller · vX`; content max width 560; pull-to-refresh (which opened the BLE page) removed; dead `isDark`/`isThai` code removed.
-- Tests: `test/home_backdrop_test.dart` (motion pauses when covered / backgrounded / reduce-motion).
 
 ---
 
@@ -173,7 +172,7 @@ Files: `lib/features/gamepad/gamepad_4_button_page.dart`, `gamepad_mode_edit.dar
 
 ### Pad
 - `ControlInputGate`: locked controls (before Start / while suspended) are desaturated at 0.72 opacity; tapping them shows the "Tap Start to drive" notice; control state is kept across lock/unlock.
-- `ControlBackground`: same `BG.png`; on screens shorter than 400 px a soft lavender veil fades the bottom-corner cats (full at 340 px). Control positions untouched.
+- `ControlBackground`: the plain canvas colour (no artwork, no corner veil).
 
 ### Chrome
 - 8 BTN speed panel: light glass; DRV / TRN labels kept, small "Drive" / "Turn" captions added. 4 BTN Lo/Med/Hi menu unchanged.

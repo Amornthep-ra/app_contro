@@ -3,12 +3,14 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
-/// "Lavender Glass" colors, picked from the lavender cat background
-/// (`assets/BG_Portrait.png`). One violet → cyan family only.
+/// "Lavender Glass" colors. One violet → cyan family only.
 class LavenderPalette {
   LavenderPalette._();
 
   static const background = Color(0xFFF3EEFF);
+
+  /// The plain page background behind every screen (no artwork).
+  static const canvas = Color(0xFFF6F7F9);
   static const ink = Color(0xFF261B39);
   static const inkSoft = Color(0xA3261B39);
   static const inkMuted = Color(0x7A261B39);
