@@ -495,10 +495,9 @@ class GamepadControlPill extends StatelessWidget {
             ? (selected ? CleanPalette.well : CleanPalette.surface)
             : CleanPalette.well);
     final Border? border = interactive
-        ? Border.all(
-            color: selected ? CleanPalette.ink : CleanPalette.border,
-            width: selected ? 1.5 : 1,
-          )
+        // Same 1 px width open or closed: the border is part of the
+        // padding (Ink), and a wider one made "Speed · Med" wrap.
+        ? Border.all(color: selected ? CleanPalette.ink : CleanPalette.border)
         : null;
     return Semantics(
       button: interactive,

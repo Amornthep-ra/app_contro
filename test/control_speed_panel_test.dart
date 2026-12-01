@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pb_controller/core/ble/ble_manager.dart';
@@ -185,6 +186,13 @@ void main() {
     );
     // The slot is measured with the widest level: it does not jump.
     expect(tester.getSize(speedButton), before);
+    // Open or closed, the label stays on one line.
+    await tester.tap(speedButton);
+    await tester.pumpAndSettle();
+    final label = tester.renderObject<RenderParagraph>(
+      find.descendant(of: speedButton, matching: find.text('Speed · Hi')),
+    );
+    expect(label.size.height, lessThan(20));
     await unmount(tester);
   });
 }
