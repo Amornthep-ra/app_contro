@@ -387,12 +387,21 @@ class _ConnectionStatusBadgeState extends State<ConnectionStatusBadge>
             : Colors.black54;
         final controlLayout = GamepadControlScope.of(context);
         if (controlLayout != null) {
+          // Clean toolbar: a white pill; only the Bluetooth icon carries the
+          // state colour (no red / green / amber fill).
+          final tint = switch (presentation.kind) {
+            BlePresentationKind.notConnected => CleanPalette.danger,
+            _ => switch (tone) {
+              BlePresentationTone.connected => CleanPalette.success,
+              BlePresentationTone.busy => CleanPalette.warning,
+              BlePresentationTone.failure => CleanPalette.danger,
+              BlePresentationTone.neutral => CleanPalette.inkMuted,
+            },
+          };
           return Semantics(
             liveRegion: true,
             child: GamepadControlPill(
-              accent: accentColor,
-              backgroundColor: statusColor,
-              color: statusColor == null ? null : Colors.black87,
+              accent: tint,
               label: controlLayout.compactBle ? presentation.shortLabel : text,
               semanticLabel: presentation.semanticLabel,
               onTap: _openSheet,
@@ -400,15 +409,7 @@ class _ConnectionStatusBadgeState extends State<ConnectionStatusBadge>
               icon: SizedBox(
                 width: 16,
                 height: 16,
-                child: widget.iconAsset != null && connected
-                    ? Image.asset(
-                        widget.iconAsset!,
-                        color: statusColor == null ? null : foregroundColor,
-                        fit: BoxFit.contain,
-                        errorBuilder: (_, __, ___) =>
-                            Icon(icon, size: 16, color: foregroundColor),
-                      )
-                    : Icon(icon, size: 16, color: foregroundColor),
+                child: Icon(icon, size: 16, color: tint),
               ),
             ),
           );

@@ -482,10 +482,26 @@ class GamepadControlPill extends StatelessWidget {
   final String? semanticLabel;
   @override
   Widget build(BuildContext context) {
-    final ink = color ?? Color.lerp(const Color(0xFF35206B), accent, .12)!;
+    // Clean style: buttons (Speed, Bluetooth) are white with a hairline;
+    // read-only telemetry sits quietly on grey with no border, so it does
+    // not look tappable.
+    final interactive = onTap != null;
+    final ink =
+        color ?? (interactive ? CleanPalette.ink : CleanPalette.inkSoft);
     final layout = GamepadControlScope.of(context)!;
+    final surface =
+        backgroundColor ??
+        (interactive
+            ? (selected ? CleanPalette.well : CleanPalette.surface)
+            : CleanPalette.well);
+    final Border? border = interactive
+        ? Border.all(
+            color: selected ? CleanPalette.ink : CleanPalette.border,
+            width: selected ? 1.5 : 1,
+          )
+        : null;
     return Semantics(
-      button: onTap != null,
+      button: interactive,
       onTap: onTap,
       label: semanticLabel ?? label,
       excludeSemantics: true,
@@ -499,11 +515,11 @@ class GamepadControlPill extends StatelessWidget {
             borderRadius: BorderRadius.circular(999),
             overlayColor: WidgetStateProperty.resolveWith((states) {
               if (states.contains(WidgetState.pressed)) {
-                return accent.withValues(alpha: .16);
+                return CleanPalette.ink.withValues(alpha: .08);
               }
               if (states.contains(WidgetState.focused) ||
                   states.contains(WidgetState.hovered)) {
-                return accent.withValues(alpha: .09);
+                return CleanPalette.ink.withValues(alpha: .04);
               }
               return null;
             }),
@@ -514,41 +530,14 @@ class GamepadControlPill extends StatelessWidget {
                 height: layout.visualHeight,
                 // Read-only telemetry pills are tighter (see telemetryChrome).
                 padding: EdgeInsets.symmetric(
-                  horizontal: onTap == null && icon == null && trailing == null
+                  horizontal: !interactive && icon == null && trailing == null
                       ? 6
                       : 8,
                 ),
                 decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      backgroundColor ?? Colors.white.withValues(alpha: .94),
-                      backgroundColor ??
-                          Color.lerp(
-                            const Color(0xFFF8EEFF),
-                            accent,
-                            selected ? .18 : .05,
-                          )!.withValues(alpha: .92),
-                    ],
-                  ),
+                  color: surface,
                   borderRadius: BorderRadius.circular(999),
-                  border: Border.all(
-                    color: Color.lerp(
-                      const Color(0xFFDCC5F0),
-                      accent,
-                      selected ? .65 : .20,
-                    )!,
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: const Color(
-                        0xFFB889E5,
-                      ).withValues(alpha: selected ? .22 : .12),
-                      blurRadius: 8,
-                      offset: const Offset(0, 2),
-                    ),
-                  ],
+                  border: border,
                 ),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
