@@ -58,8 +58,8 @@ enum RobotAntic {
   doze,
 }
 
-/// The little robot in Home's connection card, drawn as vectors on a dotted
-/// panel.
+/// The little robot in Home's connection card, wearing a small gold crown,
+/// drawn as vectors on a dotted panel.
 ///
 /// With [animate] on it loops while [RobotScanMood.searching]. While idle
 /// or connected it never quite stands still: it breathes, its antenna
@@ -289,7 +289,8 @@ class RobotScanPainter extends CustomPainter {
     // The robot is drawn in a 260 x 150 space, centred and scaled to fit.
     final u = math.min(size.width / 260, size.height / 150);
     canvas.save();
-    canvas.translate(size.width / 2, size.height / 2);
+    // A little below centre, so the crown has room when it jumps.
+    canvas.translate(size.width / 2, size.height / 2 + 6 * u);
     canvas.scale(u);
     _paintRings(canvas);
     _paintRobot(canvas);
@@ -356,6 +357,9 @@ class RobotScanPainter extends CustomPainter {
     var leftLid = 1.0; // 1 open, 0 closed
     var rightLid = 1.0;
     var eyeScale = 1.0;
+    // The crown sits a little askew and lags behind jumps.
+    var crownLift = 0.0;
+    var crownTilt = -.14;
 
     // Idle: it breathes (a slight rise and stretch) and the antenna sways.
     final b = breath;
@@ -382,10 +386,13 @@ class RobotScanPainter extends CustomPainter {
       case RobotAntic.hop:
         // Up and down, then a squash as it lands.
         final air = anticT < .7 ? math.sin(anticT / .7 * math.pi) : 0.0;
-        lift = -16 * air;
+        lift = -13 * air;
         final land = anticT < .7 ? 0.0 : math.sin((anticT - .7) / .3 * math.pi);
         squashY = 1 - .10 * land;
         antennaLean = .18 * land;
+        // The crown floats off the head at the top and drops back on.
+        crownLift = -5 * math.sin(anticT.clamp(0.0, .85) / .85 * math.pi);
+        crownTilt += .10 * land;
       case RobotAntic.tilt:
         lean = .16 * _bump;
         look = 2.6 * _bump;
@@ -401,6 +408,8 @@ class RobotScanPainter extends CustomPainter {
         final side = (anticT * 4).floor().isEven ? 1.0 : -1.0;
         final hop = math.sin(beat * math.pi);
         lift = -9 * hop * (1 - anticT * .3);
+        crownLift = -3 * hop;
+        crownTilt += side * .10 * hop;
         lean = side * .13 * hop;
         antennaLean = -side * .35 * hop;
         look = side * 3 * hop;
@@ -416,6 +425,7 @@ class RobotScanPainter extends CustomPainter {
         final pop = anticT < .35 ? math.sin(anticT / .35 * math.pi) : 0.0;
         lift = -11 * pop;
         eyeScale = 1 + .28 * _bump;
+        crownLift = -6 * math.sin(anticT.clamp(0.0, .6) / .6 * math.pi);
       case RobotAntic.doze:
         // Lids droop and the head nods, then a quick wake-up.
         if (anticT < .8) {
@@ -429,6 +439,7 @@ class RobotScanPainter extends CustomPainter {
           final wake = math.sin((anticT - .8) / .2 * math.pi);
           lift = -8 * wake;
           eyeScale = 1 + .18 * wake;
+          crownLift = -6 * wake;
         }
       case null:
         break;
@@ -437,7 +448,7 @@ class RobotScanPainter extends CustomPainter {
     const floor = 42.0; // where the wheels touch
 
     // Soft contact shadow: smaller while the robot is in the air.
-    final air = (-lift / 16).clamp(0.0, 1.0);
+    final air = (-lift / 13).clamp(0.0, 1.0);
     canvas.drawOval(
       Rect.fromCenter(
         center: Offset(slide, floor - 2),
@@ -493,6 +504,8 @@ class RobotScanPainter extends CustomPainter {
     canvas.drawRRect(body, fill);
     canvas.drawRRect(body, stroke);
 
+    _paintCrown(canvas, crownLift, crownTilt, stroke);
+
     // Eyes: the two round sensors on the front.
     final pupilColor = switch (mood) {
       RobotScanMood.idle => _ink,
@@ -529,6 +542,44 @@ class RobotScanPainter extends CustomPainter {
     for (final x in [-8.0, 0.0, 8.0]) {
       canvas.drawLine(Offset(x, 22), Offset(x, 28), grille);
     }
+    canvas.restore();
+  }
+
+  /// A small gold crown on the head, left of the antenna.
+  void _paintCrown(Canvas canvas, double lift, double tilt, Paint stroke) {
+    const gold = Color(0xFFF5B83D);
+    const jewel = Color(0xFFE5484D);
+    canvas.save();
+    // Pivot on the middle of its band, which rests on the head (y = -29).
+    canvas.translate(-10, -30 + lift);
+    canvas.rotate(tilt);
+    final crown = Path()
+      ..moveTo(-18, 0)
+      ..lineTo(-18, -8)
+      ..lineTo(-21, -21)
+      ..lineTo(-9, -12)
+      ..lineTo(0, -24)
+      ..lineTo(9, -12)
+      ..lineTo(21, -21)
+      ..lineTo(18, -8)
+      ..lineTo(18, 0)
+      ..close();
+    canvas.drawPath(crown, Paint()..color = gold);
+    canvas.drawPath(crown, stroke..strokeWidth = 2.2);
+    // The band.
+    canvas.drawLine(const Offset(-18, -7), const Offset(18, -7), stroke);
+    // Balls on the points and a jewel on the band.
+    final ball = Paint()..color = gold;
+    for (final tip in const [
+      Offset(-21, -21),
+      Offset(0, -24),
+      Offset(21, -21),
+    ]) {
+      canvas.drawCircle(tip, 3, ball);
+      canvas.drawCircle(tip, 3, stroke..strokeWidth = 1.8);
+    }
+    canvas.drawCircle(const Offset(0, -3.5), 2.6, Paint()..color = jewel);
+    stroke.strokeWidth = 2.6;
     canvas.restore();
   }
 
