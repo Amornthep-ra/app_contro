@@ -76,6 +76,11 @@ flutter_native_splash:
 flutter_launcher_icons:
   android: true
   ios: true
-  image_path: "assets/Logo/App_Icon.png"
-  adaptive_icon_foreground: "assets/Logo/App_Icon.png"
-  adaptive_icon_background: "#121212"
+  # Source art lives outside assets/ so it is not bundled into the app.
+  image_path: "tool/icon/app_icon.png"
+  # The art is full-bleed: a small inset keeps "Controller" inside the
+  # adaptive-icon safe circle without showing the background colour.
+  adaptive_icon_foreground: "tool/icon/app_icon.png"
+  adaptive_icon_foreground_inset: 5
+  adaptive_icon_background: "#101B2C"
+  remove_alpha_ios: true
