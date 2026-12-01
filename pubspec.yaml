@@ -68,6 +68,9 @@ flutter_native_splash:
 
   android_12:
     color: "#03080B"
+    # Android 12+ always draws an icon here, the launcher icon unless one is
+    # given: a transparent one leaves the screen plain dark.
+    image: tool/splash/android12_blank.png
 
 
 flutter_launcher_icons:
