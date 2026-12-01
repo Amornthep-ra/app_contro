@@ -134,9 +134,10 @@ void main() {
     }
   });
 
-  // Text x2 on a 640 px wide window: the editor's pad is 0, 14 and 30 px
-  // tall at these heights (the editor needs 32 px for a control).
-  for (final height in const [120.0, 148.0, 164.0]) {
+  // Text x2 on a 640 px wide window: the editor's pad is 0, 14, 30 and 86 px
+  // tall at these heights (the editor needs 32 px for a control; 86 px is
+  // just above the 80 px from which Edit stores the fitted spots).
+  for (final height in const [120.0, 148.0, 164.0, 220.0]) {
     testWidgets('Joystick: Edit on a ${height.toInt()} px window, then room '
         'again, saves a finite layout', (tester) async {
       addTearDown(tester.view.reset);
@@ -151,15 +152,26 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(_nonFiniteBoxes(tester), isEmpty);
 
-      // Room again: the face buttons are apart, not stacked on one spot.
+      // Room again: the face buttons do not overlap one another.
       tester.view.physicalSize = const Size(640, 360);
       await tester.pump(const Duration(milliseconds: 300));
       final items = _byTypeName('_EditableButtonItem');
-      final centres = {
+      final rects = [
         for (var i = 0; i < items.evaluate().length; i++)
-          tester.getCenter(items.at(i)),
-      };
-      expect(centres, hasLength(4));
+          tester.getRect(items.at(i)),
+      ];
+      expect(rects, hasLength(4));
+      for (var i = 0; i < rects.length; i++) {
+        for (var j = i + 1; j < rects.length; j++) {
+          final a = rects[i];
+          final b = rects[j];
+          expect(
+            (a.center - b.center).distance,
+            greaterThanOrEqualTo((a.width + b.width) / 2 - 1),
+            reason: 'face buttons $i and $j overlap: $a, $b',
+          );
+        }
+      }
 
       // Move a stick (select, then drag) and press Done: both save.
       final stick = tester.getCenter(_byTypeName('_EditableJoystick').first);
