@@ -172,13 +172,7 @@ mixin ControlPageMixin<T extends StatefulWidget> on State<T> {
         }
         return;
       }
-      showGamepadTopNotice(
-        context,
-        message: controlStartFailureMessage(
-          BleConnectionCoordinator.instance.state,
-        ),
-        style: GamepadNoticeStyle.error,
-      );
+      showStartBluetoothNotice(failed: true);
       return;
     }
     controlOwner = owner;
@@ -324,14 +318,25 @@ mixin ControlPageMixin<T extends StatefulWidget> on State<T> {
       startAttention.ping();
       return;
     }
+    showStartBluetoothNotice(failed: false);
+  }
+
+  /// What stands between the user and driving when no robot drives yet
+  /// (`controlStartFailureMessage`). A message that sends them to the
+  /// Bluetooth badge is a hint (Bluetooth look) and rings the badge; one
+  /// fixed elsewhere (phone settings, robot update) is red after a failed
+  /// Start, with nothing to ring.
+  void showStartBluetoothNotice({required bool failed}) {
+    final state = BleConnectionCoordinator.instance.state;
+    final toBluetooth = controlStartFailureNeedsBluetooth(state);
     showGamepadTopNotice(
       context,
-      message: controlStartFailureMessage(
-        BleConnectionCoordinator.instance.state,
-      ),
-      style: GamepadNoticeStyle.ble,
+      message: controlStartFailureMessage(state),
+      style: toBluetooth || !failed
+          ? GamepadNoticeStyle.ble
+          : GamepadNoticeStyle.error,
     );
-    bluetoothAttention.ping();
+    if (toBluetooth) bluetoothAttention.ping();
   }
 
   /// The toolbar's Bluetooth badge, ringed when a locked tap points at it.

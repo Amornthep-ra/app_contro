@@ -6,6 +6,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pb_controller/core/ble/ble_connection_coordinator.dart';
 import 'package:pb_controller/core/ble/ble_manager.dart';
 import 'package:pb_controller/core/utils/orientation_utils.dart';
 import 'package:pb_controller/core/widgets/connection_status_badge.dart';
@@ -17,7 +18,40 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 final _ring = find.byKey(ControlAttentionRing.ringKey);
 
+/// Shows the coordinator in [state] until the test ends.
+void _presentCoordinator(
+  BleConnectionCoordinatorState Function(BleConnectionCoordinatorState) edit,
+) {
+  final coordinator = BleConnectionCoordinator.instance;
+  final before = coordinator.state;
+  coordinator.debugEmitForTesting(edit(before));
+  addTearDown(() => coordinator.debugEmitForTesting(before));
+}
+
 void main() {
+  test('which Start failures send the user to Bluetooth', () {
+    const none = BleConnectionCoordinatorState();
+    expect(controlStartFailureNeedsBluetooth(none), isTrue);
+    expect(
+      controlStartFailureNeedsBluetooth(
+        none.copyWith(recoveryOutcome: BleRecoveryOutcome.credentialRejected),
+      ),
+      isTrue,
+    );
+    for (final reason in const [
+      controlStartMtuTooSmall,
+      'scan_unavailable:bluetoothOff',
+      'scan_unavailable:permissionDenied',
+      'scan_unavailable:locationServiceOff',
+    ]) {
+      expect(
+        controlStartFailureNeedsBluetooth(none.copyWith(failureReason: reason)),
+        isFalse,
+        reason: reason,
+      );
+    }
+  });
+
   group('ControlAttentionRing', () {
     late ControlAttentionSignal signal;
     setUp(() => signal = ControlAttentionSignal());
@@ -217,6 +251,61 @@ void main() {
       await tester.pump();
       await unmount(tester);
     });
+
+    final failingPages = <String, Widget Function()>{
+      '8 BTN': () => GamepadPage(
+        variant: GamepadVariant.eight,
+        acquireControl: () async => null,
+      ),
+      'Joystick': () => JoystickPage(acquireControl: () async => null),
+    };
+
+    for (final page in failingPages.entries) {
+      testWidgets('${page.key}: Start with no robot points at Bluetooth', (
+        tester,
+      ) async {
+        _presentCoordinator((s) => s.copyWith(clearFailure: true));
+        await mount(tester, page.value());
+        await tester.tap(find.byType(ControlStartStopButton));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(
+          find.text('Connect your robot first. Tap Bluetooth at the top.'),
+          findsOneWidget,
+        );
+        // A hint, not a red error.
+        expect(find.byIcon(Icons.error_outline_rounded), findsNothing);
+        expect(_ring, findsOneWidget);
+        expect(
+          tester
+              .getRect(_ring)
+              .contains(tester.getCenter(find.byType(ConnectionStatusBadge))),
+          isTrue,
+        );
+        await tester.pump(const Duration(seconds: 6));
+        await unmount(tester);
+      });
+
+      testWidgets('${page.key}: Start with Bluetooth off stays red, no ring', (
+        tester,
+      ) async {
+        _presentCoordinator(
+          (s) => s.copyWith(failureReason: 'scan_unavailable:bluetoothOff'),
+        );
+        await mount(tester, page.value());
+        await tester.tap(find.byType(ControlStartStopButton));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(
+          find.text('Bluetooth is off. Turn it on, then tap Start.'),
+          findsOneWidget,
+        );
+        expect(find.byIcon(Icons.error_outline_rounded), findsOneWidget);
+        expect(_ring, findsNothing);
+        await tester.pump(const Duration(seconds: 6));
+        await unmount(tester);
+      });
+    }
 
     for (final page in pages.entries) {
       testWidgets('${page.key}: no robot, the Bluetooth badge rings', (

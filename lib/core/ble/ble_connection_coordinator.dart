@@ -201,6 +201,19 @@ String controlStartFailureMessage(BleConnectionCoordinatorState state) {
   }
 }
 
+/// Whether [controlStartFailureMessage] sends the user to the Bluetooth
+/// badge ("Connect your robot first", "Forget it in Bluetooth"). The others
+/// are fixed elsewhere: the phone's settings (Bluetooth off, permission,
+/// Location) or the robot (software update).
+bool controlStartFailureNeedsBluetooth(BleConnectionCoordinatorState state) =>
+    switch (state.failureReason) {
+      controlStartMtuTooSmall ||
+      'scan_unavailable:bluetoothOff' ||
+      'scan_unavailable:permissionDenied' ||
+      'scan_unavailable:locationServiceOff' => false,
+      _ => true,
+    };
+
 /// User input is required only when this board has not been paired before.
 bool requiresBlePairingCode(BleControlSecurityState state) =>
     state == BleControlSecurityState.pairingRequired;
