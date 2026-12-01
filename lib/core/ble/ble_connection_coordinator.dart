@@ -182,24 +182,22 @@ const controlStartMtuTooSmall = 'mtu_too_small';
 String controlStartFailureMessage(BleConnectionCoordinatorState state) {
   switch (state.failureReason) {
     case controlStartMtuTooSmall:
-      return 'This board cannot receive control data (BLE MTU too small). '
-          'Update the board firmware, then reconnect.';
+      // BLE MTU too small for control packets.
+      return 'Your robot needs a software update before it can drive.';
     case 'scan_unavailable:bluetoothOff':
-      return 'Bluetooth is off. Turn it on, then tap Start again.';
+      return 'Bluetooth is off. Turn it on, then tap Start.';
     case 'scan_unavailable:permissionDenied':
-      return 'Bluetooth permission is needed. Allow it in Settings, '
-          'then tap Start again.';
+      return 'Allow Bluetooth for this app in Settings, then tap Start.';
     case 'scan_unavailable:locationServiceOff':
-      return 'Location is off. Turn it on to find the board, '
-          'then tap Start again.';
+      return 'Turn on Location to find your robot, then tap Start.';
   }
   switch (state.recoveryOutcome) {
     case BleRecoveryOutcome.credentialMismatchSuspected:
     case BleRecoveryOutcome.credentialRejected:
-      return 'Saved pairing does not match this board. '
-          'Use Forget device to pair again.';
+      return 'The saved PIN does not work with this robot. '
+          'Forget it in Bluetooth, then connect again.';
     default:
-      return 'Connect to a BLE device, then tap Start again.';
+      return 'Connect your robot first. Tap Bluetooth at the top.';
   }
 }
 

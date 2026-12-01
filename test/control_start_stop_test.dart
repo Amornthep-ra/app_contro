@@ -313,13 +313,68 @@ void main() {
       await tester.runAsync(() => precacheImage(image, element));
     }
     await tester.pumpAndSettle();
-    expect(find.text('Tap Start to drive'), findsNothing);
+    expect(find.text('Tap Start to drive.'), findsNothing);
 
     await tester.tap(find.byType(GamepadImageHoldButton).first);
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('Tap Start to drive'), findsOneWidget);
+    expect(find.text('Tap Start to drive.'), findsOneWidget);
+    // A hint, not a warning: ▶, not ⚠.
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('gamepad-notice')),
+        matching: find.byIcon(Icons.play_arrow_rounded),
+      ),
+      findsOneWidget,
+    );
+    await tester.pump(const Duration(seconds: 4));
     await unmount(tester);
   });
+
+  test('long notices stay 5 s, short ones 3 s', () {
+    expect(
+      gamepadNoticeDuration('Tap Start to drive.'),
+      const Duration(seconds: 3),
+    );
+    expect(
+      gamepadNoticeDuration(
+        'The saved PIN does not work with this robot. '
+        'Forget it in Bluetooth, then connect again.',
+      ),
+      const Duration(seconds: 5),
+    );
+  });
+
+  // The notice sits 8 px under the toolbar, also when the toolbar wraps
+  // to two rows (8 BTN at 640 px), so it never covers a toolbar control.
+  for (final (name, size, rowCount) in [
+    ('eight-button', const Size(800, 360), 1),
+    ('eight-button', const Size(640, 360), 2),
+  ]) {
+    testWidgets('$name at ${size.width.toInt()} px: notice under the '
+        '$rowCount-row toolbar', (tester) async {
+      await mount(tester, modes[name]!(), size: size);
+      final rows = tester.widget<GamepadControlRows>(
+        find.byType(GamepadControlRows),
+      );
+      expect(rows.layout.rows, hasLength(rowCount));
+      showGamepadTopNotice(
+        tester.element(find.byType(GamepadModeEdit)),
+        message: 'Tap Stop first, then open Bluetooth.',
+        style: GamepadNoticeStyle.ble,
+      );
+      // Let the 200 ms slide-in finish.
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      final notice = tester.getRect(
+        find.byKey(const ValueKey('gamepad-notice')),
+      );
+      final bar = tester.getRect(find.byType(GamepadControlRows));
+      expect(notice.top, greaterThanOrEqualTo(bar.bottom));
+      expect(notice.top - bar.bottom, lessThan(24));
+      await tester.pump(const Duration(seconds: 4));
+      await unmount(tester);
+    });
+  }
 
   testWidgets('wide screens keep the full Bluetooth wording', (tester) async {
     await mount(tester, const JoystickPage(), size: const Size(914, 411));

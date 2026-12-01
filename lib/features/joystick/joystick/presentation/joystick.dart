@@ -1084,7 +1084,7 @@ class _JoystickPageState extends State<JoystickPage>
       _editNotices.showSizeLimit(context, atMax: atMax);
 
   void _showSizeEdgeWarning() {
-    const msg = 'Buttons must stay inside the safe zone.';
+    const msg = 'Keep buttons inside the screen.';
     showGamepadTopNotice(
       context,
       message: msg,
@@ -1268,7 +1268,7 @@ class _JoystickPageState extends State<JoystickPage>
         subdued: true,
         onManagementBlocked: () => showGamepadTopNotice(
           context,
-          message: 'Use Emergency Stop before managing BLE.',
+          message: 'Tap Stop first, then open Bluetooth.',
           style: GamepadNoticeStyle.ble,
         ),
       ),

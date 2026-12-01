@@ -295,8 +295,8 @@ mixin ControlPageMixin<T extends StatefulWidget> on State<T> {
   void showStartFirstNotice() {
     showGamepadTopNotice(
       context,
-      message: 'Tap Start to drive',
-      style: GamepadNoticeStyle.warning,
+      message: 'Tap Start to drive.',
+      style: GamepadNoticeStyle.info,
     );
   }
 

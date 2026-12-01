@@ -330,10 +330,7 @@ class _Gamepad4ButtonPageState extends State<Gamepad4ButtonPage>
   String? _editWarningId;
   Size? _panelSize;
   Timer? _editWarningTimer;
-  final _editNotices = GamepadEditNotices(
-    maxSizeMessage: 'Maximum size is 80%.',
-    minSizeMessage: 'Minimum size reached.',
-  );
+  final _editNotices = GamepadEditNotices();
   final _history = GamepadEditHistory<_EditSnapshot>();
   Timer? _tick;
   int _lastSendMs = 0;
@@ -1349,7 +1346,7 @@ class _Gamepad4ButtonPageState extends State<Gamepad4ButtonPage>
                       subdued: true,
                       onManagementBlocked: () => showGamepadTopNotice(
                         context,
-                        message: 'Use Emergency Stop before managing BLE.',
+                        message: 'Tap Stop first, then open Bluetooth.',
                         style: GamepadNoticeStyle.ble,
                       ),
                     ),

@@ -1580,7 +1580,7 @@ class _GamepadModeEditState extends State<GamepadModeEdit>
                       subdued: true,
                       onManagementBlocked: () => showGamepadTopNotice(
                         context,
-                        message: 'Use Emergency Stop before managing BLE.',
+                        message: 'Tap Stop first, then open Bluetooth.',
                         style: GamepadNoticeStyle.ble,
                       ),
                     ),

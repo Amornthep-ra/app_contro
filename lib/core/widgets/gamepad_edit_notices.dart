@@ -13,8 +13,8 @@ class GamepadEditNotices {
   int _lastBoundaryWarningMs = 0;
 
   GamepadEditNotices({
-    this.maxSizeMessage = 'Max size reached',
-    this.minSizeMessage = 'Min size reached',
+    this.maxSizeMessage = 'This is the biggest size.',
+    this.minSizeMessage = 'This is the smallest size.',
   });
 
   void showSizeLimit(BuildContext context, {required bool atMax}) {
@@ -32,7 +32,7 @@ class GamepadEditNotices {
     _lastBoundaryWarningMs = now;
     showGamepadTopNotice(
       context,
-      message: 'Buttons must stay inside the safe zone.',
+      message: 'Keep buttons inside the screen.',
       duration: _duration,
       style: GamepadNoticeStyle.warning,
     );
@@ -44,7 +44,7 @@ class GamepadEditNotices {
     _lastOverlapWarningMs = now;
     showGamepadTopNotice(
       context,
-      message: 'Buttons cannot overlap.',
+      message: "Buttons can't overlap.",
       duration: _duration,
       style: GamepadNoticeStyle.warning,
     );

@@ -1107,7 +1107,7 @@ void main() {
       );
       expect(
         controlStartFailureMessage(coordinator.state),
-        contains('permission'),
+        contains('Allow Bluetooth'),
       );
       expect(BleManager.instance.isControlSessionActive, isFalse);
       await coordinator.dispose();
@@ -1129,7 +1129,7 @@ void main() {
       );
       expect(
         message('last_device_not_found'),
-        'Connect to a BLE device, then tap Start again.',
+        'Connect your robot first. Tap Bluetooth at the top.',
       );
     });
   });
@@ -1169,7 +1169,7 @@ void main() {
       expect(coordinator.state.failureReason, controlStartMtuTooSmall);
       expect(
         controlStartFailureMessage(coordinator.state),
-        contains('MTU too small'),
+        'Your robot needs a software update before it can drive.',
       );
       expect(BleManager.instance.isControlSessionActive, isFalse);
       await coordinator.dispose();
