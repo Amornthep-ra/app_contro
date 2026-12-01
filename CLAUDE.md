@@ -30,3 +30,8 @@ Pick the cheapest model that does the job well; say which one you used when you 
 | **Fable 5.2** (`fable`) | Only the hard, high-risk cases: large refactors that touch the control pages' behaviour, BLE / control-loop timing or anything near the Arduino protocol, a second opinion when a review and the plan disagree. Use sparingly. |
 
 Do the work inline instead of spawning when it is a handful of tool calls. Forks inherit the parent's model.
+
+## pstack skills
+pstack (Lauren Tan's skills, `/pstack:<name>`) is installed for all projects. Here, use a pstack skill only when the owner types it or an approved plan names it.
+The rules in this file win over any pstack skill: wait for the owner's go-ahead before changing code, merge only on the owner's word, and pick subagent models from the table above.
+Do not run `/pstack:setup-pstack` (it writes model choices for every project) or `/pstack:poteto-mode`.
