@@ -413,39 +413,41 @@ void main() {
           ),
           findsOneWidget,
         );
-        expect(tester.getSize(contact).height, lessThan(104));
+        // Tiles on one row share a height, however the text wraps.
+        final library = find.byKey(
+          const ValueKey('home-arduino-library-action'),
+        );
+        expect(tester.getSize(contact), tester.getSize(library));
+        expect(tester.getTopLeft(contact).dy, tester.getTopLeft(library).dy);
 
         final semantics = tester.getSemantics(contact);
         expect(semantics.label, contains('Contact'));
         expect(semantics.label, contains('Follow us on Facebook'));
         expect(semantics.flagsCollection.isButton, isTrue);
 
-        // The YouTube tutorial link sits above Contact.
+        // Resources is a 2 x 2 grid: Guide and How to use on the first
+        // row, Contact on the second.
         final tutorial = find.byKey(const ValueKey('home-tutorial-action'));
         expect(tutorial, findsOneWidget);
         expect(
-          tester.getTopLeft(tutorial).dy,
-          lessThan(tester.getTopLeft(contact).dy),
+          tester.getBottomLeft(tutorial).dy,
+          lessThanOrEqualTo(tester.getTopLeft(contact).dy),
         );
         final tutorialSemantics = tester.getSemantics(tutorial);
         expect(tutorialSemantics.label, contains('How to use'));
         expect(tutorialSemantics.label, contains('YouTube'));
         expect(tutorialSemantics.flagsCollection.isButton, isTrue);
-        expect(tester.getSize(tutorial).height, lessThan(104));
 
-        // Guide sits first in Resources, directly above How to use, with
-        // the same row look and size.
+        // Guide is first, beside How to use, with the same look and size.
         final guide = find.byKey(const ValueKey('home-guide-action'));
         expect(guide, findsOneWidget);
+        expect(tester.getTopLeft(guide).dy, tester.getTopLeft(tutorial).dy);
         expect(
-          tester.getBottomLeft(guide).dy,
-          lessThanOrEqualTo(tester.getTopLeft(tutorial).dy),
-        );
-        expect(
-          tester.getTopLeft(tutorial).dy - tester.getBottomLeft(guide).dy,
-          lessThan(2),
+          tester.getTopRight(guide).dx,
+          lessThan(tester.getTopLeft(tutorial).dx),
         );
         expect(tester.getSize(guide), tester.getSize(tutorial));
+        expect(tester.takeException(), isNull);
         final guideSemantics = tester.getSemantics(guide);
         expect(guideSemantics.label, contains('Guide'));
         expect(guideSemantics.label, contains('GitHub'));

@@ -195,7 +195,7 @@ class RobotScanPainter extends CustomPainter {
     for (final x in [-58.0, 58.0]) {
       canvas.drawRRect(
         RRect.fromRectAndRadius(
-          Rect.fromCenter(center: Offset(x, 18), width: 18, height: 40),
+          Rect.fromCenter(center: Offset(x, 22), width: 18, height: 38),
           const Radius.circular(8),
         ),
         solid,

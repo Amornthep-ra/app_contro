@@ -69,6 +69,12 @@ void main() {
     await tester.pumpAndSettle();
 
     // Home → Controller opens the last mode (4 BTN by default).
+    // Scrolled to mid-screen, clear of the app bar the page runs under.
+    await Scrollable.ensureVisible(
+      tester.element(find.text('Controller')),
+      alignment: .5,
+    );
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Controller'));
     await tester.pumpAndSettle();
     expect(find.byType(Gamepad4ButtonPage), findsOneWidget);

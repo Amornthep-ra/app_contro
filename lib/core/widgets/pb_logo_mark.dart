@@ -8,27 +8,38 @@ import '../ui/pb_lockup.dart';
 
 /// The app's logo, the "PB / Controller" lockup of the app icon, drawn as
 /// vectors on its deep navy ground: sharp at any size, no image asset.
-/// Fills its box; clip or decorate it from outside (Home shows it in a
-/// white-ringed circle).
+/// Fills its box; clip or decorate it from outside. With [showWordmark]
+/// false it draws the "PB" monogram alone, larger (for small sizes where
+/// the word would be unreadable).
 class PbLogoMark extends StatelessWidget {
-  const PbLogoMark({super.key});
+  const PbLogoMark({super.key, this.showWordmark = true});
+
+  final bool showWordmark;
 
   @override
   Widget build(BuildContext context) => Semantics(
     label: 'PB Controller logo',
     image: true,
-    child: const CustomPaint(painter: PbLogoPainter(), size: Size.infinite),
+    child: CustomPaint(
+      painter: PbLogoPainter(showWordmark: showWordmark),
+      size: Size.infinite,
+    ),
   );
 }
 
 class PbLogoPainter extends CustomPainter {
-  const PbLogoPainter();
+  const PbLogoPainter({this.showWordmark = true});
+
+  final bool showWordmark;
 
   static const _monogramColor = Color(0xFFF4F7FB);
   static const _wordColor = Color(0xFFDCE5F1);
 
   /// The lockup's ink box in design units (PB top to "Controller" baseline).
   static const _lockup = Rect.fromLTRB(272, 374, 976, 877);
+
+  /// The monogram's ink box alone.
+  static const _monogram = Rect.fromLTRB(374, 374, 878, 704);
 
   /// Share of the box's width the lockup takes, as on the app icon.
   static const _fill = .70;
@@ -47,15 +58,21 @@ class PbLogoPainter extends CustomPainter {
         ),
     );
 
+    final box = showWordmark ? _lockup : _monogram;
+    final fill = showWordmark ? _fill : .62;
     final k = math.min(
-      size.width * _fill / _lockup.width,
-      size.height * .85 / _lockup.height,
+      size.width * fill / box.width,
+      size.height * .85 / box.height,
     );
     canvas.save();
     canvas.translate(size.width / 2, size.height / 2);
     canvas.scale(k);
-    canvas.translate(-_lockup.center.dx, -_lockup.center.dy);
+    canvas.translate(-box.center.dx, -box.center.dy);
     canvas.drawPath(PbLockup.monogram(1), Paint()..color = _monogramColor);
+    if (!showWordmark) {
+      canvas.restore();
+      return;
+    }
     final word = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = PbLockup.wordStroke
@@ -69,5 +86,6 @@ class PbLogoPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(PbLogoPainter oldDelegate) => false;
+  bool shouldRepaint(PbLogoPainter oldDelegate) =>
+      oldDelegate.showWordmark != showWordmark;
 }

@@ -138,12 +138,18 @@ Not yet verified on a real device: Android ≤11, Android 12+, iOS.
 
 ---
 
-## 4. Home (`lib/features/home/home_page.dart`) — DONE
+## 4. Home (`lib/features/home/home_page.dart`) — DONE (clean style)
 
-- Home has no backdrop widget any more: `HomeBackdrop` and its ambient motion (drawn on the old artwork) are removed with the artwork. `HomePage(animateBackground: false)` now only turns off the entrance and the status orb motion.
-- Header: logo badge + Kanit title + "Robot remote by PrinceBot"; frosted strip when scrolled.
-- BLE hero card: status orb, hint text, **Reconnect** + **Scan devices** when a last device exists, device name + signal + Manage when connected. The old "No recent device yet" card is merged into it.
-- Controller / LineSonic glass tiles with subtitles; Contact + Arduino Library grouped into a "Resources" list; version line `PB Controller · vX`; content max width 560; pull-to-refresh (which opened the BLE page) removed; dead `isDark`/`isThai` code removed.
+Home is the first page in the clean white / light gray style (`CleanPalette` in `lib/core/ui/clean_palette.dart`, widgets in `lib/core/widgets/clean_widgets.dart`: `CleanCard`, `CleanPrimaryButton`, `CleanSecondaryButton`, `CleanSectionLabel`). No glass, gradients, shadows or background artwork. The other pages still use Lavender Glass on the plain canvas.
+
+- Header: 40 px navy rounded-square logo showing only "PB" (`PbLogoMark(showWordmark: false)`), "PB Controller", a spaced "PRINCEBOT", and a status pill on the right (ONLINE / SEARCHING / OFFLINE from the presentation tone, excluded from semantics). When scrolled the bar gets the canvas colour and a hairline.
+- Connection card: `RobotScanIllustration` (`widgets/robot_scan_illustration.dart`, a vector robot on a dotted panel) on top, then the status title (device name when connected), the hint or the connected / security line with signal bars, then one navy pill button. Not connected: **Scan devices** (with **Reconnect** beside it when a last device exists). Connected: a round **Manage connection** button, plus **Enter pair code** when the board needs it.
+- The robot moves only while searching (scanning, connecting, reconnecting, turning on, checking): rings travel outwards, the eyes look around, the antenna pings. Idle, connected (green eyes) and unavailable (dimmed eyes) are still frames. `animate` follows `_motionEnabled` (off under `flutter test` and with reduce-motion).
+- CONTROL MODES: two full-width rows (Controller, LineSonic), each one button with an icon tile and a chevron.
+- RESOURCES: a 2 x 2 grid of link tiles (Guide, How to use, Arduino library, Contact) with the same keys and semantics labels as before; tiles on a row share a height so text can wrap at large text scales.
+- Footer `PB CONTROLLER · vX` in monospace. Content max width 560.
+- `HomePage(animateBackground: false)` turns off the entrance and the robot's motion.
+- Tests: `test/robot_scan_illustration_test.dart` (moves only while searching with motion on); the Home tests in `test/widget_test.dart`, `home_*_test.dart`.
 
 ---
 

@@ -4,7 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:pb_controller/core/ble/ble_presentation_state.dart';
-import 'package:pb_controller/core/ui/lavender_glass.dart';
+import 'package:pb_controller/core/widgets/clean_widgets.dart';
 import 'package:pb_controller/core/utils/orientation_utils.dart';
 import 'package:pb_controller/features/home/home_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -76,7 +76,7 @@ void main() {
             .getRect(
               find.ancestor(
                 of: scan,
-                matching: find.byType(GradientActionButton),
+                matching: find.byType(CleanPrimaryButton),
               ),
             )
             .centerLeft +

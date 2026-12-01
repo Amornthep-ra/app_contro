@@ -12,12 +12,13 @@ import '../../core/ble/ble_connection_coordinator.dart';
 import '../../core/ble/ble_manager.dart';
 import '../../core/ble/ble_presentation_state.dart';
 import '../../core/ui/ambient_motion.dart';
+import '../../core/ui/clean_palette.dart';
 import '../../core/ui/control_mode.dart';
 import '../../core/ui/control_mode_preference.dart';
 import '../../core/routes/app_routes.dart';
 import '../../core/utils/orientation_utils.dart';
 import '../../core/widgets/ble_connection_status.dart';
-import '../../core/widgets/ble_status_orb.dart';
+import '../../core/widgets/clean_widgets.dart';
 import '../../core/widgets/pairing_code_dialog.dart';
 import '../../core/widgets/pb_logo_mark.dart';
 import '../../core/widgets/signal_bars.dart';
@@ -26,12 +27,12 @@ import '../gamepad/gamepad_4_button_page.dart';
 import '../gamepad/gamepad_mode_edit.dart';
 import '../joystick/joystick/presentation/joystick.dart';
 import '../linesonic/linesonic_page.dart';
-import '../../core/ui/lavender_glass.dart';
+import 'widgets/robot_scan_illustration.dart';
 
 const double _kToolbarHeight = 68;
 const double _kPagePadding = 20;
 const double _kContentMaxWidth = 560;
-const double _kSectionGap = 16;
+const double _kSectionGap = 18;
 
 class HomePage extends StatefulWidget {
   const HomePage({
@@ -395,7 +396,7 @@ class _HomePageState extends State<HomePage>
               fontWeight: FontWeight.w600,
             ),
           ),
-          backgroundColor: LavenderPalette.ink.withValues(alpha: 0.92),
+          backgroundColor: CleanPalette.ink.withValues(alpha: 0.94),
           behavior: SnackBarBehavior.floating,
           margin: const EdgeInsets.fromLTRB(20, 0, 20, 20),
           shape: RoundedRectangleBorder(
@@ -431,88 +432,87 @@ class _HomePageState extends State<HomePage>
   @override
   Widget build(BuildContext context) {
     final media = MediaQuery.of(context);
-    final topInset = media.padding.top + _kToolbarHeight + 6;
+    final topInset = media.padding.top + _kToolbarHeight + 2;
+    final presentation = _blePresentationState.value;
 
     return Scaffold(
       extendBodyBehindAppBar: true,
-      backgroundColor: LavenderPalette.background,
+      backgroundColor: CleanPalette.canvas,
       appBar: AppBar(
         toolbarHeight: _kToolbarHeight,
         title: const _BrandHeader(),
         centerTitle: false,
         titleSpacing: _kPagePadding,
         automaticallyImplyLeading: false,
-        actions: const [],
+        actions: [
+          _StatusPill(presentation: presentation),
+          const SizedBox(width: _kPagePadding),
+        ],
         elevation: 0,
         backgroundColor: Colors.transparent,
         surfaceTintColor: Colors.transparent,
         scrolledUnderElevation: 0,
-        flexibleSpace: FrostedBarBackground(visible: _scrolled),
+        flexibleSpace: _PlainBarBackground(visible: _scrolled),
         systemOverlayStyle: Theme.of(context).brightness == Brightness.dark
             ? SystemUiOverlayStyle.light
             : SystemUiOverlayStyle.dark,
       ),
-      body: Stack(
-        fit: StackFit.expand,
-        children: [
-          const ColoredBox(color: LavenderPalette.canvas),
-          BackdropGroup(
-            child: NotificationListener<ScrollNotification>(
-              onNotification: _handleScroll,
-              child: CustomScrollView(
-                slivers: [
-                  SliverPadding(
-                    padding: EdgeInsets.fromLTRB(
-                      _kPagePadding,
-                      topInset,
-                      _kPagePadding,
-                      24 + media.padding.bottom,
-                    ),
-                    sliver: SliverToBoxAdapter(
-                      child: Center(
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(
-                            maxWidth: _kContentMaxWidth,
+      body: ColoredBox(
+        color: CleanPalette.canvas,
+        child: NotificationListener<ScrollNotification>(
+          onNotification: _handleScroll,
+          child: CustomScrollView(
+            slivers: [
+              SliverPadding(
+                padding: EdgeInsets.fromLTRB(
+                  _kPagePadding,
+                  topInset,
+                  _kPagePadding,
+                  12 + media.padding.bottom,
+                ),
+                sliver: SliverToBoxAdapter(
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        maxWidth: _kContentMaxWidth,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          _Reveal(
+                            animation: _reveals[0],
+                            child: _buildConnectionCard(presentation),
                           ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              _Reveal(
-                                animation: _reveals[0],
-                                child: _buildConnectionCard(),
-                              ),
-                              const SizedBox(height: _kSectionGap),
-                              _Reveal(
-                                animation: _reveals[1],
-                                child: _buildDestinations(),
-                              ),
-                              const SizedBox(height: _kSectionGap + 8),
-                              _Reveal(
-                                animation: _reveals[2],
-                                child: _buildResources(),
-                              ),
-                              const SizedBox(height: _kSectionGap + 4),
-                              _Reveal(
-                                animation: _reveals[3],
-                                child: _buildVersionInfo(),
-                              ),
-                            ],
+                          const SizedBox(height: _kSectionGap),
+                          _Reveal(
+                            animation: _reveals[1],
+                            child: _buildControlModes(),
                           ),
-                        ),
+                          const SizedBox(height: _kSectionGap),
+                          _Reveal(
+                            animation: _reveals[2],
+                            child: _buildResources(),
+                          ),
+                          const SizedBox(height: 14),
+                          _Reveal(
+                            animation: _reveals[3],
+                            child: _buildVersionInfo(),
+                          ),
+                        ],
                       ),
                     ),
                   ),
-                ],
+                ),
               ),
-            ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
 
   // ---------------------------------------------------------------------------
-  // BLE connection hero card
+  // Connection card
   // ---------------------------------------------------------------------------
 
   String? _connectionHint(BlePresentationState presentation) {
@@ -537,8 +537,21 @@ class _HomePageState extends State<HomePage>
     };
   }
 
-  Widget _buildConnectionCard() {
-    final presentation = _blePresentationState.value;
+  static RobotScanMood _robotMood(BlePresentationKind kind) => switch (kind) {
+    BlePresentationKind.scanning ||
+    BlePresentationKind.connecting ||
+    BlePresentationKind.reconnecting ||
+    BlePresentationKind.turningOn ||
+    BlePresentationKind.checking => RobotScanMood.searching,
+    BlePresentationKind.connected => RobotScanMood.connected,
+    BlePresentationKind.bluetoothOff ||
+    BlePresentationKind.permissionNeeded ||
+    BlePresentationKind.unavailable ||
+    BlePresentationKind.reconnectFailed => RobotScanMood.unavailable,
+    _ => RobotScanMood.idle,
+  };
+
+  Widget _buildConnectionCard(BlePresentationState presentation) {
     final connected = presentation.isConnected;
     final failure = presentation.tone == BlePresentationTone.failure;
     final name = connected ? _connectedName() : null;
@@ -559,192 +572,148 @@ class _HomePageState extends State<HomePage>
             ].join(', ')
           : presentation.semanticLabel,
       excludeSemantics: true,
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
         children: [
-          BleStatusOrb(presentation: presentation, animate: _motionEnabled),
-          const SizedBox(width: 16),
-          Expanded(
+          Text(
+            connected ? name! : presentation.label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 24,
+              height: 1.2,
+              fontWeight: FontWeight.w700,
+              letterSpacing: -.3,
+              color: failure ? CleanPalette.danger : CleanPalette.ink,
+            ),
+          ),
+          if (connected) ...[
+            const SizedBox(height: 6),
+            // Linked is not the same as usable: say when the board still
+            // needs its pair code or is being checked.
+            if (_controlUnlocked)
+              _ConnectedLine(rssi: _rssi)
+            else
+              Row(
+                children: [
+                  Flexible(child: BleSecurityLine(state: _securityState)),
+                  const SizedBox(width: 8),
+                  SignalBars(rssi: _rssi),
+                ],
+              ),
+          ] else if (hint != null) ...[
+            const SizedBox(height: 4),
+            Text(
+              hint,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                color: CleanPalette.inkSoft,
+                fontSize: 14.5,
+                height: 1.35,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+
+    final scan = CleanPrimaryButton(
+      label: 'Scan devices',
+      icon: Icons.bluetooth_searching_rounded,
+      onPressed: _openingPage ? null : _openBlePage,
+    );
+
+    return CleanCard(
+      radius: 24,
+      padding: const EdgeInsets.all(12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          RobotScanIllustration(
+            mood: _robotMood(presentation.kind),
+            animate: _motionEnabled,
+            height: 132,
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(8, 14, 8, 6),
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Text(
-                  'BLE Connection',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: LavenderPalette.inkSoft,
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: 0.3,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  connected ? name! : presentation.label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontFamily: LavenderPalette.displayFont,
-                    fontSize: 21,
-                    height: 1.25,
-                    fontWeight: FontWeight.w700,
-                    color: failure
-                        ? LavenderPalette.coral
-                        : LavenderPalette.ink,
-                  ),
-                ),
-                if (connected) ...[
-                  const SizedBox(height: 4),
-                  // Linked is not the same as usable: say when the board
-                  // still needs its pair code or is being checked.
-                  if (_controlUnlocked)
-                    _ConnectedLine(rssi: _rssi)
-                  else
+                if (connected)
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(child: status),
+                      const SizedBox(width: 8),
+                      _ManageButton(
+                        onPressed: _openingPage ? null : _openBlePage,
+                      ),
+                    ],
+                  )
+                else
+                  status,
+                if (!connected) ...[
+                  const SizedBox(height: 16),
+                  if (canReconnect)
                     Row(
                       children: [
-                        Flexible(child: BleSecurityLine(state: _securityState)),
-                        const SizedBox(width: 8),
-                        SignalBars(rssi: _rssi),
+                        Expanded(
+                          flex: 4,
+                          child: CleanSecondaryButton(
+                            label: 'Reconnect',
+                            icon: Icons.refresh_rounded,
+                            onPressed: _openingPage ? null : _connectLastDevice,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(flex: 5, child: scan),
                       ],
-                    ),
-                ] else if (hint != null) ...[
-                  const SizedBox(height: 3),
-                  Text(
-                    hint,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: LavenderPalette.inkSoft,
-                      fontSize: 13,
-                      height: 1.3,
-                    ),
+                    )
+                  else
+                    scan,
+                ] else if (requiresBlePairingCode(_securityState)) ...[
+                  const SizedBox(height: 16),
+                  CleanPrimaryButton(
+                    label: 'Enter pair code',
+                    icon: Icons.key_rounded,
+                    onPressed: _openingPage ? null : _enterPairCode,
                   ),
                 ],
               ],
             ),
           ),
-        ],
-      ),
-    );
-
-    return GlassPanel(
-      radius: 28,
-      padding: const EdgeInsets.all(18),
-      tint: LavenderPalette.violetBright,
-      tintStrength: 0.08,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (connected) ...[
-            Row(
-              children: [
-                Expanded(child: status),
-                const SizedBox(width: 8),
-                _RoundGlassIconButton(
-                  icon: Icons.tune_rounded,
-                  tooltip: 'Manage connection',
-                  onPressed: _openingPage ? null : _openBlePage,
-                ),
-              ],
-            ),
-            if (requiresBlePairingCode(_securityState)) ...[
-              const SizedBox(height: 16),
-              GradientActionButton(
-                label: 'Enter pair code',
-                icon: Icons.key_rounded,
-                onPressed: _openingPage ? null : _enterPairCode,
-              ),
-            ],
-          ] else ...[
-            status,
-            const SizedBox(height: 18),
-            if (canReconnect)
-              Row(
-                children: [
-                  Expanded(
-                    flex: 4,
-                    child: GlassActionButton(
-                      label: 'Reconnect',
-                      icon: Icons.refresh_rounded,
-                      onPressed: _openingPage ? null : _connectLastDevice,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    flex: 5,
-                    child: GradientActionButton(
-                      label: 'Scan devices',
-                      icon: Icons.search_rounded,
-                      onPressed: _openingPage ? null : _openBlePage,
-                    ),
-                  ),
-                ],
-              )
-            else
-              GradientActionButton(
-                label: 'Scan devices',
-                icon: Icons.search_rounded,
-                onPressed: _openingPage ? null : _openBlePage,
-              ),
-          ],
         ],
       ),
     );
   }
 
   // ---------------------------------------------------------------------------
-  // Main destinations
+  // Control modes
   // ---------------------------------------------------------------------------
 
-  Widget _buildDestinations() {
-    _DestinationTile controller({bool wide = false}) => _DestinationTile(
-      title: 'Controller',
-      subtitle: 'Gamepad · Joystick',
-      iconAsset: 'Controller-Gamepad.png',
-      tint: LavenderPalette.violetBright,
-      accentInk: LavenderPalette.violet,
-      enabled: !_openingPage,
-      onTap: _openLastControl,
-      wide: wide,
-    );
-    _DestinationTile lineSonic({bool wide = false}) => _DestinationTile(
-      title: 'LineSonic',
-      subtitle: 'PID tuning · Sensors',
-      iconAsset: 'LineSonic-PID Tuning.png',
-      tint: LavenderPalette.cyan,
-      tintStrength: 0.15,
-      accentInk: LavenderPalette.cyanDeep,
-      enabled: !_openingPage,
-      onTap: () => _openPage(const LineSonicPage()),
-      wide: wide,
-    );
-
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        const gap = 14.0;
-        final singleColumn = (constraints.maxWidth - gap) / 2 < 150;
-        if (singleColumn) {
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              controller(wide: true),
-              const SizedBox(height: gap),
-              lineSonic(wide: true),
-            ],
-          );
-        }
-        return IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(child: controller()),
-              const SizedBox(width: gap),
-              Expanded(child: lineSonic()),
-            ],
-          ),
-        );
-      },
+  Widget _buildControlModes() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const CleanSectionLabel('CONTROL MODES'),
+        _ModeRow(
+          icon: Icons.sports_esports_outlined,
+          title: 'Controller',
+          subtitle: 'Gamepad and joystick',
+          enabled: !_openingPage,
+          onTap: _openLastControl,
+        ),
+        const SizedBox(height: 10),
+        _ModeRow(
+          icon: Icons.show_chart_rounded,
+          title: 'LineSonic',
+          subtitle: 'PID tuning and live sensors',
+          enabled: !_openingPage,
+          onTap: () => _openPage(const LineSonicPage()),
+        ),
+      ],
     );
   }
 
@@ -753,91 +722,61 @@ class _HomePageState extends State<HomePage>
   // ---------------------------------------------------------------------------
 
   Widget _buildResources() {
+    final guide = _ResourceTile(
+      actionKey: const ValueKey('home-guide-action'),
+      icon: Icons.menu_book_outlined,
+      title: 'Guide',
+      subtitle: 'Examples on GitHub',
+      enabled: !_openingPage,
+      onTap: () => _openExternal(_guideUri, 'Unable to open the guide.'),
+    );
+    final tutorial = _ResourceTile(
+      actionKey: const ValueKey('home-tutorial-action'),
+      icon: Icons.play_circle_outline_rounded,
+      title: 'How to use',
+      subtitle: 'Watch on YouTube',
+      enabled: !_openingPage,
+      onTap: () => _openExternal(
+        _tutorialVideoUri,
+        'Unable to open the tutorial video.',
+      ),
+    );
+    final library = _ResourceTile(
+      actionKey: const ValueKey('home-arduino-library-action'),
+      icon: Icons.memory_rounded,
+      title: 'Arduino library',
+      subtitle: 'Download from GitHub',
+      enabled: !_openingPage,
+      onTap: () =>
+          _openExternal(_arduinoLibraryUri, 'Unable to open the library link.'),
+    );
+    final contact = _ResourceTile(
+      actionKey: const ValueKey('home-contact-action'),
+      icon: Icons.chat_bubble_outline_rounded,
+      title: 'Contact',
+      subtitle: 'Follow us on Facebook',
+      enabled: !_openingPage,
+      onTap: () => _openExternal(_facebookPageUri, 'Unable to open Facebook.'),
+    );
+
+    Widget pair(Widget a, Widget b) => IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(child: a),
+          const SizedBox(width: 10),
+          Expanded(child: b),
+        ],
+      ),
+    );
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Padding(
-          padding: EdgeInsets.only(left: 6, bottom: 10),
-          child: Text(
-            'Resources',
-            style: TextStyle(
-              color: LavenderPalette.inkSoft,
-              fontSize: 13,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0.6,
-            ),
-          ),
-        ),
-        GlassPanel(
-          radius: 24,
-          shadowStrength: 0.75,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _LinkRow(
-                actionKey: const ValueKey('home-guide-action'),
-                icon: Icons.menu_book_rounded,
-                title: 'Guide',
-                subtitle: 'Read the guide and examples on GitHub',
-                enabled: !_openingPage,
-                onTap: () =>
-                    _openExternal(_guideUri, 'Unable to open the guide.'),
-              ),
-              Divider(
-                height: 1,
-                thickness: 1,
-                indent: 72,
-                endIndent: 18,
-                color: LavenderPalette.ink.withValues(alpha: 0.07),
-              ),
-              _LinkRow(
-                actionKey: const ValueKey('home-tutorial-action'),
-                icon: Icons.play_circle_rounded,
-                title: 'How to use',
-                subtitle: 'Watch the app tutorial on YouTube',
-                enabled: !_openingPage,
-                onTap: () => _openExternal(
-                  _tutorialVideoUri,
-                  'Unable to open the tutorial video.',
-                ),
-              ),
-              Divider(
-                height: 1,
-                thickness: 1,
-                indent: 72,
-                endIndent: 18,
-                color: LavenderPalette.ink.withValues(alpha: 0.07),
-              ),
-              _LinkRow(
-                actionKey: const ValueKey('home-contact-action'),
-                icon: Icons.facebook_rounded,
-                title: 'Contact',
-                subtitle: 'Follow us on Facebook',
-                enabled: !_openingPage,
-                onTap: () =>
-                    _openExternal(_facebookPageUri, 'Unable to open Facebook.'),
-              ),
-              Divider(
-                height: 1,
-                thickness: 1,
-                indent: 72,
-                endIndent: 18,
-                color: LavenderPalette.ink.withValues(alpha: 0.07),
-              ),
-              _LinkRow(
-                actionKey: const ValueKey('home-arduino-library-action'),
-                icon: Icons.download_rounded,
-                title: 'Arduino IDE Library',
-                subtitle: 'Download from GitHub',
-                enabled: !_openingPage,
-                onTap: () => _openExternal(
-                  _arduinoLibraryUri,
-                  'Unable to open the library link.',
-                ),
-              ),
-            ],
-          ),
-        ),
+        const CleanSectionLabel('RESOURCES'),
+        pair(guide, tutorial),
+        const SizedBox(height: 10),
+        pair(library, contact),
       ],
     );
   }
@@ -853,12 +792,12 @@ class _HomePageState extends State<HomePage>
               ? null
               : Center(
                   child: Text(
-                    'PB Controller  ·  v$version',
+                    'PB CONTROLLER · v$version',
                     style: const TextStyle(
-                      color: LavenderPalette.inkMuted,
+                      fontFamily: 'monospace',
+                      color: CleanPalette.inkMuted,
                       fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      letterSpacing: 0.4,
+                      letterSpacing: 1,
                     ),
                   ),
                 ),
@@ -877,25 +816,15 @@ class _BrandHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const logoSize = 40.0;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Container(
-          width: logoSize,
-          height: logoSize,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            border: Border.all(color: Colors.white, width: 2),
-            boxShadow: [
-              BoxShadow(
-                color: LavenderPalette.violetDeep.withValues(alpha: 0.30),
-                blurRadius: 14,
-                offset: const Offset(0, 5),
-              ),
-            ],
+        ClipRRect(
+          borderRadius: BorderRadius.circular(11),
+          child: const SizedBox.square(
+            dimension: 40,
+            child: PbLogoMark(showWordmark: false),
           ),
-          child: const ClipOval(child: PbLogoMark()),
         ),
         const SizedBox(width: 12),
         const Flexible(
@@ -908,28 +837,106 @@ class _BrandHeader extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontFamily: LavenderPalette.displayFont,
-                  fontSize: 23,
+                  fontSize: 19,
                   height: 1.15,
                   fontWeight: FontWeight.w700,
-                  color: LavenderPalette.ink,
+                  letterSpacing: -.2,
+                  color: CleanPalette.ink,
                 ),
               ),
+              SizedBox(height: 2),
               Text(
-                'Robot remote by PrinceBot',
+                'PRINCEBOT',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontSize: 12.5,
+                  fontSize: 11,
                   height: 1.2,
-                  fontWeight: FontWeight.w500,
-                  color: LavenderPalette.inkSoft,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: 1.6,
+                  color: CleanPalette.inkSoft,
                 ),
               ),
             ],
           ),
         ),
       ],
+    );
+  }
+}
+
+/// The app bar's background once the page scrolls: the canvas colour and a
+/// hairline, nothing frosted.
+class _PlainBarBackground extends StatelessWidget {
+  const _PlainBarBackground({required this.visible});
+
+  final bool visible;
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      child: AnimatedOpacity(
+        opacity: visible ? 1 : 0,
+        duration: const Duration(milliseconds: 180),
+        child: const DecoratedBox(
+          decoration: BoxDecoration(
+            color: CleanPalette.canvas,
+            border: Border(bottom: BorderSide(color: CleanPalette.border)),
+          ),
+          child: SizedBox.expand(),
+        ),
+      ),
+    );
+  }
+}
+
+/// ONLINE / SEARCHING / OFFLINE in the app bar. The card below says the
+/// same in full, so screen readers skip this.
+class _StatusPill extends StatelessWidget {
+  const _StatusPill({required this.presentation});
+
+  final BlePresentationState presentation;
+
+  @override
+  Widget build(BuildContext context) {
+    final (label, color) = switch (presentation.tone) {
+      BlePresentationTone.connected => ('ONLINE', CleanPalette.success),
+      BlePresentationTone.busy => ('SEARCHING', CleanPalette.accent),
+      BlePresentationTone.failure => ('OFFLINE', CleanPalette.danger),
+      BlePresentationTone.neutral => ('OFFLINE', CleanPalette.inkMuted),
+    };
+    return ExcludeSemantics(
+      child: Center(
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+          decoration: ShapeDecoration(
+            color: CleanPalette.surface,
+            shape: StadiumBorder(
+              side: const BorderSide(color: CleanPalette.border),
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 7,
+                height: 7,
+                decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+              ),
+              const SizedBox(width: 7),
+              Text(
+                label,
+                style: const TextStyle(
+                  color: CleanPalette.ink,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: 1.2,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -974,24 +981,18 @@ class _ConnectedLine extends StatelessWidget {
         Container(
           width: 8,
           height: 8,
-          decoration: BoxDecoration(
-            color: LavenderPalette.success,
+          decoration: const BoxDecoration(
+            color: CleanPalette.success,
             shape: BoxShape.circle,
-            boxShadow: [
-              BoxShadow(
-                color: LavenderPalette.success.withValues(alpha: 0.55),
-                blurRadius: 6,
-              ),
-            ],
           ),
         ),
         const SizedBox(width: 6),
         const Text(
           'Connected',
           style: TextStyle(
-            color: LavenderPalette.success,
-            fontSize: 13,
-            fontWeight: FontWeight.w700,
+            color: CleanPalette.success,
+            fontSize: 13.5,
+            fontWeight: FontWeight.w600,
           ),
         ),
         const SizedBox(width: 10),
@@ -1003,7 +1004,7 @@ class _ConnectedLine extends StatelessWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(
-              color: LavenderPalette.inkSoft,
+              color: CleanPalette.inkSoft,
               fontSize: 12.5,
               fontFeatures: [ui.FontFeature.tabularFigures()],
             ),
@@ -1014,34 +1015,24 @@ class _ConnectedLine extends StatelessWidget {
   }
 }
 
-class _RoundGlassIconButton extends StatelessWidget {
-  const _RoundGlassIconButton({
-    required this.icon,
-    required this.tooltip,
-    required this.onPressed,
-  });
+class _ManageButton extends StatelessWidget {
+  const _ManageButton({required this.onPressed});
 
-  final IconData icon;
-  final String tooltip;
   final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) {
     return Tooltip(
-      message: tooltip,
+      message: 'Manage connection',
       child: Material(
-        color: Colors.white.withValues(alpha: 0.7),
-        shape: CircleBorder(
-          side: BorderSide(
-            color: LavenderPalette.violet.withValues(alpha: 0.18),
-          ),
-        ),
+        color: CleanPalette.well,
+        shape: const CircleBorder(),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onPressed,
-          child: SizedBox.square(
+          child: const SizedBox.square(
             dimension: 44,
-            child: Icon(icon, size: 21, color: LavenderPalette.violet),
+            child: Icon(Icons.tune_rounded, size: 21, color: CleanPalette.ink),
           ),
         ),
       ),
@@ -1050,176 +1041,88 @@ class _RoundGlassIconButton extends StatelessWidget {
 }
 
 // -----------------------------------------------------------------------------
-// Destination tiles
+// Control modes and resources
 // -----------------------------------------------------------------------------
 
-class _DestinationTile extends StatefulWidget {
-  const _DestinationTile({
-    required this.title,
-    required this.subtitle,
-    required this.iconAsset,
-    required this.tint,
-    required this.accentInk,
-    required this.enabled,
-    required this.onTap,
-    this.tintStrength = 0.20,
-    this.wide = false,
-  });
+class _IconWell extends StatelessWidget {
+  const _IconWell({required this.icon});
 
-  final String title;
-  final String subtitle;
-  final String iconAsset;
-  final Color tint;
-  final Color accentInk;
-  final double tintStrength;
-  final bool enabled;
-  final Future<void> Function() onTap;
-  final bool wide;
-
-  @override
-  State<_DestinationTile> createState() => _DestinationTileState();
-}
-
-class _DestinationTileState extends State<_DestinationTile> {
-  bool _pressed = false;
-
-  void _setPressed(bool value) {
-    if (_pressed == value) return;
-    setState(() => _pressed = value);
-  }
+  final IconData icon;
+  static const double size = 48;
 
   @override
   Widget build(BuildContext context) {
-    final icon = Image.asset(
-      'assets/icons/HomeUnified/${widget.iconAsset}',
-      width: 54,
-      height: 54,
-      fit: BoxFit.contain,
-      filterQuality: FilterQuality.medium,
-    );
-    final arrow = Container(
-      width: 32,
-      height: 32,
+    return Container(
+      width: size,
+      height: size,
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.78),
-        shape: BoxShape.circle,
-        border: Border.all(color: Colors.white),
+        color: CleanPalette.well,
+        borderRadius: BorderRadius.circular(size * .27),
       ),
-      child: Icon(
-        Icons.arrow_forward_rounded,
-        size: 17,
-        color: widget.accentInk,
-      ),
+      child: Icon(icon, size: size * .5, color: CleanPalette.ink),
     );
-    final texts = Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          widget.title,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
-            fontFamily: LavenderPalette.displayFont,
-            fontSize: 19,
-            height: 1.2,
-            fontWeight: FontWeight.w700,
-            color: LavenderPalette.ink,
-          ),
-        ),
-        const SizedBox(height: 2),
-        Text(
-          widget.subtitle,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
-            fontSize: 13,
-            height: 1.3,
-            color: LavenderPalette.inkSoft,
-          ),
-        ),
-      ],
-    );
+  }
+}
 
-    final content = widget.wide
-        ? Row(
-            children: [
-              icon,
-              const SizedBox(width: 14),
-              Expanded(child: texts),
-              const SizedBox(width: 8),
-              arrow,
-            ],
-          )
-        : Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [icon, const Spacer(), arrow],
-              ),
-              const SizedBox(height: 22),
-              texts,
-            ],
-          );
+class _ModeRow extends StatelessWidget {
+  const _ModeRow({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.enabled,
+    required this.onTap,
+  });
 
-    final radius = BorderRadius.circular(26);
-    return AnimatedScale(
-      scale: _pressed ? 0.97 : 1,
-      duration: const Duration(milliseconds: 110),
-      curve: Curves.easeOut,
-      child: GlassPanel(
-        radius: 26,
-        tint: widget.tint,
-        tintStrength: widget.tintStrength,
-        shadowColor: Color.lerp(widget.tint, LavenderPalette.violetDeep, 0.5)!,
-        child: Stack(
-          // Fill the stretched grid cell so the whole tile is tappable.
-          fit: StackFit.passthrough,
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final bool enabled;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      label: '$title. $subtitle',
+      excludeSemantics: true,
+      child: CleanCard(
+        padding: const EdgeInsets.fromLTRB(10, 10, 14, 10),
+        onTap: enabled ? onTap : null,
+        child: Row(
           children: [
-            // Soft colored light in the corner for depth.
-            Positioned(
-              right: -46,
-              bottom: -56,
-              child: IgnorePointer(
-                child: Container(
-                  width: 150,
-                  height: 150,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: RadialGradient(
-                      colors: [
-                        widget.tint.withValues(
-                          alpha: widget.tintStrength * 1.4,
-                        ),
-                        widget.tint.withValues(alpha: 0),
-                      ],
+            _IconWell(icon: icon),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      color: CleanPalette.ink,
+                      fontSize: 16.5,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
-                ),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    style: const TextStyle(
+                      color: CleanPalette.inkSoft,
+                      fontSize: 13.5,
+                      height: 1.3,
+                    ),
+                  ),
+                ],
               ),
             ),
-            Material(
-              type: MaterialType.transparency,
-              child: InkWell(
-                borderRadius: radius,
-                splashColor: widget.tint.withValues(alpha: 0.16),
-                highlightColor: widget.tint.withValues(alpha: 0.08),
-                onTap: widget.enabled ? widget.onTap : null,
-                onTapDown: widget.enabled ? (_) => _setPressed(true) : null,
-                onTapUp: (_) => _setPressed(false),
-                onTapCancel: () => _setPressed(false),
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    minHeight: widget.wide ? 92 : 158,
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: content,
-                  ),
-                ),
-              ),
+            const SizedBox(width: 8),
+            const Icon(
+              Icons.chevron_right_rounded,
+              size: 24,
+              color: CleanPalette.inkMuted,
             ),
           ],
         ),
@@ -1228,12 +1131,8 @@ class _DestinationTileState extends State<_DestinationTile> {
   }
 }
 
-// -----------------------------------------------------------------------------
-// Resource rows
-// -----------------------------------------------------------------------------
-
-class _LinkRow extends StatelessWidget {
-  const _LinkRow({
+class _ResourceTile extends StatelessWidget {
+  const _ResourceTile({
     required this.actionKey,
     required this.icon,
     required this.title,
@@ -1257,73 +1156,44 @@ class _LinkRow extends StatelessWidget {
       enabled: enabled,
       label: '$title. $subtitle',
       excludeSemantics: true,
-      child: Material(
-        type: MaterialType.transparency,
-        child: InkWell(
-          onTap: enabled ? onTap : null,
-          splashColor: LavenderPalette.violet.withValues(alpha: 0.10),
-          highlightColor: LavenderPalette.violet.withValues(alpha: 0.05),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 13, 18, 13),
-            child: Row(
+      child: CleanCard(
+        radius: 18,
+        padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+        onTap: enabled ? onTap : null,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Container(
-                  width: 42,
-                  height: 42,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [
-                        LavenderPalette.violetBright.withValues(alpha: 0.18),
-                        LavenderPalette.cyan.withValues(alpha: 0.14),
-                      ],
-                    ),
-                    border: Border.all(
-                      color: Colors.white.withValues(alpha: 0.9),
-                    ),
-                  ),
-                  child: Icon(icon, size: 22, color: LavenderPalette.violet),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                          color: LavenderPalette.ink,
-                        ),
-                      ),
-                      const SizedBox(height: 1),
-                      Text(
-                        subtitle,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 12.5,
-                          color: LavenderPalette.inkSoft,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 8),
+                Icon(icon, size: 24, color: CleanPalette.ink),
+                const Spacer(),
                 const Icon(
                   Icons.arrow_outward_rounded,
                   size: 18,
-                  color: LavenderPalette.inkMuted,
+                  color: CleanPalette.inkMuted,
                 ),
               ],
             ),
-          ),
+            const SizedBox(height: 10),
+            Text(
+              title,
+              style: const TextStyle(
+                color: CleanPalette.ink,
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              subtitle,
+              style: const TextStyle(
+                color: CleanPalette.inkSoft,
+                fontSize: 12.5,
+                height: 1.3,
+              ),
+            ),
+          ],
         ),
       ),
     );
