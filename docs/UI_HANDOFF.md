@@ -1,4 +1,4 @@
-# UI Handoff — PB Controller (updated 2026-12-01, clean design system + BLE panel on main)
+# UI Handoff — PB Controller (updated 2026-12-01, clean style on main: Home, BLE, PIN, control toolbar, notices, Speed panel)
 
 > **สรุปสั้น (ไทย):** ปรับ UI ทั้งแอปเป็นธีม "Lavender Glass" แล้ว 5 ส่วน คือ Splash, หน้า Home, หน้า BLE Connection, หน้า Controller (4 BTN / 8 BTN / Joystick) และ **BLE status sheet** (แผ่นที่เปิดจากปุ่ม Bluetooth บน toolbar)
 > รอบก่อน: แผงความเร็ว 4/8 BTN ลอยใต้ปุ่ม Speed, หน้า Edit layout (ปุ่มเครื่องมือกดได้เต็ม 48px, กริด 24dp ตรงจุด snap, ปุ่มห่างกันอย่างน้อย 6dp)
@@ -8,6 +8,7 @@
 > ทดสอบมือถือรอบ 2 (หัวข้อ 10): ปุ่ม △✕□○ ของ Joystick เลือก/ลาก/ลบได้แล้ว, ปุ่มที่เพิ่มใหม่ไปวางที่ว่าง, เมนู Buttons แบบ Lavender ใช้ร่วมกันทุกโหมด (มีใน 4 BTN/8 BTN ด้วย), ปุ่ม Start/Stop เหลือแต่รูป, Settings เลือกโหมดแล้วกด Edit layout/Saved layouts ไปโหมดนั้นเลย
 > test ผ่าน 331 ตัว และ `flutter analyze` ไม่เจอปัญหา
 > **รอบล่าสุดบน `main` (หัวข้อ 11):** ทำ design system กลางสไตล์ clean (`clean_tokens.dart`, `clean_widgets.dart`, `clean_chrome.dart`) แล้วหน้า BLE กับ BLE sheet ใช้ panel กลางชุดเดียวกัน (หุ่นยนต์แบบ Home, ROBOTS NEARBY, แถว Last robot) · กด Scan devices ที่ Home = เปิดหน้า BLE แล้วสแกนทันที ไม่ต่อตัวเก่าเอง และกลับ Home เองเมื่อพร้อมใช้ · ป้าย Bluetooth ในเมนู LineSonic เปิด sheet · test ผ่าน 560 ตัว
+> **ต่อจากนั้นบน `main` (หัวข้อ 12–14):** หน้ากรอก PIN แบบ clean (12) · แถบเครื่องมือหน้า Controller: Back/Settings วงกลม, Start/Stop แคปซูล `▶ Start`/`■ Stop`, ป้ายตัวเลขสีเทา, แจ้งเตือนการ์ดขาวใต้แถบพร้อมข้อความภาษาง่าย, ลบป้าย "Tap Start to drive" ใต้แถบ (13) · แผง Speed ร่วม 4 BTN/8 BTN: Lo/Med/Hi = 25/50/100 + slider Drive/Turn, ค่าความเร็วเดียวกันทั้งสองหน้า, 4 BTN ส่ง lx/rx และ 8 BTN ส่งปุ่มระดับ (14) · test ผ่าน 592 ตัว
 > **สำคัญ:** `main` ยังไม่มี 27 commits สุดท้ายของ PR #2 (LineSonic Lavender, ระยะปุ่ม 4dp, editor leftovers, backend fix 2 ข้อ) — เจ้าของเลือกว่า LineSonic จะทำใหม่เป็น clean ภายหลัง ส่วนที่เหลือยังไม่ได้ port (ดูหัวข้อ 0)
 > **กฎจากเจ้าของ:** ห้ามแก้อะไรที่กระทบ Arduino Library (ดูหัวข้อ 0)
 
@@ -73,7 +74,8 @@
   - LineSonic Lavender commits stay skipped, but three are fixes to redo in the clean LineSonic: `388ea4a` (PID step cards painted a band across the screen), `3727f6c` (Undo after deleting a step, confirm before overwriting a preset), `492d29d` (Save preset field disposed before its dialog closed).
 
 ### Suggested next steps
-0. Owner device test of section 11 (Home → Scan devices → connect → back to Home; Manage connection; the sheet on all controller pages and LineSonic, portrait and landscape).
+0. Owner device test of sections 11–14 on the phone (Home → Scan devices → connect → back to Home; the BLE sheet; PIN dialog with the keyboard; control toolbar, notices; Speed panel sliders while driving).
+0. Plan merging 4 BTN and 8 BTN into one "Gamepad" mode with "4 buttons" / "8 buttons" presets (owner's idea, section 14): review → plan → owner's OK first.
 0. Port the PR #2 leftovers above: spacing, then editor (backend done).
 0. Move the next pages to the clean style with the shared widgets: Controller chrome left (Settings page, Buttons sheet, editor toolbar; the play toolbar and Speed panel are done, sections 13-14), LineSonic (PIN dialog done, section 12); then delete `lavender_glass.dart` once nothing imports it.
 1. **Owner re-test on the phone** of section 9 and the BLE status sheet (section 7), Android and iOS (the iOS sheet path uses `showCupertinoModalPopup`). The owner has a device checklist artifact (65 checks, copyable report).
@@ -315,7 +317,7 @@ Owner approved the plan "ตามที่แนะนำ" (round sizes to the 
 ### Trade-offs / notes
 - Landscape sheet at 800×360: the status with the robot is ~10 px taller than the old orb header and "ROBOTS NEARBY" adds a label, so about 1.5 robot rows show before scrolling (was ~2.5). Options if the owner wants more: hide the section label in the sheet, or a 1-line hint.
 - Under `flutter test` the modal bottom sheet shows a brown full-height layer behind the sheet in renders; it is the same before and after (harness artefact, not seen on devices so far).
-- Every repo file is CRLF in git (`core.autocrlf=true` here); new files were committed CRLF too.
+- Line endings: `core.autocrlf=true` here, and git blobs are mixed (many Dart files CRLF, others LF). Before committing, make each file match its HEAD blob (CRLF if `git cat-file -p HEAD:<file>` has ``, else LF; new files LF) and stage with `git -c core.autocrlf=false add <file>`; check `git diff --cached --stat` is small. A plain `git add` after `sed -i` or a mixed file can rewrite every line.
 
 ### Not yet verified on a real device
 All of section 11: the scan-on-open flow with the Bluetooth-off dialog, auto return after PIN, the sheet in landscape on the owner's phone, iOS.
