@@ -1,6 +1,8 @@
 // Control pages when the pad gets little or no room: no NaN sizes or
-// positions, the buttons come back when there is room again, and a
-// dialog's keyboard does not squeeze the pad.
+// positions, the buttons come back when there is room again, a dialog's
+// keyboard does not squeeze the pad, and the layout editor neither throws
+// nor saves NaN on a very short pad.
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -8,7 +10,10 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pb_controller/core/ui/gamepad_components.dart';
+import 'package:pb_controller/core/ui/gamepad_edit_metrics.dart';
 import 'package:pb_controller/core/widgets/control_input_gate.dart';
+import 'package:pb_controller/core/widgets/control_page_mixin.dart';
+import 'package:pb_controller/core/widgets/gamepad_edit_shared.dart';
 import 'package:pb_controller/features/gamepad/gamepad_page.dart';
 import 'package:pb_controller/features/gamepad/gamepad_variant.dart';
 import 'package:pb_controller/features/joystick/joystick/presentation/joystick.dart';
@@ -36,6 +41,19 @@ List<String> _nonFiniteBoxes(WidgetTester tester) {
   }
   return bad;
 }
+
+Finder _byTypeName(String name) =>
+    find.byWidgetPredicate((w) => w.runtimeType.toString() == name);
+
+/// Joystick with both sticks and all four face buttons on the pad.
+const _joyAllActive = [
+  'joy_left',
+  'joy_right',
+  'btn_triangle',
+  'btn_cross',
+  'btn_square',
+  'btn_circle',
+];
 
 Future<void> _pump(WidgetTester tester, Widget page, Size size) async {
   tester.view.physicalSize = size;
@@ -87,6 +105,148 @@ void main() {
           );
         }
       }
+    });
+  }
+
+  test('clampCentre: the middle when the range is upside down', () {
+    expect(GamepadEditMetrics.clampCentre(5, 10, 4), 7);
+    expect(GamepadEditMetrics.clampCentre(50, 10, 40), 40);
+    expect(GamepadEditMetrics.clampCentre(20, 10, 40), 20);
+  });
+
+  test('Joystick face buttons: default layout with no room is finite', () {
+    for (final size in const [Size(640, 0), Size(0, 360), Size.zero]) {
+      final layout = buildDualClusterDefaultLayout(size, const [
+        'R:triangle',
+        'R:cross',
+        'R:square',
+        'R:circle',
+      ]);
+      expect(layout, hasLength(4));
+      for (final entry in layout.entries) {
+        final l = entry.value;
+        expect(
+          [l.cx, l.cy, l.size].every((v) => v.isFinite),
+          isTrue,
+          reason: '${entry.key} at $size: ${l.cx}, ${l.cy}, ${l.size}',
+        );
+      }
+    }
+  });
+
+  // Text x2 on a 640 px wide window: the editor's pad is 0, 14 and 30 px
+  // tall at these heights (the editor needs 32 px for a control).
+  for (final height in const [120.0, 148.0, 164.0]) {
+    testWidgets('Joystick: Edit on a ${height.toInt()} px window, then room '
+        'again, saves a finite layout', (tester) async {
+      addTearDown(tester.view.reset);
+      SharedPreferences.setMockInitialValues({
+        'joy_dual_active': jsonEncode(_joyAllActive),
+      });
+      const page = JoystickPage();
+      await _pump(tester, page, Size(640, height));
+      final state = tester.state(find.byType(JoystickPage)) as ControlPageMixin;
+      state.toggleEdit();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(tester.takeException(), isNull);
+      expect(_nonFiniteBoxes(tester), isEmpty);
+
+      // Room again: the face buttons are apart, not stacked on one spot.
+      tester.view.physicalSize = const Size(640, 360);
+      await tester.pump(const Duration(milliseconds: 300));
+      final items = _byTypeName('_EditableButtonItem');
+      final centres = {
+        for (var i = 0; i < items.evaluate().length; i++)
+          tester.getCenter(items.at(i)),
+      };
+      expect(centres, hasLength(4));
+
+      // Move a stick (select, then drag) and press Done: both save.
+      final stick = tester.getCenter(_byTypeName('_EditableJoystick').first);
+      await tester.tapAt(stick);
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.dragFrom(stick, const Offset(24, 0));
+      await tester.pump(const Duration(milliseconds: 300));
+      state.toggleEdit();
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      final prefs = await SharedPreferences.getInstance();
+      final saved = prefs.getString('joy_dual_layout');
+      expect(saved, isNotNull);
+      final decoded = jsonDecode(saved!) as Map<String, dynamic>;
+      for (final entry in decoded.entries) {
+        final values = (entry.value as Map<String, dynamic>).values;
+        expect(
+          values.every((v) => (v as num).isFinite),
+          isTrue,
+          reason: '${entry.key}: ${entry.value}',
+        );
+      }
+
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 4));
+    });
+  }
+
+  for (final variant in GamepadVariant.values) {
+    testWidgets('${variant.name}: a drag goes on when the pad shrinks under '
+        'it', (tester) async {
+      addTearDown(tester.view.reset);
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(
+        const MethodChannel('vibration'),
+        (_) async => null,
+      );
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(
+          const MethodChannel('vibration'),
+          null,
+        ),
+      );
+      tester.view.physicalSize = const Size(800, 400);
+      tester.view.devicePixelRatio = 1;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData(fontFamily: 'Roboto'),
+          home: GamepadPage(variant: variant),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 300));
+      // Pad buttons are 0 x 0 (not touchable) until their images decode.
+      await tester.runAsync(() async {
+        for (final e in find.byType(Image).evaluate()) {
+          await precacheImage((e.widget as Image).image, e);
+        }
+      });
+      await tester.pump();
+      final state = tester.state(find.byType(GamepadPage)) as ControlPageMixin;
+      state.toggleEdit();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      // Select a button, start dragging it, then the window gets so short
+      // that the editor's pad is 10 px tall (under 16 px: no room for the
+      // button inside the edge margin).
+      final button = tester.getCenter(_byTypeName('_EditableButton').at(1));
+      await tester.tapAt(button);
+      await tester.pump(const Duration(milliseconds: 300));
+      final gesture = await tester.startGesture(button);
+      await gesture.moveBy(const Offset(30, 0));
+      await tester.pump();
+      tester.view.physicalSize = const Size(800, 78);
+      await tester.pump();
+      await gesture.moveBy(const Offset(10, 5));
+      await tester.pump();
+      await gesture.up();
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      expect(_nonFiniteBoxes(tester), isEmpty);
+
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 4));
     });
   }
 
