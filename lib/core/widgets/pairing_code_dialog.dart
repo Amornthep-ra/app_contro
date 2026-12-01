@@ -4,6 +4,9 @@ import 'package:flutter/services.dart';
 
 import '../ble/ble_connection_coordinator.dart';
 import '../ble/ble_pairing_store.dart';
+import '../ui/clean_palette.dart';
+import '../ui/clean_tokens.dart';
+import 'clean_widgets.dart';
 
 typedef BlePairingPromptLauncher =
     Future<bool?> Function({
@@ -26,6 +29,7 @@ Future<bool?> promptForBlePairingCode({
     // Closing the dialog cancels pairing and disconnects the robot, so a
     // stray tap beside it must not do that. Cancel and Back still close it.
     barrierDismissible: false,
+    barrierColor: CleanPalette.ink.withValues(alpha: 0.4),
     themes: InheritedTheme.capture(from: context, to: navigator.context),
     builder: (_) => PairingCodeDialog(
       replacingSavedCode:
@@ -86,6 +90,10 @@ class PairingCodeDialog extends StatefulWidget {
     this.replacingSavedCode = false,
   });
 
+  /// The full dialog's width: the screen minus 24 px each side, up to this.
+  /// Fixed, so it does not grow or shrink with its text.
+  static const double maxWidth = 360;
+
   final bool replacingSavedCode;
 
   final Future<BlePairingAttemptResult> Function(String code)? onPair;
@@ -95,9 +103,6 @@ class PairingCodeDialog extends StatefulWidget {
 }
 
 class _PairingCodeDialogState extends State<PairingCodeDialog> {
-  static const _purple = Color(0xFF7256B6);
-  static const _cyan = Color(0xFFDDA9DF);
-
   /// Below this much height (screen minus keyboard and safe areas) the full
   /// layout leaves only Cancel and Pair visible, e.g. a landscape phone with
   /// the keyboard up. The dialog then becomes one row: code, Cancel, Pair.
@@ -141,9 +146,9 @@ class _PairingCodeDialogState extends State<PairingCodeDialog> {
       _pairingError = switch (result.failure) {
         BlePairingFailure.codeRejected => 'Wrong PIN. Try again.',
         BlePairingFailure.timeout || BlePairingFailure.protocolError =>
-          'The robot did not answer. Check its firmware and try again.',
+          'Your robot did not answer. Try again.',
         BlePairingFailure.storageError =>
-          'Connected, but the PIN could not be saved. Try again.',
+          'Paired, but the PIN was not saved. Try again.',
         _ => 'Pairing failed. Try again.',
       };
     });
@@ -181,19 +186,18 @@ class _PairingCodeDialogState extends State<PairingCodeDialog> {
     );
   }
 
-  Color _background(BuildContext context) =>
-      Theme.of(context).brightness == Brightness.dark
-      ? Theme.of(context).colorScheme.surfaceContainerHighest
-      : const Color(0xFFF8EEFF);
-
-  ShapeBorder get _shape => RoundedRectangleBorder(
-    borderRadius: BorderRadius.circular(28),
-    side: BorderSide(color: Colors.white.withAlpha(238), width: 1.35),
+  static final _shape = RoundedRectangleBorder(
+    borderRadius: BorderRadius.circular(CleanRadius.xl),
+    side: const BorderSide(color: CleanPalette.border),
   );
 
-  Widget _buildField(BuildContext context, {required bool compact}) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final colors = Theme.of(context).colorScheme;
+  OutlineInputBorder _border(Color color, [double width = 1]) =>
+      OutlineInputBorder(
+        borderRadius: BorderRadius.circular(CleanRadius.md),
+        borderSide: BorderSide(color: color, width: width),
+      );
+
+  Widget _buildField({required bool compact}) {
     final valid = _isValid;
     return TextField(
       key: _fieldKey,
@@ -201,7 +205,7 @@ class _PairingCodeDialogState extends State<PairingCodeDialog> {
       controller: _controller,
       enabled: !_submitting,
       textInputAction: TextInputAction.done,
-      cursorColor: _purple,
+      cursorColor: CleanPalette.ink,
       autofocus: true,
       autocorrect: false,
       enableSuggestions: false,
@@ -214,73 +218,77 @@ class _PairingCodeDialogState extends State<PairingCodeDialog> {
         _pairingError = null;
       }),
       onSubmitted: (_) => _submit(),
-      style: TextStyle(color: colors.onSurface, fontWeight: FontWeight.w700),
+      // Large and spaced, so each letter is easy to check.
+      style: const TextStyle(
+        color: CleanPalette.ink,
+        fontSize: 20,
+        fontWeight: FontWeight.w700,
+        letterSpacing: 2,
+      ),
       decoration: InputDecoration(
         isDense: compact,
-        hintText: compact ? 'PIN set on your robot' : 'Enter PIN',
-        labelText: 'PIN',
+        // One row on short screens: the hint is the only title there.
+        hintText: compact ? 'Enter PIN' : 'e.g. PBROBOT1',
+        hintStyle: const TextStyle(
+          color: CleanPalette.inkMuted,
+          fontSize: 18,
+          fontWeight: FontWeight.w500,
+          letterSpacing: 0,
+        ),
         helperText: compact ? null : 'Letters and numbers · 8–16',
+        helperStyle: CleanText.bodySmall.copyWith(fontSize: 12.5),
         helperMaxLines: 2,
         // The 0/16 counter would add a line the compact row has no room for.
         counterText: compact ? '' : null,
+        counterStyle: CleanText.bodySmall.copyWith(
+          fontSize: 12.5,
+          fontFeatures: CleanText.tabular,
+        ),
         errorMaxLines: compact ? 2 : 4,
+        errorStyle: const TextStyle(
+          color: CleanPalette.danger,
+          fontSize: 13,
+          fontWeight: FontWeight.w600,
+        ),
         errorText:
             _pairingError ??
             (_showValidationError && !valid
                 ? 'Use 8–16 letters or numbers.'
                 : null),
-        prefixIcon: const Icon(Icons.key_rounded),
+        prefixIcon: const Icon(Icons.key_rounded, color: CleanPalette.inkSoft),
         filled: true,
-        fillColor: isDark ? colors.surface : Colors.white.withAlpha(174),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: const BorderSide(color: Color(0xFFC7B7E8)),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: const BorderSide(color: _purple, width: 1.5),
-        ),
+        fillColor: CleanPalette.surface,
+        contentPadding: compact
+            ? null
+            : const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
+        border: _border(CleanPalette.border),
+        enabledBorder: _border(CleanPalette.border),
+        disabledBorder: _border(CleanPalette.border),
+        focusedBorder: _border(CleanPalette.ink, 1.5),
+        errorBorder: _border(CleanPalette.danger),
+        focusedErrorBorder: _border(CleanPalette.danger, 1.5),
       ),
     );
   }
 
-  Widget _buildCancel() {
-    return TextButton(
-      style: TextButton.styleFrom(
-        foregroundColor: _purple,
-        minimumSize: const Size(100, 48),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      ),
-      onPressed: _submitting ? null : () => Navigator.of(context).pop(),
-      child: const Text('Cancel'),
-    );
-  }
+  Widget _buildCancel() => CleanSecondaryButton(
+    label: 'Cancel',
+    height: CleanSpace.minTap,
+    onPressed: _submitting ? null : () => Navigator.of(context).pop(),
+  );
 
-  Widget _buildPair() {
-    final valid = _isValid;
-    return FilledButton(
-      style: FilledButton.styleFrom(
-        backgroundColor: _purple,
-        foregroundColor: Colors.white,
-        minimumSize: const Size(120, 48),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      ),
-      onPressed: valid && !_submitting ? _submit : null,
-      child: _submitting
-          ? const SizedBox(
-              width: 20,
-              height: 20,
-              child: CircularProgressIndicator(strokeWidth: 2, color: _purple),
-            )
-          : const Text('Pair'),
-    );
-  }
+  Widget _buildPair() => CleanPrimaryButton(
+    label: _submitting ? 'Checking…' : 'Pair',
+    height: CleanSpace.minTap,
+    busy: _submitting,
+    onPressed: _isValid && !_submitting ? _submit : null,
+  );
 
-  /// One row for short screens: the field's label is the title.
+  /// One row for short screens: the field's hint is the title.
   Widget _buildCompact(BuildContext context) {
     return Dialog(
       insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-      backgroundColor: _background(context),
+      backgroundColor: CleanPalette.surface,
       surfaceTintColor: Colors.transparent,
       shape: _shape,
       child: ConstrainedBox(
@@ -292,23 +300,21 @@ class _PairingCodeDialogState extends State<PairingCodeDialog> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (widget.replacingSavedCode)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
+                const Padding(
+                  padding: EdgeInsets.only(bottom: 8),
                   child: Text(
                     'Your saved PIN no longer works. Enter the new PIN.',
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
+                    style: CleanText.bodySmall,
                   ),
                 ),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(child: _buildField(context, compact: true)),
+                  Expanded(child: _buildField(compact: true)),
                   const SizedBox(width: 8),
-                  _buildCancel(),
+                  SizedBox(width: 108, child: _buildCancel()),
                   const SizedBox(width: 8),
-                  _buildPair(),
+                  SizedBox(width: 132, child: _buildPair()),
                 ],
               ),
             ],
@@ -319,57 +325,50 @@ class _PairingCodeDialogState extends State<PairingCodeDialog> {
   }
 
   Widget _buildFull(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-
-    return AlertDialog(
-      scrollable: true,
-      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-      backgroundColor: _background(context),
+    return Dialog(
+      insetPadding: const EdgeInsets.all(CleanSpace.xxl),
+      backgroundColor: CleanPalette.surface,
       surfaceTintColor: Colors.transparent,
       shape: _shape,
-      titlePadding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
-      contentPadding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-      actionsPadding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
-      title: Row(
-        children: [
-          Container(
-            width: 42,
-            height: 42,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(14),
-              gradient: const LinearGradient(colors: [_purple, _cyan]),
-            ),
-            child: const Icon(Icons.lock_outline_rounded, color: Colors.white),
+      child: SizedBox(
+        width: PairingCodeDialog.maxWidth,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(22, 24, 22, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Center(
+                child: CleanIconWell(icon: Icons.key_rounded, size: 52),
+              ),
+              const SizedBox(height: 14),
+              const Text(
+                'Enter PIN',
+                textAlign: TextAlign.center,
+                style: CleanText.title,
+              ),
+              const SizedBox(height: 6),
+              Text(
+                widget.replacingSavedCode
+                    ? 'Your saved PIN no longer works. Enter the new PIN.'
+                    : 'Use the PIN set on your robot.',
+                textAlign: TextAlign.center,
+                style: CleanText.body,
+              ),
+              const SizedBox(height: CleanSpace.xl),
+              _buildField(compact: false),
+              const SizedBox(height: CleanSpace.lg),
+              Row(
+                children: [
+                  Expanded(child: _buildCancel()),
+                  const SizedBox(width: 10),
+                  Expanded(child: _buildPair()),
+                ],
+              ),
+            ],
           ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Enter PIN',
-                  style: TextStyle(
-                    color: colors.onSurface,
-                    fontSize: 21,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  widget.replacingSavedCode
-                      ? 'Your saved PIN no longer works. Enter the new PIN.'
-                      : 'Use the PIN set on your robot.',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: colors.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
+        ),
       ),
-      content: _buildField(context, compact: false),
-      actions: [_buildCancel(), _buildPair()],
     );
   }
 }

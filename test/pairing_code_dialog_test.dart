@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:pb_controller/core/widgets/clean_widgets.dart';
 import 'package:pb_controller/core/widgets/connection_status_badge.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pb_controller/core/ble/ble_connection_coordinator.dart';
@@ -266,7 +267,9 @@ void main() {
     await tester.pump();
     expect(
       tester
-          .widget<FilledButton>(find.widgetWithText(FilledButton, 'Pair'))
+          .widget<CleanPrimaryButton>(
+            find.widgetWithText(CleanPrimaryButton, 'Pair'),
+          )
           .onPressed,
       isNull,
     );
@@ -313,7 +316,7 @@ void main() {
 
     expect(find.byType(PairingCodeDialog), findsOneWidget);
     expect(
-      find.text('Connected, but the PIN could not be saved. Try again.'),
+      find.text('Paired, but the PIN was not saved. Try again.'),
       findsOneWidget,
     );
   });
@@ -358,8 +361,8 @@ void main() {
       final visibleBottom = size.height - keyboard;
       for (final finder in [
         find.byType(TextField),
-        find.widgetWithText(TextButton, 'Cancel'),
-        find.widgetWithText(FilledButton, 'Pair'),
+        find.widgetWithText(CleanSecondaryButton, 'Cancel'),
+        find.widgetWithText(CleanPrimaryButton, 'Pair'),
       ]) {
         final rect = tester.getRect(finder);
         expect(rect.top, greaterThanOrEqualTo(0), reason: '$finder');
@@ -404,6 +407,114 @@ void main() {
     expect(editable.focusNode.hasFocus, isTrue);
     expect(editable.controller.text, 'ABCD12');
     expect(tester.takeException(), isNull);
+  });
+
+  // The clean dialog: one width whatever its text, 48 px buttons, and a
+  // "Checking…" Pair button while the robot checks the PIN.
+  Future<void> openDialog(
+    WidgetTester tester, {
+    bool replacing = false,
+    Future<BlePairingAttemptResult> Function(String)? onPair,
+  }) async {
+    tester.view.physicalSize = const Size(411, 914);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => ElevatedButton(
+              onPressed: () => showDialog<bool>(
+                context: context,
+                builder: (_) => PairingCodeDialog(
+                  replacingSavedCode: replacing,
+                  onPair: onPair,
+                ),
+              ),
+              child: const Text('Open'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+  }
+
+  // The dialog's white surface (Dialog itself fills the screen).
+  Size dialogSize(WidgetTester tester) => tester.getSize(
+    find
+        .descendant(
+          of: find.byType(Dialog),
+          matching: find.byType(Material),
+        )
+        .first,
+  );
+
+  testWidgets('the dialog keeps one width, whatever its text', (tester) async {
+    await openDialog(tester);
+    final normal = dialogSize(tester);
+    // 411 px phone: 24 px from each edge, up to 360 px.
+    expect(normal.width, PairingCodeDialog.maxWidth);
+    await tester.pumpWidget(const SizedBox());
+
+    await openDialog(tester, replacing: true);
+    expect(
+      find.text('Your saved PIN no longer works. Enter the new PIN.'),
+      findsOneWidget,
+    );
+    expect(dialogSize(tester).width, normal.width);
+  });
+
+  testWidgets('Cancel and Pair are 48 px tall and share the row', (
+    tester,
+  ) async {
+    await openDialog(tester);
+    final cancel = tester.getRect(
+      find.widgetWithText(CleanSecondaryButton, 'Cancel'),
+    );
+    final pair = tester.getRect(
+      find.widgetWithText(CleanPrimaryButton, 'Pair'),
+    );
+    expect(cancel.height, greaterThanOrEqualTo(48));
+    expect(pair.height, greaterThanOrEqualTo(48));
+    expect(cancel.width, closeTo(pair.width, 1));
+    expect(cancel.top, pair.top);
+    // The example shows in the empty field, not a third "Enter PIN".
+    expect(find.text('e.g. PBROBOT1'), findsOneWidget);
+    expect(find.text('Enter PIN'), findsOneWidget);
+  });
+
+  testWidgets('while the robot checks the PIN, Pair says Checking…', (
+    tester,
+  ) async {
+    final answer = Completer<BlePairingAttemptResult>();
+    await openDialog(tester, onPair: (_) => answer.future);
+    await tester.enterText(find.byType(TextField), 'PBROBOT1');
+    await tester.pump();
+    await tester.tap(find.text('Pair'));
+    await tester.pump();
+
+    expect(find.text('Checking…'), findsOneWidget);
+    expect(find.text('Pair'), findsNothing);
+    expect(
+      tester
+          .widget<CleanSecondaryButton>(
+            find.widgetWithText(CleanSecondaryButton, 'Cancel'),
+          )
+          .onPressed,
+      isNull,
+    );
+
+    answer.complete(
+      const BlePairingAttemptResult(
+        ready: false,
+        failure: BlePairingFailure.timeout,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Your robot did not answer. Try again.'), findsOneWidget);
+    expect(find.text('Pair'), findsOneWidget);
   });
 }
 
