@@ -23,5 +23,6 @@ abstract final class CleanPalette {
 
   static const accent = Color(0xFF2F6BFF);
   static const success = Color(0xFF12855C);
+  static const warning = Color(0xFFB86E00);
   static const danger = Color(0xFFD23F4E);
 }
