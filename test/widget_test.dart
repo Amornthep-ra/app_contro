@@ -748,9 +748,11 @@ void main() {
     );
 
     expect(find.bySemanticsLabel('Start control'), findsOneWidget);
+    expect(find.text('Start'), findsOneWidget);
+    expect(find.byIcon(Icons.play_arrow_rounded), findsOneWidget);
     expect(
-      tester.getSize(find.byType(GamepadStartStopControlButton)),
-      const Size(48, 48),
+      tester.getSize(find.byType(GamepadStartStopControlButton)).height,
+      48,
     );
     await tester.tap(find.byType(GamepadStartStopControlButton));
     expect(startCalls, 1);
@@ -782,14 +784,9 @@ void main() {
     );
 
     expect(find.bySemanticsLabel('Emergency Stop'), findsOneWidget);
-    // The Stop artwork alone: no red glow or halo behind it any more.
-    final stopImage = tester.widget<Image>(
-      find.descendant(
-        of: find.byType(GamepadStartStopControlButton),
-        matching: find.byType(Image),
-      ),
-    );
-    expect((stopImage.image as AssetImage).assetName, AppAssets.controlStop);
+    // A word and a shape, not only red: "■ Stop".
+    expect(find.text('Stop'), findsOneWidget);
+    expect(find.byIcon(Icons.stop_rounded), findsOneWidget);
     expect(
       find.descendant(
         of: find.byType(GamepadStartStopControlButton),

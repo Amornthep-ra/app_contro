@@ -8,9 +8,8 @@ import 'gamepad_control_toolbar.dart';
 
 /// Start / Emergency Stop in the control toolbar.
 ///
-/// Same 48 px as Back and Settings and always in the same place: right after
-/// Back. Only the artwork: no glow, halo or breathing ring (they were cut
-/// off by the cat ears, paw and tail). "Tap Start to drive" points at it
+/// A 48 px tall capsule ("▶ Start" / "■ Stop") in the slot after Back, as
+/// wide as the toolbar's '@start' slot. "Tap Start to drive" points at it
 /// while control is off.
 class ControlStartStopButton extends StatelessWidget {
   const ControlStartStopButton({
@@ -20,6 +19,7 @@ class ControlStartStopButton extends StatelessWidget {
     required this.onPressed,
   });
 
+  /// Height of the tap target (the width comes from the toolbar slot).
   static const double size = 48;
 
   final bool started;
@@ -33,6 +33,8 @@ class ControlStartStopButton extends StatelessWidget {
       isStarted: started,
       isBusy: busy,
       onPressed: onPressed,
+      // A narrow toolbar keeps only ▶ / ■ so it stays on one row.
+      showLabel: GamepadControlScope.of(context)?.compactStart != true,
     );
   }
 }

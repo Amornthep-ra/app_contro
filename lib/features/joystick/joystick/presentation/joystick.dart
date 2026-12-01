@@ -1407,7 +1407,7 @@ class _JoystickPageState extends State<JoystickPage>
   Widget build(BuildContext context) {
     final playLayout = GamepadControlLayout.measure(context, [
       '',
-      '',
+      '@start',
       'CMD 255',
       'X:-1.00 Y:-1.00',
       'X:-1.00 Y:-1.00',

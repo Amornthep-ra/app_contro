@@ -4,6 +4,7 @@ import 'gamepad_control_toolbar.dart';
 import 'app_back_button.dart';
 import 'gamepad_app_bar.dart';
 import '../ui/app_assets.dart';
+import '../ui/clean_palette.dart';
 
 Color _opacity(Color color, double opacity) =>
     color.withAlpha((opacity * 255).round());
@@ -258,26 +259,23 @@ class GamepadGlassTopPill extends StatelessWidget {
   }
 }
 
+/// Start / Emergency Stop: a capsule with a word and a shape, so the state
+/// reads without relying on colour alone. ▶ Start (green) before driving,
+/// ■ Stop (red) while driving, a spinner while Start connects. 44 px tall
+/// in a 48 px target; it fills the width its toolbar slot gives it.
 class GamepadStartStopControlButton extends StatelessWidget {
-  static const Color startColor = Color(0xFF22C55E);
-  static const Color emergencyStopColor = Color(0xFFEF4444);
+  static const Color startColor = CleanPalette.success;
+  static const Color emergencyStopColor = CleanPalette.danger;
 
-  // The round face of the Start/Stop artwork is not centred in its image:
-  // the cat ears add height on top. Fractions of the image size, measured
-  // from control_start.png and control_stop.png.
-  static const double _startFaceCenterY = 0.541;
-  static const double _stopFaceCenterY = 0.551;
-
-  /// From the centre of a [diameter] image to the centre of its round face.
-  static Offset faceOffset(double diameter, {required bool started}) => Offset(
-    0,
-    diameter * ((started ? _stopFaceCenterY : _startFaceCenterY) - 0.5),
-  );
-
+  /// Kept for callers that still size the button by one number: the
+  /// height of the tap target.
   final double diameter;
   final bool isStarted;
   final bool isBusy;
   final VoidCallback? onPressed;
+
+  /// False on narrow toolbars: a 48 px circle with only ▶ / ■.
+  final bool showLabel;
 
   const GamepadStartStopControlButton({
     super.key,
@@ -285,6 +283,7 @@ class GamepadStartStopControlButton extends StatelessWidget {
     required this.isStarted,
     this.isBusy = false,
     required this.onPressed,
+    this.showLabel = true,
   });
 
   @override
@@ -292,77 +291,91 @@ class GamepadStartStopControlButton extends StatelessWidget {
     final label = isBusy
         ? 'Starting control'
         : isStarted
-        ? 'Stop control'
+        ? 'Emergency Stop'
         : 'Start control';
-    final actionLabel = isStarted ? 'Emergency Stop' : label;
-    return _buildButton(
-      faceOffset: faceOffset(diameter, started: isStarted),
-      label: actionLabel,
-      asset: isStarted ? AppAssets.controlStop : AppAssets.controlStart,
-      fallback: isStarted
-          ? Icons.stop_circle_rounded
-          : Icons.play_circle_rounded,
-      color: isStarted ? emergencyStopColor : startColor,
-      isBusy: isBusy,
-      onPressed: isBusy ? null : onPressed,
-    );
-  }
+    final enabled = onPressed != null && !isBusy;
+    final Color background;
+    final Color foreground;
+    if (isStarted) {
+      background = emergencyStopColor;
+      foreground = Colors.white;
+    } else if (enabled || isBusy) {
+      background = startColor;
+      foreground = Colors.white;
+    } else {
+      // Start not possible yet (e.g. the layout is still loading).
+      background = CleanPalette.well;
+      foreground = CleanPalette.inkMuted;
+    }
+    final text = isStarted ? 'Stop' : 'Start';
+    final height = diameter < 48 ? 48.0 : diameter;
 
-  Widget _buildButton({
-    required Offset faceOffset,
-    required String label,
-    required String asset,
-    required IconData fallback,
-    required Color color,
-    required bool isBusy,
-    required VoidCallback? onPressed,
-  }) {
     return Semantics(
       button: true,
-      enabled: onPressed != null,
+      enabled: enabled,
       label: label,
+      excludeSemantics: true,
       child: Tooltip(
         message: label,
         // No Hero: every control page has this button in the same spot,
         // and a shared Hero made it fly over the page transition instead
         // of leaving with its page.
-        child: Material(
-          type: MaterialType.transparency,
-          child: InkWell(
-            onTap: onPressed,
-            customBorder: const CircleBorder(),
-            child: SizedBox(
-              width: diameter < 48 ? 48 : diameter,
-              height: diameter < 48 ? 48 : diameter,
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  // Artwork only: the toolbar already makes the button
-                  // stand out, and halos/glows were cut off by the cat
-                  // ears, paw and tail (owner's device test).
-                  Opacity(
-                    opacity: onPressed == null ? 0.4 : 1,
-                    child: Image.asset(
-                      asset,
-                      width: diameter,
-                      height: diameter,
-                      fit: BoxFit.contain,
-                      errorBuilder: (context, error, stackTrace) =>
-                          Icon(fallback, size: diameter * .83, color: color),
-                    ),
-                  ),
-                  // The spinner centres on the artwork's round face, which
-                  // sits a little below the image centre.
-                  if (isBusy)
-                    Transform.translate(
-                      offset: faceOffset,
-                      child: const SizedBox(
-                        width: 22,
-                        height: 22,
-                        child: CircularProgressIndicator(strokeWidth: 2.5),
+        child: SizedBox(
+          height: height,
+          child: Center(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minWidth: showLabel ? 88 : 44),
+              child: Material(
+                color: background,
+                shape: const StadiumBorder(),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: enabled ? onPressed : null,
+                  splashColor: Colors.white.withValues(alpha: .18),
+                  highlightColor: Colors.white.withValues(alpha: .08),
+                  child: SizedBox(
+                    height: height - 4,
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: showLabel ? 14 : 13,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          SizedBox.square(
+                            dimension: 18,
+                            child: isBusy
+                                ? CircularProgressIndicator(
+                                    strokeWidth: 2.2,
+                                    color: foreground,
+                                  )
+                                : Icon(
+                                    isStarted
+                                        ? Icons.stop_rounded
+                                        : Icons.play_arrow_rounded,
+                                    size: 18,
+                                    color: foreground,
+                                  ),
+                          ),
+                          if (showLabel) const SizedBox(width: 6),
+                          if (showLabel)
+                            Flexible(
+                              child: Text(
+                                text,
+                                maxLines: 1,
+                                overflow: TextOverflow.fade,
+                                softWrap: false,
+                                style: GamepadControlLayout.startStopTextStyle(
+                                  context,
+                                ).copyWith(color: foreground),
+                              ),
+                            ),
+                        ],
                       ),
                     ),
-                ],
+                  ),
+                ),
               ),
             ),
           ),

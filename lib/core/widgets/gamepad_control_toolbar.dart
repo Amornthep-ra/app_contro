@@ -14,12 +14,38 @@ TextStyle gamepadControlTextStyle(BuildContext context) =>
 
 /// Measurements are shared by PreferredSize and the rendered rows.
 ///
+/// Labels: '' is a 48 px icon slot (Back, Settings), '@start' the
+/// Start/Stop capsule, '@ble' the Bluetooth badge, '@speed:' + text a
+/// pill with a chevron; anything else is a text pill.
+///
 /// The first [leadingCount] items (Back, then Start/Stop) are pinned to the
 /// left edge and the last item (Settings) to the right edge; the items in
 /// between are centred. Pinned items keep the larger [edgeGap] around them.
 class GamepadControlLayout {
   static const double controlGap = 6;
   static const double edgeActionGap = 16;
+
+  /// Horizontal padding (both sides) plus slack of a read-only telemetry
+  /// pill ("CMD = 0 | Med = 2", "X:0.00 Y:0.00").
+  static const double telemetryChrome = 14;
+
+  /// Extra space between Back and Start/Stop, so a thumb reaching for one
+  /// does not hit the other (Back leaves the page).
+  static const double backStartExtraGap = 8;
+
+  /// Text style of the Start/Stop capsule's label (on the theme's body
+  /// font, so measuring and drawing use the same glyphs).
+  static TextStyle startStopTextStyle(BuildContext context) =>
+      (Theme.of(context).textTheme.bodyMedium ?? const TextStyle()).copyWith(
+        fontSize: 14,
+        fontWeight: FontWeight.w700,
+        height: 1,
+        letterSpacing: 0,
+      );
+
+  /// Start/Stop capsule: icon (18), gap (6) and 14 px padding each side
+  /// around the longer of "Start" / "Stop".
+  static const double _startStopChrome = 18 + 6 + 28;
 
   GamepadControlLayout(
     this.widths,
@@ -29,6 +55,7 @@ class GamepadControlLayout {
     this.edgeGap, {
     this.leadingCount = 1,
     this.compactBle = false,
+    this.compactStart = false,
   });
   final List<double> widths;
   final List<List<int>> rows;
@@ -39,6 +66,10 @@ class GamepadControlLayout {
 
   /// True when the BLE badge shows short labels so the toolbar fits one row.
   final bool compactBle;
+
+  /// True when Start/Stop shows only its ▶ / ■ (no word) so the toolbar
+  /// fits one row on a narrow screen; tried after [compactBle].
+  final bool compactStart;
 
   double get height =>
       8 + rows.length * itemHeight + (rows.length - 1) * controlGap;
@@ -51,10 +82,23 @@ class GamepadControlLayout {
     List<String> labels, {
     int leadingCount = 1,
   }) {
-    final full = _measure(context, labels, leadingCount, compactBle: false);
-    if (full.rows.length == 1 || !labels.contains('@ble')) return full;
-    final compact = _measure(context, labels, leadingCount, compactBle: true);
-    return compact.rows.length < full.rows.length ? compact : full;
+    var best = _measure(context, labels, leadingCount, compactBle: false);
+    // Shorten what can be shortened, one step at a time, until it fits one
+    // row: the Bluetooth wording first, then Start/Stop's word.
+    for (final (ble, start) in [(true, false), (true, true)]) {
+      if (best.rows.length == 1) break;
+      if (ble && !labels.contains('@ble') && !start) continue;
+      if (start && !labels.contains('@start')) continue;
+      final next = _measure(
+        context,
+        labels,
+        leadingCount,
+        compactBle: ble && labels.contains('@ble'),
+        compactStart: start,
+      );
+      if (next.rows.length < best.rows.length) best = next;
+    }
+    return best;
   }
 
   static GamepadControlLayout _measure(
@@ -62,6 +106,7 @@ class GamepadControlLayout {
     List<String> labels,
     int leadingCount, {
     required bool compactBle,
+    bool compactStart = false,
   }) {
     final style = gamepadControlTextStyle(context);
     final scaler = MediaQuery.textScalerOf(context);
@@ -87,15 +132,32 @@ class GamepadControlLayout {
           MediaQuery.paddingOf(context).horizontal -
           24,
     );
+    double measureStartStop() {
+      var widest = 0.0;
+      for (final text in const ['Start', 'Stop']) {
+        final painter = TextPainter(
+          text: TextSpan(text: text, style: startStopTextStyle(context)),
+          textDirection: Directionality.of(context),
+          textScaler: scaler,
+        )..layout();
+        widest = math.max(widest, painter.width.ceilToDouble());
+        painter.dispose();
+      }
+      // +2: rounding slack between measuring and drawing.
+      return math.max(88.0, widest + _startStopChrome + 2);
+    }
+
     final widths = labels.map((label) {
       if (label.isEmpty) return 48.0;
+      if (label == '@start') return compactStart ? 48.0 : measureStartStop();
       if (label == '@ble') {
         return math.max(48.0, bleLabels().map(measure).reduce(math.max) + 38);
       }
       if (label.startsWith('@speed:')) {
         return math.max(48.0, measure(label.substring(7)) + 36);
       }
-      return math.max(48.0, measure(label) + 18);
+      // Read-only telemetry: 6 px padding each side plus 2 px slack.
+      return math.max(48.0, measure(label) + telemetryChrome);
     }).toList();
     double visualHeight = math.max(30.0, scaler.scale(12) + 12);
     for (var i = 0; i < widths.length; i++) {
@@ -104,6 +166,7 @@ class GamepadControlLayout {
         labels[i] == '@ble' ? math.max(48, available - 54) : available,
       );
       final label = labels[i];
+      if (label.isEmpty || label == '@start') continue;
       final samples = label == '@ble'
           ? bleLabels()
           : [label.startsWith('@speed:') ? label.substring(7) : label];
@@ -111,7 +174,7 @@ class GamepadControlLayout {
           ? 40
           : label.startsWith('@speed:')
           ? 36
-          : 18;
+          : telemetryChrome;
       for (final sample in samples) {
         final painter = TextPainter(
           text: TextSpan(text: sample, style: style),
@@ -147,6 +210,7 @@ class GamepadControlLayout {
       edgeGap,
       leadingCount: leadingCount,
       compactBle: compactBle,
+      compactStart: compactStart,
     );
   }
 
@@ -207,15 +271,19 @@ class GamepadControlLayout {
   }
 
   /// Pinned items (the leading group and the last item) get [edgeGap] on
-  /// their inner side; items in the middle get [controlGap].
+  /// their inner side; items in the middle get [controlGap]. With Back and
+  /// Start/Stop both pinned, Start sits [backStartExtraGap] further out.
   static double gapBeforeIndex(
     int index,
     int itemCount,
     double edgeGap, {
     int leadingCount = 1,
-  }) => (index >= 1 && index <= leadingCount) || index == itemCount - 1
-      ? edgeGap
-      : controlGap;
+  }) {
+    if (index == 1 && leadingCount >= 2) return edgeGap + backStartExtraGap;
+    return (index >= 1 && index <= leadingCount) || index == itemCount - 1
+        ? edgeGap
+        : controlGap;
+  }
 }
 
 /// Floats a dropdown panel just under the control toolbar, its left edge
@@ -444,7 +512,12 @@ class GamepadControlPill extends StatelessWidget {
                 key: const ValueKey('gamepad-control-surface'),
                 width: double.infinity,
                 height: layout.visualHeight,
-                padding: const EdgeInsets.symmetric(horizontal: 8),
+                // Read-only telemetry pills are tighter (see telemetryChrome).
+                padding: EdgeInsets.symmetric(
+                  horizontal: onTap == null && icon == null && trailing == null
+                      ? 6
+                      : 8,
+                ),
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
                     begin: Alignment.topLeft,

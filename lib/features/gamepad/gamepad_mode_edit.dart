@@ -1551,7 +1551,7 @@ class _GamepadModeEditState extends State<GamepadModeEdit>
   Widget build(BuildContext context) {
     final playLayout = GamepadControlLayout.measure(context, [
       '',
-      '',
+      '@start',
       '@speed:Speed',
       'CMD = 255 | DRV = 100% | TRN = 100%',
       '@ble',

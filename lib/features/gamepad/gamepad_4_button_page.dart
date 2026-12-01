@@ -1318,7 +1318,7 @@ class _Gamepad4ButtonPageState extends State<Gamepad4ButtonPage>
   Widget build(BuildContext context) {
     final playLayout = GamepadControlLayout.measure(context, [
       '',
-      '',
+      '@start',
       '@speed:Speed',
       'CMD = 255 | Med = 2',
       '@ble',

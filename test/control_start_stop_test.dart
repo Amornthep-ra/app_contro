@@ -72,14 +72,16 @@ void main() {
       final startStop = find.byType(ControlStartStopButton);
       expect(startStop, findsOneWidget);
       final start = tester.getRect(startStop);
-      expect(start.size, const Size(48, 48));
+      // A capsule with its word: 48 px tall, at least 88 px wide.
+      expect(start.height, 48);
+      expect(start.width, greaterThanOrEqualTo(88));
 
       final back = tester.getRect(find.byType(GamepadAppBarBackButton));
       final settings = tester.getRect(find.byTooltip('Settings'));
-      // Same size as Back, right next to it with the 16 px safety gap,
-      // and on the same toolbar row.
-      expect(back.size, start.size);
-      expect(start.left - back.right, 16);
+      // Back is a 48 px round button; Start sits 24 px from it (16 px
+      // edge gap + 8 px so a thumb does not hit Back), on the same row.
+      expect(back.size, const Size(48, 48));
+      expect(start.left - back.right, 24);
       expect(start.center.dy, back.center.dy);
       expect(settings.left, greaterThan(start.right));
       expect(tester.takeException(), isNull);
@@ -129,14 +131,15 @@ void main() {
     });
   }
 
-  testWidgets('Start/Stop shows only its artwork, even with motion on', (
-    tester,
-  ) async {
-    // No glow, halo or breathing ring: they were cut off by the cat ears,
-    // paw and tail on the phone.
+  testWidgets('Start/Stop: a word and a shape, no animation', (tester) async {
+    // Colour alone is not enough (colour blindness, bright sun): "▶ Start"
+    // and "■ Stop". Nothing pulses, even with motion on.
     AmbientMotion.enabledByDefault = true;
     addTearDown(() => AmbientMotion.enabledByDefault = false);
-    for (final started in [false, true]) {
+    for (final (started, word, icon) in [
+      (false, 'Start', Icons.play_arrow_rounded),
+      (true, 'Stop', Icons.stop_rounded),
+    ]) {
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
@@ -152,13 +155,13 @@ void main() {
       );
       await tester.pump(const Duration(milliseconds: 400));
       final button = find.byType(ControlStartStopButton);
-      expect(tester.getSize(button), const Size(48, 48));
+      expect(tester.getSize(button).height, 48);
       expect(
-        find.descendant(of: button, matching: find.byType(DecoratedBox)),
-        findsNothing,
+        find.descendant(of: button, matching: find.text(word)),
+        findsOneWidget,
       );
       expect(
-        find.descendant(of: button, matching: find.byType(Image)),
+        find.descendant(of: button, matching: find.byIcon(icon)),
         findsOneWidget,
       );
       expect(tester.hasRunningAnimations, isFalse);
@@ -166,7 +169,9 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('the busy spinner centres on the round face', (tester) async {
+  testWidgets('while Start connects it shows a spinner in place of ▶', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
@@ -180,14 +185,9 @@ void main() {
         ),
       ),
     );
-    // The face sits below the image centre (cat ears on top).
-    final face = GamepadStartStopControlButton.faceOffset(48, started: false);
-    expect(face.dy, closeTo(1.97, 0.01));
-    expect(
-      tester.getCenter(find.byType(CircularProgressIndicator)) -
-          tester.getCenter(find.byType(GamepadStartStopControlButton)),
-      offsetMoreOrLessEquals(face),
-    );
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byIcon(Icons.play_arrow_rounded), findsNothing);
+    expect(find.text('Start'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
 
@@ -210,10 +210,7 @@ void main() {
       }),
     });
     await mount(tester, const Gamepad4ButtonPage());
-    expect(
-      tester.getSize(find.byType(ControlStartStopButton)),
-      const Size(48, 48),
-    );
+    expect(tester.getSize(find.byType(ControlStartStopButton)).height, 48);
 
     await tester.tap(find.byTooltip('Settings'));
     await tester.pumpAndSettle();
@@ -241,6 +238,33 @@ void main() {
 
     await unmount(tester);
   });
+
+  for (final (size, word) in [
+    (const Size(640, 360), false),
+    (const Size(800, 360), true),
+  ]) {
+    testWidgets('joystick Start at ${size.width.toInt()} px: '
+        '${word ? 'word and ▶' : 'only ▶, to stay on one row'}', (
+      tester,
+    ) async {
+      await mount(tester, const JoystickPage(), size: size);
+      final rows = tester.widget<GamepadControlRows>(
+        find.byType(GamepadControlRows),
+      );
+      expect(rows.layout.rows, hasLength(1));
+      expect(rows.layout.compactStart, !word);
+      final start = find.byType(ControlStartStopButton);
+      expect(find.byIcon(Icons.play_arrow_rounded), findsOneWidget);
+      expect(
+        find.descendant(of: start, matching: find.text('Start')),
+        word ? findsOneWidget : findsNothing,
+      );
+      expect(tester.getSize(start).height, 48);
+      if (!word) expect(tester.getSize(start).width, 48);
+      expect(tester.takeException(), isNull);
+      await unmount(tester);
+    });
+  }
 
   testWidgets('wide screens keep the full Bluetooth wording', (tester) async {
     await mount(tester, const JoystickPage(), size: const Size(914, 411));
