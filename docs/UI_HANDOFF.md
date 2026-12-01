@@ -1,4 +1,4 @@
-# UI Handoff — PB Controller (updated 2026-12-01, clean style on main: Home, BLE, PIN, control toolbar, notices, Speed panel, Gamepad mode, Settings, Edit layout, Saved layouts)
+# UI Handoff — PB Controller (updated 2026-12-01, clean style on main: Home, BLE, PIN, control toolbar, notices, Speed panel, Gamepad mode, Settings, Edit layout, Saved layouts, pad with no room)
 
 > **สรุปสั้น (ไทย) — ประวัติช่วง PR #2 (ธีม Lavender ที่ตอนนี้กำลังเปลี่ยนเป็น clean):** ปรับ UI ทั้งแอปเป็นธีม "Lavender Glass" แล้ว 5 ส่วน คือ Splash, หน้า Home, หน้า BLE Connection, หน้า Controller (4 BTN / 8 BTN / Joystick) และ **BLE status sheet** (แผ่นที่เปิดจากปุ่ม Bluetooth บน toolbar)
 > รอบก่อน: แผงความเร็ว 4/8 BTN ลอยใต้ปุ่ม Speed, หน้า Edit layout (ปุ่มเครื่องมือกดได้เต็ม 48px, กริด 24dp ตรงจุด snap, ปุ่มห่างกันอย่างน้อย 6dp)
@@ -13,6 +13,7 @@
 > **หน้า Settings แบบ clean (หัวข้อ 16):** แถบหัวแบบหน้า BLE, หัวข้อสีเทา, การ์ดโหมดมีคำอธิบายสั้นๆ และปุ่ม `4 buttons | 8 buttons` แบบ Lo/Med/Hi, Edit layout / Saved layouts เป็น `CleanNavRow`; ไม่มีรูปแมว/เท้าแมวแล้ว · คำอธิบายใช้คำง่าย ไม่มีศัพท์คอมพิวเตอร์ ("Hold a button to drive.", "− / + to change size") · test ผ่าน 616 ตัว
 > **หน้า Edit layout แบบ clean (หัวข้อ 17):** แถบเครื่องมือเป็นวงกลมขาว + `✓ Done` แคปซูลสีเข้ม แบ่งกลุ่ม [Done] [Buttons] [Lock − +] [Grid] [Undo Redo] [Reset Delete] · Reset ถามก่อน · คำแนะนำด้านบนการ์ดขาว คำง่าย และจางหายตอนลากปุ่ม · ปุ่มที่เลือกมีวงสีเข้มทึบแทนแสงฟ้า neon · test ผ่าน 631 ตัว
 > **หน้า Saved layouts แบบ clean (หัวข้อ 18):** การ์ดขาว หัวข้อ "Saved layouts" ตรงกับปุ่มใน Settings · แต่ละช่องเป็นแถว เลข + ชื่อ ("Empty" ถ้าว่าง) + ปุ่มมีคำ Use / Save here / Delete (ช่องว่าง = Save) กดได้เต็ม 48 px ทุกจอ · Delete ถามก่อน · หน้าใส่ชื่อ "Name this layout" ไม่ขึ้นสีแดงก่อนพิมพ์ และอยู่เหนือคีย์บอร์ดตอนถือแนวนอน (เป็นแถวเดียวแบบหน้า PIN) · test ผ่าน 642 ตัว
+> **Pad ไม่มีที่ / คีย์บอร์ดบนหน้าเล่น (หัวข้อ 19):** หน้าเล่นไม่หดตามคีย์บอร์ดของ dialog แล้ว (pad อยู่ที่เดิม) · pad ที่สูง 0 px ไม่วาดปุ่ม แทนที่จะคำนวณได้ NaN · Joystick ยังมีจุด NaN/clamp เดิมตอน pad เตี้ยมาก (ยังไม่แก้) · test ผ่าน 650 ตัว
 > **วิธีทำงานตอนนี้:** ทำบน branch สั้นจาก `main` → commit → เจ้าของสั่ง "Merge, push, ลบ" → fast-forward เข้า `main`, push `origin main`, ลบ branch (PR #2 เป็นประวัติเก่า ดูหัวข้อ 0) · กฎทั้งหมดอยู่ใน `CLAUDE.md` ที่ root (ทุก session/subagent อ่านเอง) · subagent เลือก model ตามงาน: Sonnet 5.5 งานทั่วไป, Opus 5.5 review/ลงมือทำ, Fable 5.2 เฉพาะงานยากเสี่ยงสูง · ก่อนขอ merge ให้ subagent ใหม่ review diff ก่อน
 > **สำคัญ:** `main` ยังไม่มี 27 commits สุดท้ายของ PR #2 (LineSonic Lavender, ระยะปุ่ม 4dp, editor leftovers, backend fix 2 ข้อ) — เจ้าของเลือกว่า LineSonic จะทำใหม่เป็น clean ภายหลัง ส่วนที่เหลือยังไม่ได้ port (ดูหัวข้อ 0)
 > **กฎจากเจ้าของ:** ห้ามแก้อะไรที่กระทบ Arduino Library (ดูหัวข้อ 0)
@@ -26,7 +27,7 @@
 | Working branch | **`main`** (= `origin/main`, `99cb5cc` on 2026-12-01). Work on a short branch from `main`, commit, then on the owner's "Merge, push, ลบ": fast-forward into `main`, `git push origin main`, delete the branch. The short branch is never pushed. |
 | Rules file | `CLAUDE.md` at the repo root: every session and subagent loads it (owner rules, workflow, line endings, which model to use for subagents). Keep it short; details stay in this handoff. |
 | Skills | pstack (Lauren Tan's skills) is installed on the owner's PC since 2026-12-01; here its skills run only when the owner types them. See "pstack skills" in section 1. |
-| Tests | `flutter test` → 642 passing (12 skipped); `flutter analyze lib test` → no issues |
+| Tests | `flutter test` → 650 passing (12 skipped); `flutter analyze lib test` → no issues |
 | Flutter used | Owner's PC: 3.44.0 stable at `C:/flutter` (since section 11 work); cloud sessions used 3.47.9. `pubspec.lock` needs Flutter ≥ 3.44 |
 | PR #2 | Still open (`claude/admiring-tesla-o410lj` → `release/2.1.0-android`), history only: `main` already has its work up to `a2d6d12`; its last 27 commits are being ported or skipped one by one ("State on `main`" below). Do not push new work there. |
 | Old branches | `claude/home-lavender-glass`, `claude/quirky-albattani-uads8u`, `claude/clever-johnson-5fxeqr`: old copies, do not use. |
@@ -468,5 +469,25 @@ Owner approved "ตามที่แนะนำ" (D1 words Use / Save here / D
   - A saved layout without a stored name (older app) shows "Layout N" (was "Preset N").
 - Unchanged: what is saved and where (`gp4_preset_N`, `gp8_preset_N`, `joy_preset_N`, same JSON), five slots, the name rules, the flows from the toolbar and from Settings.
 - Tests: `saved_layouts_dialog_test.dart` (5 sizes × text ×1 / ×2: every button ≥ 48 px, no overflow, all slots reachable; 4 slots show sideways; name field / Cancel / Save above the keyboard and ≥ 48 px; focus kept; two quick Use taps), `control_preset_slots_test.dart` (Delete asks, Cancel keeps), `widget_test.dart` (dialog flow, name dialog waits for typing). Renders: `build/presets_review/before` and `after` (not committed).
-- Found while rendering, not fixed: with the keyboard up at 640×360 and text ×2 the Gamepad pad behind the dialog throws "BoxConstraints has NaN" in `CircularHoldDetector` (`gamepad_components.dart:764`) when the page gets about 160 px tall. Same before this branch; the dialog itself is fine.
+- Found while rendering: with the keyboard up at 640×360 and text ×2 the Gamepad pad behind the dialog threw "BoxConstraints has NaN" in `CircularHoldDetector`. Fixed in section 19.
+- Not yet verified on a real device.
+
+---
+
+## 19. Pad with no room / keyboard over the control pages — DONE
+
+Owner approved "ตามที่แนะนำ" (A: guard the size maths, B: control pages do not shrink for the keyboard). Commits `7d217ad` (A), `2ec3a7b` (B), `b7079dd` (test of the default layouts).
+
+- Cause: the control pages' `Scaffold` shrank for the keyboard (default `resizeToAvoidBottomInset: true`). The PIN dialog opens by itself on the control page with `autofocus`, and Flutter sets `IME_FLAG_NO_FULLSCREEN`, so a landscape keyboard really squeezes the page. When the pad reached **0 px** tall, `_eightDefaultLayout` did `btn / s` and `y / h` with 0 / 0 → NaN size → NaN diameter → assertion; 4 BTN placed its buttons at a NaN y with no error; Joystick showed no error.
+- Before (sweep of 4 BTN / 8 BTN / Joystick × 640×360, 732×412, 800×360, 914×411 × text 1 / 1.3 / 1.5 / 2 × keyboard 0 / 150 / 200 / 250): every error row had a 0 px pad. 8 BTN failed at 640×360 text ×2 with keyboard ≥ 150, at text 1–1.5 with 250, at 732×412 text ×2 with ≥ 200, at 800×360 text ≥ 1.3 with 250.
+- Now:
+  - A: `_LayoutPadPanel` and `_EditablePadPanel` draw nothing for an empty pad (edit mode keeps its last real `_panelSize`); `_fitLayoutToPanel` returns the layout unchanged for an empty pad; the 4 BTN / 8 BTN default layouts use `_padFraction` (0.5 for a zero side) and size 0.30 when the pad unit is 0.
+  - B: `GamepadPage` and `JoystickPage` set `resizeToAvoidBottomInset: false`; the dialog's keyboard covers the pad, which keeps its size and place (e.g. 8 BTN at 800×360 with a 200 px keyboard: pad 784×292 instead of 784×92).
+- Unchanged: BLE packets, button IDs, telemetry, saved layouts. Renders without a keyboard are pixel-identical before/after (`build/pad_nan/before`, `after`, not committed).
+- Tests: `control_short_pad_test.dart` (4 BTN / 8 BTN / Joystick at a 0 px pad: no exception, no NaN box, buttons back inside the pad when there is room; pad keeps its rect under a 200 px keyboard; 4 BTN / 8 BTN default layouts finite at 640×0, 0×360, 0×0).
+- Found by the Opus branch review, not fixed (pre-existing):
+  - Joystick edit mode on a pad under about 32 px (`joystick.dart` `_EditableJoystick` / `_EditableButtonItem`): `.clamp(min, max)` with max < min throws `ArgumentError` (seen with 640×120, text ×2, then Edit).
+  - Joystick face buttons on a 0 px pad: `buildDualClusterDefaultLayout` (`gamepad_edit_shared.dart`) and `_fitToPanel` (`joystick.dart`) give NaN; hidden in drive mode, but Edit or applying a saved layout at 0 px could store NaN and `jsonEncode` would then fail to save.
+  - 4 BTN / 8 BTN drag in edit mode on a pad under about 16 px: `cx.clamp` / `cy.clamp` with max < min throws.
+  - A button held when the pad drops to 0 px is unmounted without a release (same as any unmount; now only on a window resize).
 - Not yet verified on a real device.
