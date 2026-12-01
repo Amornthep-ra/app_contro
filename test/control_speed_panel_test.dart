@@ -87,7 +87,10 @@ void main() {
         expect(before, isNotEmpty);
         expect(openPanel(), findsNothing);
 
-        await tester.tap(find.text('Speed').first);
+        final speedButton = find.byKey(
+          const ValueKey('gamepad-control-slot-2'),
+        );
+        await tester.tap(speedButton);
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
         expect(openPanel(), findsWidgets);
@@ -115,7 +118,7 @@ void main() {
         expect(panel.right, lessThanOrEqualTo(maxRight + 0.5));
         expect(panel.top, greaterThanOrEqualTo(bar.bottom));
 
-        await tester.tap(find.text('Speed').first);
+        await tester.tap(speedButton);
         await tester.pumpAndSettle();
         expect(openPanel(), findsNothing);
         expect(padButtonRects(tester), before);
@@ -161,4 +164,27 @@ void main() {
       );
     }
   }
+
+  testWidgets('4 BTN Speed button shows the level it sends', (tester) async {
+    await mount(tester, const Gamepad4ButtonPage(), _screens.values.first);
+    final speedButton = find.byKey(const ValueKey('gamepad-control-slot-2'));
+    expect(
+      find.descendant(of: speedButton, matching: find.text('Speed · Med')),
+      findsOneWidget,
+    );
+    final before = tester.getSize(speedButton);
+
+    await tester.tap(speedButton);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Hi').last);
+    await tester.pumpAndSettle();
+
+    expect(
+      find.descendant(of: speedButton, matching: find.text('Speed · Hi')),
+      findsOneWidget,
+    );
+    // The slot is measured with the widest level: it does not jump.
+    expect(tester.getSize(speedButton), before);
+    await unmount(tester);
+  });
 }

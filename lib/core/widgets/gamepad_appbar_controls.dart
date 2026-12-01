@@ -815,7 +815,7 @@ class GamepadSpeedTogglePill extends StatelessWidget {
         key: pillKey,
         label: label,
         onTap: onTap,
-        semanticLabel: 'Speed: $label',
+        semanticLabel: label.startsWith('Speed') ? label : 'Speed: $label',
         trailing: Icon(
           expanded ? Icons.expand_less : Icons.expand_more,
           size: 16,

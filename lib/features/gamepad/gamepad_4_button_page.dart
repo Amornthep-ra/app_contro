@@ -1287,7 +1287,8 @@ class _Gamepad4ButtonPageState extends State<Gamepad4ButtonPage>
       expanded: _speedMenuOpen,
       onTap: _openSpeedMenu,
       accent: _speedColor(_speedLabel),
-      label: 'Speed',
+      // The level on the button itself: no need to read the CMD pill.
+      label: 'Speed · $_speedLabel',
       iconAsset: _speedAsset(_speedLabel),
     );
   }
@@ -1319,7 +1320,8 @@ class _Gamepad4ButtonPageState extends State<Gamepad4ButtonPage>
     final playLayout = GamepadControlLayout.measure(context, [
       '',
       '@start',
-      '@speed:Speed',
+      // Measured with the widest level, so the slot never changes size.
+      '@speed:Speed · Med',
       'CMD = 255 | Med = 2',
       '@ble',
       '',
