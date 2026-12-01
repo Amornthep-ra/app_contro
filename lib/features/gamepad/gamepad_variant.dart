@@ -271,6 +271,11 @@ class GamepadVariantSpec {
   );
 }
 
+/// [offset] as a fraction of a pad side [length]; the middle (0.5) when the
+/// pad has no room, so a zero-size pad never gives NaN.
+double _padFraction(double offset, double length) =>
+    length > 0 ? offset / length : 0.5;
+
 /// 4 buttons: ↑ ↓ in a column near the left edge and ← → in a row near the
 /// right edge, spaced from the old 1280 x 720 design (each arrow's box
 /// 210 x 280, 28 px from the edge, 32 px between ↑ and ↓, 28 between ← and
@@ -301,7 +306,7 @@ Map<String, GamepadButtonLayout> _fourDefaultLayout(
   final ch = baseH * scale;
   final frame = GamepadEditMetrics.defaultLayoutFrame(size);
   GamepadButtonLayout make(double x, double y) =>
-      GamepadButtonLayout(x / w, y / h, defaultSize);
+      GamepadButtonLayout(_padFraction(x, w), _padFraction(y, h), defaultSize);
 
   final hasForward = ids.contains('F:forward');
   final hasBackward = ids.contains('F:backward');
@@ -346,7 +351,11 @@ Map<String, GamepadButtonLayout> _eightDefaultLayout(
   final frame = GamepadEditMetrics.defaultLayoutFrame(size);
   final cy = frame.center.dy;
   GamepadButtonLayout make(double x, double y) {
-    return GamepadButtonLayout(x / w, y / h, btn / s);
+    return GamepadButtonLayout(
+      _padFraction(x, w),
+      _padFraction(y, h),
+      s > 0 ? btn / s : 0.30,
+    );
   }
 
   final suffixMap = <String, String>{};

@@ -1138,6 +1138,7 @@ Map<String, GamepadButtonLayout> _fitLayoutToPanel(
   List<String> ids,
   Map<String, GamepadButtonLayout> layout,
 ) {
+  if (panel.isEmpty) return layout;
   final w = panel.width;
   final h = panel.height;
   final placed = [
@@ -1313,6 +1314,9 @@ class _EditablePadPanelState extends State<_EditablePadPanel> {
     return LayoutBuilder(
       builder: (context, c) {
         final size = Size(c.maxWidth, c.maxHeight);
+        // No room for the pad (e.g. a very short window): draw nothing
+        // rather than fit the layout into zero space.
+        if (size.isEmpty) return const SizedBox.shrink();
         widget.onPanelSize(size);
         final defaults = widget.defaultLayout(size, widget.ids);
         // Buttons the user placed keep their spots when fitting below.
@@ -1440,6 +1444,9 @@ class _LayoutPadPanel extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, c) {
         final size = Size(c.maxWidth, c.maxHeight);
+        // No room for the pad (e.g. a very short window): draw nothing
+        // rather than fit the layout into zero space.
+        if (size.isEmpty) return const SizedBox.shrink();
         final defaults = defaultLayout(size, ids);
         final effective = _fitLayoutToPanel(
           size,
