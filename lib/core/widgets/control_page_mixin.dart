@@ -94,6 +94,11 @@ mixin ControlPageMixin<T extends StatefulWidget> on State<T> {
 
   /// Rings Start / the Bluetooth badge when a locked tap says to use it.
   final startAttention = ControlAttentionSignal();
+
+  /// Start on this page failed and nothing changed since (no connection
+  /// change, no Start that worked): pointing at Start again would only
+  /// repeat that failure.
+  bool _startFailed = false;
   final bluetoothAttention = ControlAttentionSignal();
 
   bool get canStartControl =>
@@ -115,6 +120,7 @@ mixin ControlPageMixin<T extends StatefulWidget> on State<T> {
       connected,
     ) {
       if (!mounted) return;
+      _startFailed = false;
       resetInputState();
       if (!connected) {
         stopControlLoop();
@@ -172,9 +178,11 @@ mixin ControlPageMixin<T extends StatefulWidget> on State<T> {
         }
         return;
       }
+      _startFailed = true;
       showStartBluetoothNotice(failed: true);
       return;
     }
+    _startFailed = false;
     controlOwner = owner;
     resetInputState();
     setState(() {
@@ -309,10 +317,11 @@ mixin ControlPageMixin<T extends StatefulWidget> on State<T> {
     // Start is already on its way: nothing to point at.
     if (startInProgress) return;
     // Start also connects to the last robot by itself, so with one known
-    // the next step is Start, not Bluetooth.
+    // the next step is Start, not Bluetooth; unless Start just failed to.
     final lastRobot =
         BleConnectionCoordinator.instance.state.lastDeviceId ?? '';
-    if (BleManager.instance.isConnected || lastRobot.isNotEmpty) {
+    final connected = BleManager.instance.isConnected;
+    if (connected || (lastRobot.isNotEmpty && !_startFailed)) {
       showGamepadTopNotice(
         context,
         message: 'Tap Start to drive.',

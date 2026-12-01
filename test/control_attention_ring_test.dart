@@ -38,6 +38,23 @@ void main() {
       ),
       isTrue,
     );
+    // Unknown or connect reasons get "Connect your robot first".
+    expect(
+      controlStartFailureNeedsBluetooth(
+        none.copyWith(failureReason: 'last_device_not_found'),
+      ),
+      isTrue,
+    );
+    // A reason fixed elsewhere wins over a PIN outcome, as in the message.
+    expect(
+      controlStartFailureNeedsBluetooth(
+        none.copyWith(
+          failureReason: 'scan_unavailable:bluetoothOff',
+          recoveryOutcome: BleRecoveryOutcome.credentialRejected,
+        ),
+      ),
+      isFalse,
+    );
     for (final reason in const [
       controlStartMtuTooSmall,
       'scan_unavailable:bluetoothOff',
@@ -283,6 +300,52 @@ void main() {
           isTrue,
         );
         await tester.pump(const Duration(seconds: 6));
+        await unmount(tester);
+      });
+
+      testWidgets('${page.key}: saved PIN rejected, Bluetooth look and ring', (
+        tester,
+      ) async {
+        _presentCoordinator(
+          (s) => s.copyWith(
+            clearFailure: true,
+            recoveryOutcome: BleRecoveryOutcome.credentialRejected,
+          ),
+        );
+        await mount(tester, page.value());
+        await tester.tap(find.byType(ControlStartStopButton));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(find.textContaining('Forget it in Bluetooth'), findsOneWidget);
+        expect(find.byIcon(Icons.error_outline_rounded), findsNothing);
+        expect(_ring, findsOneWidget);
+        await tester.pump(const Duration(seconds: 6));
+        await unmount(tester);
+      });
+
+      // Start already failed to reach the last robot: the pad must not send
+      // the child back to Start for the same failure.
+      testWidgets('${page.key}: after Start failed, a locked tap points at '
+          'Bluetooth', (tester) async {
+        _presentCoordinator(
+          (s) => s.copyWith(clearFailure: true, lastDeviceId: 'AA:BB:CC'),
+        );
+        await mount(tester, page.value());
+        await tester.tap(find.byType(ControlStartStopButton));
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 6));
+        await lockedTap(tester);
+        expect(find.text('Tap Start to drive.'), findsNothing);
+        expect(
+          find.text('Connect your robot first. Tap Bluetooth at the top.'),
+          findsOneWidget,
+        );
+        expect(
+          tester
+              .getRect(_ring)
+              .contains(tester.getCenter(find.byType(ConnectionStatusBadge))),
+          isTrue,
+        );
         await unmount(tester);
       });
 
