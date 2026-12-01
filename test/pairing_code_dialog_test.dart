@@ -313,9 +313,7 @@ void main() {
 
     expect(find.byType(PairingCodeDialog), findsOneWidget);
     expect(
-      find.text(
-        'Connected, but the pairing code could not be saved. Try again.',
-      ),
+      find.text('Connected, but the PIN could not be saved. Try again.'),
       findsOneWidget,
     );
   });
@@ -390,7 +388,7 @@ void main() {
     await tester.pumpWidget(const MaterialApp(home: _DialogHost()));
     await tester.tap(find.text('Open'));
     await tester.pumpAndSettle();
-    expect(find.text('English/Number · 8–16'), findsOneWidget);
+    expect(find.text('Letters and numbers · 8–16'), findsOneWidget);
 
     await tester.enterText(find.byType(TextField), 'ABCD12');
     await tester.pump();
@@ -400,7 +398,7 @@ void main() {
     tester.view.viewInsets = const FakeViewPadding(bottom: 240);
     await tester.pumpAndSettle();
 
-    expect(find.text('English/Number · 8–16'), findsNothing);
+    expect(find.text('Letters and numbers · 8–16'), findsNothing);
     expect(tester.state(find.byType(EditableText)), same(fieldState));
     final editable = tester.widget<EditableText>(find.byType(EditableText));
     expect(editable.focusNode.hasFocus, isTrue);

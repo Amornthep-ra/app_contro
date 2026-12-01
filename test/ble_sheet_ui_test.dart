@@ -138,9 +138,8 @@ void main() {
               isControlSessionActive: () => false,
               enableBlePlatformBindings: false,
               presentationState: ValueNotifier(BlePresentationState(badge)),
-              pairingPromptLauncher:
-                  ({required context, coordinator}) async =>
-                      null,
+              pairingPromptLauncher: ({required context, coordinator}) async =>
+                  null,
             ),
           ),
         ),
@@ -218,7 +217,7 @@ void main() {
 
     expect(_inSheet(find.text('Scanning…')), findsOneWidget);
     expect(_inSheet(find.text('Not connected')), findsNothing);
-    expect(find.text('Looking for robots…'), findsOneWidget);
+    expect(find.text('Keep your robot close to the phone.'), findsOneWidget);
     expect(find.text('No robots found yet'), findsNothing);
     expect(find.text('Scanning 8s'), findsOneWidget);
 
@@ -648,7 +647,7 @@ void main() {
     );
     // The tooltip sits inside the button's 48 px tap padding.
     final pairCode = find.ancestor(
-      of: find.byTooltip('Pair code'),
+      of: find.byTooltip('Enter PIN'),
       matching: find.byType(IconButton),
     );
     expect(tester.getSize(pairCode).height, greaterThanOrEqualTo(48));

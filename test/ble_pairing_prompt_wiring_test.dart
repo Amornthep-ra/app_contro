@@ -323,7 +323,7 @@ void main() {
         ),
       );
       await tester.pump();
-      await tester.tap(find.text('Pair code'));
+      await tester.tap(find.text('Enter PIN'));
       await tester.pump();
 
       expect(promptCalls, 1);
@@ -405,7 +405,7 @@ void main() {
 
       await tester.tap(find.byType(ConnectionStatusBadge));
       await tester.pump();
-      final pairCodeButton = find.byTooltip('Pair code');
+      final pairCodeButton = find.byTooltip('Enter PIN');
       await tester.ensureVisible(pairCodeButton);
       await tester.pumpAndSettle();
       await tester.tap(pairCodeButton);
@@ -445,7 +445,7 @@ void main() {
 
     // Paired is a status label, not a button: no way to reopen the prompt.
     expect(find.text('Paired'), findsOneWidget);
-    expect(find.text('Pair code'), findsNothing);
+    expect(find.text('Enter PIN'), findsNothing);
     await tester.tap(find.text('Paired'), warnIfMissed: false);
     await tester.pump();
     expect(promptCalls, 0);

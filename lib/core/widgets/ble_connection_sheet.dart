@@ -55,21 +55,21 @@ BlePresentationState resolveBleSheetPresentation({
 
 /// Hint under the sheet title while not connected.
 String _bleSheetHint(BlePresentationKind kind) => switch (kind) {
-  BlePresentationKind.scanning => 'Looking for nearby robots…',
+  BlePresentationKind.scanning => 'Keep your robot close to the phone.',
   BlePresentationKind.connecting => 'Connecting to your robot…',
-  BlePresentationKind.reconnecting => 'Trying to reach your robot again…',
+  BlePresentationKind.reconnecting => 'Trying to connect again…',
   BlePresentationKind.bluetoothOff => 'Turn on Bluetooth to find your robot.',
   BlePresentationKind.permissionNeeded =>
-    'Allow Bluetooth access for this app in Settings.',
-  BlePresentationKind.unavailable => 'This phone cannot use Bluetooth.',
-  BlePresentationKind.reconnectFailed =>
-    'Make sure your robot is on, then tap Scan.',
+    'Allow Bluetooth for this app in Settings.',
+  BlePresentationKind.unavailable =>
+    'This phone does not support Bluetooth LE.',
+  BlePresentationKind.reconnectFailed => "Can't find your robot. Is it on?",
   BlePresentationKind.checking ||
   BlePresentationKind.turningOn ||
   BlePresentationKind.turningOff ||
   BlePresentationKind.disconnecting => 'One moment…',
   BlePresentationKind.notConnected ||
-  BlePresentationKind.connected => 'Power on your robot, then tap Scan.',
+  BlePresentationKind.connected => 'Turn on your robot, then scan.',
 };
 
 class _BleEntry {
@@ -594,7 +594,7 @@ class _BleConnectionSheetState extends State<BleConnectionSheet> {
       leading = IconButton(
         tooltip: _securityState == BleControlSecurityState.ready
             ? 'Paired'
-            : 'Pair code',
+            : 'Enter PIN',
         onPressed: needsCode && widget.pairingPromptEnabled
             ? _openPairingCode
             : null,

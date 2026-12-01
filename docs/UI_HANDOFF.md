@@ -143,7 +143,7 @@ Not yet verified on a real device: Android ≤11, Android 12+, iOS.
 Home is the first page in the clean white / light gray style (`CleanPalette` in `lib/core/ui/clean_palette.dart`, widgets in `lib/core/widgets/clean_widgets.dart`: `CleanCard`, `CleanPrimaryButton`, `CleanSecondaryButton`, `CleanSectionLabel`). No glass, gradients, shadows or background artwork. The other pages still use Lavender Glass on the plain canvas.
 
 - Header: 40 px navy rounded-square logo showing only "PB" (`PbLogoMark(showWordmark: false)`), "PB Controller", a spaced "PRINCEBOT", and a status pill on the right (ONLINE / SEARCHING / OFFLINE from the presentation tone, excluded from semantics). When scrolled the bar gets the canvas colour and a hairline.
-- Connection card: `RobotScanIllustration` (`widgets/robot_scan_illustration.dart`, a vector robot on a dotted panel) on top, then the status title (device name when connected), the hint or the connected / security line with signal bars, then one navy pill button. Not connected: **Scan devices** (with **Reconnect** beside it when a last device exists). Connected: a round **Manage connection** button, plus **Enter pair code** when the board needs it.
+- Connection card: `RobotScanIllustration` (`widgets/robot_scan_illustration.dart`, a vector robot on a dotted panel) on top, then the status title (device name when connected), the hint or the connected / security line with signal bars, then one navy pill button. Not connected: **Scan devices** (with **Reconnect** beside it when a last device exists). Connected: a round **Manage connection** button, plus **Enter PIN** when the board needs it.
 - The robot moves only while searching (scanning, connecting, reconnecting, turning on, checking): rings travel outwards, the eyes look around, the antenna pings. While idle or connected (green eyes) it plays: it breathes, the antenna sways, and every ~1.4 s it does one antic in a fixed, varied order (blink, look, hop, dance, wink, drive, wiggle, surprised, tilt, shimmy, doze). Unavailable (dimmed eyes) is a still frame. `animate` follows `_motionEnabled` (off under `flutter test` and with reduce-motion); the motion runs only while Home is on top (the tickers pause when another page covers it).
 - CONTROL MODES: two full-width rows (Controller, LineSonic), each one button with an icon tile and a chevron.
 - RESOURCES: a 2 x 2 grid of link tiles (Guide, How to use, Arduino library, Contact) with the same keys and semantics labels as before; tiles on a row share a height so text can wrap at large text scales.
@@ -151,12 +151,14 @@ Home is the first page in the clean white / light gray style (`CleanPalette` in 
 - `HomePage(animateBackground: false)` turns off the entrance and the robot's motion.
 - Tests: `test/robot_scan_illustration_test.dart` (searching, playing, still); the Home tests in `test/widget_test.dart`, `home_*_test.dart`.
 
+- Wording (all BLE screens, for young English learners): short sentences, the same word for the same thing ("robot", never "device" or "board" in copy; "PIN", never "pair code"), and a hint that names the button to tap. Not connected: "Turn on your robot, then tap Scan devices." (the sheet says "then scan." because its button shortens to "Scan" in landscape). Scanning: "Keep your robot close to the phone." Failed: "Can't find <name>. Is it on?". Last robot: "Last robot: <name>". The PIN dialog: "Enter PIN", "Use the PIN set on your robot.", "Letters and numbers · 8–16", "Wrong PIN. Try again."
+
 ---
 
 ## 5. BLE Connection (`lib/features/bluetooth/bluetooth_ble_page.dart`) — DONE
 
 - Fixed: status text centred away from its icon; empty device panel stretching to the bottom; "Last device" Connect active while already connected; "Tap scan to begin" shown while scanning.
-- Status card with the shared orb; full-width **Scan devices**; countdown + **Stop** while scanning; when connected: security state in words, **Pair code** or a "Paired" chip, **Disconnect**.
+- Status card with the shared orb; full-width **Scan devices**; countdown + **Stop** while scanning; when connected: security state in words, **Enter PIN** or a "Paired" chip, **Disconnect**.
 - Coral only for real problems. Robots sorted by signal level then name, signal bars, "Last used" chip, spinner on the row being connected. "Forget device" in a ⋯ menu with a glass confirmation. Glass "Bluetooth is off" dialog. Coordinator logic unchanged.
 - Tests: `test/ble_page_ui_test.dart`; `ble_pairing_prompt_wiring_test.dart` paired case checks "Paired" is a label.
 
@@ -230,7 +232,7 @@ robot rows / empty state           ← only this scrolls
 On narrow sheets (portrait, large text) the actions move under the title.
 
 ### Notes
-- Pair code stays a 48 px icon button with tooltip "Pair code"/"Paired" (existing pairing tests rely on it).
+- The PIN button stays a 48 px icon button with tooltip "Enter PIN"/"Paired" (existing pairing tests rely on it).
 - The status orb only spins when `AmbientMotion.enabledFor(context)` (off under `flutter test`, and with reduce-motion).
 - The sheet's barrier is still `Colors.black87` and the iOS path still uses `showCupertinoModalPopup`; unchanged.
 - No coordinator/connection logic changed (Arduino rule safe).

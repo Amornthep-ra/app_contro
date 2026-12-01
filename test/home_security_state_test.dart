@@ -80,13 +80,13 @@ void main() {
     await mountConnected(tester, BleControlSecurityState.pairingRequired);
 
     expect(
-      find.text('Enter the pairing code to unlock control'),
+      find.text('Enter the PIN to control your robot'),
       findsOneWidget,
     );
     expect(find.text('Connected'), findsNothing);
-    expect(find.text('Enter pair code'), findsOneWidget);
+    expect(find.text('Enter PIN'), findsOneWidget);
 
-    await tester.tap(find.text('Enter pair code'));
+    await tester.tap(find.text('Enter PIN'));
     await tester.pump();
     expect(prompts, 1);
     await unmount(tester);
@@ -95,9 +95,9 @@ void main() {
   testWidgets('being checked: says so, no pair code button', (tester) async {
     await mountConnected(tester, BleControlSecurityState.authenticating);
 
-    expect(find.text('Connected · verifying…'), findsOneWidget);
+    expect(find.text('Connected · checking…'), findsOneWidget);
     expect(find.text('Connected'), findsNothing);
-    expect(find.text('Enter pair code'), findsNothing);
+    expect(find.text('Enter PIN'), findsNothing);
     await unmount(tester);
   });
 
@@ -109,7 +109,7 @@ void main() {
       await mountConnected(tester, unlocked);
 
       expect(find.text('Connected'), findsOneWidget);
-      expect(find.text('Enter pair code'), findsNothing);
+      expect(find.text('Enter PIN'), findsNothing);
       await unmount(tester);
     });
   }
@@ -126,7 +126,7 @@ void main() {
     await tester.pump();
 
     expect(find.text('Connected'), findsOneWidget);
-    expect(find.text('Enter pair code'), findsNothing);
+    expect(find.text('Enter PIN'), findsNothing);
     await unmount(tester);
   });
 }

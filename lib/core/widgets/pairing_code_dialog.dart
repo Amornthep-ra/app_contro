@@ -78,7 +78,7 @@ Future<bool?> promptForBlePairingCode({
   }
 }
 
-/// A keyboard-safe dialog for entering the BLE pairing code configured on a board.
+/// A keyboard-safe dialog for entering the BLE PIN configured on a board.
 class PairingCodeDialog extends StatefulWidget {
   const PairingCodeDialog({
     super.key,
@@ -139,12 +139,11 @@ class _PairingCodeDialogState extends State<PairingCodeDialog> {
     setState(() {
       _submitting = false;
       _pairingError = switch (result.failure) {
-        BlePairingFailure.codeRejected =>
-          'This code does not match the board. Try again.',
+        BlePairingFailure.codeRejected => 'Wrong PIN. Try again.',
         BlePairingFailure.timeout || BlePairingFailure.protocolError =>
-          'The board did not complete pairing. Check firmware and retry.',
+          'The robot did not answer. Check its firmware and try again.',
         BlePairingFailure.storageError =>
-          'Connected, but the pairing code could not be saved. Try again.',
+          'Connected, but the PIN could not be saved. Try again.',
         _ => 'Pairing failed. Try again.',
       };
     });
@@ -218,9 +217,9 @@ class _PairingCodeDialogState extends State<PairingCodeDialog> {
       style: TextStyle(color: colors.onSurface, fontWeight: FontWeight.w700),
       decoration: InputDecoration(
         isDense: compact,
-        hintText: compact ? 'Code set on your board' : 'Enter code',
-        labelText: 'Pair Code',
-        helperText: compact ? null : 'English/Number · 8–16',
+        hintText: compact ? 'PIN set on your robot' : 'Enter PIN',
+        labelText: 'PIN',
+        helperText: compact ? null : 'Letters and numbers · 8–16',
         helperMaxLines: 2,
         // The 0/16 counter would add a line the compact row has no room for.
         counterText: compact ? '' : null,
@@ -228,7 +227,7 @@ class _PairingCodeDialogState extends State<PairingCodeDialog> {
         errorText:
             _pairingError ??
             (_showValidationError && !valid
-                ? 'Enter a valid 8–16 character code.'
+                ? 'Use 8–16 letters or numbers.'
                 : null),
         prefixIcon: const Icon(Icons.key_rounded),
         filled: true,
@@ -296,7 +295,7 @@ class _PairingCodeDialogState extends State<PairingCodeDialog> {
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
                   child: Text(
-                    'Saved Pair Code no longer works. Enter the current code.',
+                    'Your saved PIN no longer works. Enter the new PIN.',
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
                       color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
@@ -348,7 +347,7 @@ class _PairingCodeDialogState extends State<PairingCodeDialog> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Pair Code',
+                  'Enter PIN',
                   style: TextStyle(
                     color: colors.onSurface,
                     fontSize: 21,
@@ -358,8 +357,8 @@ class _PairingCodeDialogState extends State<PairingCodeDialog> {
                 const SizedBox(height: 2),
                 Text(
                   widget.replacingSavedCode
-                      ? 'Saved Pair Code no longer works. Enter the current code.'
-                      : 'Use the code set on your board.',
+                      ? 'Your saved PIN no longer works. Enter the new PIN.'
+                      : 'Use the PIN set on your robot.',
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     color: colors.onSurfaceVariant,
                   ),

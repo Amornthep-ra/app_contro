@@ -520,17 +520,18 @@ class _HomePageState extends State<HomePage>
     return switch (presentation.kind) {
       BlePresentationKind.notConnected =>
         last != null
-            ? 'Last device · $last'
-            : 'Power on your robot, then scan to pair.',
+            ? 'Last robot: $last'
+            : 'Turn on your robot, then tap Scan devices.',
       BlePresentationKind.bluetoothOff =>
         'Turn on Bluetooth to find your robot.',
-      BlePresentationKind.permissionNeeded =>
-        'Allow Bluetooth access to continue.',
+      BlePresentationKind.permissionNeeded => 'Allow Bluetooth to continue.',
       BlePresentationKind.unavailable =>
-        'Bluetooth LE is not available on this phone.',
+        'This phone does not support Bluetooth LE.',
       BlePresentationKind.reconnectFailed =>
-        last != null ? 'Could not reach $last.' : 'Try scanning again.',
-      BlePresentationKind.scanning => 'Looking for nearby robots…',
+        last != null
+            ? "Can't find $last. Is it on?"
+            : "Can't find your robot. Is it on?",
+      BlePresentationKind.scanning => 'Keep your robot close to the phone.',
       BlePresentationKind.connecting ||
       BlePresentationKind.reconnecting => last,
       _ => null,
@@ -591,7 +592,7 @@ class _HomePageState extends State<HomePage>
           if (connected) ...[
             const SizedBox(height: 6),
             // Linked is not the same as usable: say when the board still
-            // needs its pair code or is being checked.
+            // needs its PIN or is being checked.
             if (_controlUnlocked)
               _ConnectedLine(rssi: _rssi)
             else
@@ -676,7 +677,7 @@ class _HomePageState extends State<HomePage>
                 ] else if (requiresBlePairingCode(_securityState)) ...[
                   const SizedBox(height: 16),
                   CleanPrimaryButton(
-                    label: 'Enter pair code',
+                    label: 'Enter PIN',
                     icon: Icons.key_rounded,
                     onPressed: _openingPage ? null : _enterPairCode,
                   ),

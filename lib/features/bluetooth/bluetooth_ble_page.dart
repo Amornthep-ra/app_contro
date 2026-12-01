@@ -248,7 +248,7 @@ class _BluetoothBlePageState extends State<BluetoothBlePage>
       if (automatic) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Connect to a board before entering a pairing code.'),
+          content: Text('Connect to your robot before entering the PIN.'),
         ),
       );
       return;
@@ -455,8 +455,8 @@ class _BluetoothBlePageState extends State<BluetoothBlePage>
       final hint = connecting
           ? (target != null ? 'Connecting to $target' : 'Connecting to robot')
           : _scanning
-          ? 'Looking for nearby robots…'
-          : 'Power on your robot, then tap Scan.';
+          ? 'Keep your robot close to the phone.'
+          : 'Turn on your robot, then tap Scan devices.';
       detail = Text(
         hint,
         maxLines: 2,
@@ -548,7 +548,7 @@ class _BluetoothBlePageState extends State<BluetoothBlePage>
             Expanded(
               flex: 5,
               child: GradientActionButton(
-                label: 'Pair code',
+                label: 'Enter PIN',
                 icon: Icons.password_rounded,
                 onPressed: () => _enterPairingCode(),
               ),
@@ -684,7 +684,7 @@ class _BluetoothBlePageState extends State<BluetoothBlePage>
       mainAxisSize: MainAxisSize.min,
       children: [
         const Text(
-          'Last device',
+          'Last robot',
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: TextStyle(

@@ -100,8 +100,8 @@ void main() {
           coordinator: coordinator,
           isBleConnected: () => connected,
           enableBlePlatformBindings: false,
-          pairingPromptLauncher:
-              ({required context, coordinator}) async => null,
+          pairingPromptLauncher: ({required context, coordinator}) async =>
+              null,
         ),
       ),
     );
@@ -148,11 +148,14 @@ void main() {
     expect(tester.getTopLeft(title).dx - orbRight, closeTo(16, 1));
   });
 
-  testWidgets('idle state tells the user to tap Scan', (tester) async {
+  testWidgets('idle state tells the user to tap Scan devices', (tester) async {
     await pumpPage(tester, const BleConnectionCoordinatorState());
 
     expect(find.text('Not connected'), findsOneWidget);
-    expect(find.text('Power on your robot, then tap Scan.'), findsOneWidget);
+    expect(
+      find.text('Turn on your robot, then tap Scan devices.'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('scanning state says so instead of "tap Scan"', (tester) async {
@@ -162,8 +165,11 @@ void main() {
     );
 
     expect(find.text('Scanning…'), findsOneWidget);
-    expect(find.text('Looking for nearby robots…'), findsOneWidget);
-    expect(find.text('Power on your robot, then tap Scan.'), findsNothing);
+    expect(find.text('Keep your robot close to the phone.'), findsOneWidget);
+    expect(
+      find.text('Turn on your robot, then tap Scan devices.'),
+      findsNothing,
+    );
     expect(find.text('Scanning 7s'), findsOneWidget);
     expect(find.text('Stop'), findsOneWidget);
   });
