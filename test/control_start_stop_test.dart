@@ -303,11 +303,27 @@ void main() {
     }
   }
 
+  /// Shows the page as if a robot were connected, until the test ends.
+  void presentConnected() {
+    BleManager.instance.debugPresentConnectionForTesting(
+      status: BleConnectionStatus.connected,
+      connected: true,
+      deviceName: 'PB-Robot',
+    );
+    addTearDown(
+      () => BleManager.instance.debugPresentConnectionForTesting(
+        status: BleConnectionStatus.disconnected,
+        connected: null,
+      ),
+    );
+  }
+
   // No "Tap Start to drive" label under the toolbar any more: tapping a
   // pad control before Start says it in the notice instead.
   testWidgets('before Start, tapping the pad says "Tap Start to drive"', (
     tester,
   ) async {
+    presentConnected();
     await mount(tester, const GamepadPage(variant: GamepadVariant.four));
     await tester.pumpAndSettle();
     expect(find.text('Tap Start to drive.'), findsNothing);
@@ -326,6 +342,30 @@ void main() {
     await tester.pump(const Duration(seconds: 4));
     await unmount(tester);
   });
+
+  // With no robot, Start would only fail with "Connect your robot first",
+  // so the hint says that at once and points at Bluetooth.
+  for (final page in <String, Widget Function()>{
+    '4 BTN': () => const GamepadPage(variant: GamepadVariant.four),
+    'Joystick': () => const JoystickPage(),
+  }.entries) {
+    testWidgets('${page.key}: no robot, a locked tap points at Bluetooth', (
+      tester,
+    ) async {
+      await mount(tester, page.value());
+      await tester.tap(
+        find.byKey(const ValueKey('control-locked-tap')),
+        warnIfMissed: false,
+      );
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('Tap Start to drive.'), findsNothing);
+      expect(
+        find.text('Connect your robot first. Tap Bluetooth at the top.'),
+        findsOneWidget,
+      );
+      await unmount(tester);
+    });
+  }
 
   test('long notices stay 5 s, short ones 3 s', () {
     expect(

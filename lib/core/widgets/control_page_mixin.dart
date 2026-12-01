@@ -292,11 +292,24 @@ mixin ControlPageMixin<T extends StatefulWidget> on State<T> {
     );
   }
 
+  /// A tap on the locked pad: says what to do first. With a robot
+  /// connected that is Start; without one it is Bluetooth (Start would
+  /// only fail with the same words).
   void showStartFirstNotice() {
+    if (BleManager.instance.isConnected) {
+      showGamepadTopNotice(
+        context,
+        message: 'Tap Start to drive.',
+        style: GamepadNoticeStyle.info,
+      );
+      return;
+    }
     showGamepadTopNotice(
       context,
-      message: 'Tap Start to drive.',
-      style: GamepadNoticeStyle.info,
+      message: controlStartFailureMessage(
+        BleConnectionCoordinator.instance.state,
+      ),
+      style: GamepadNoticeStyle.ble,
     );
   }
 
