@@ -967,69 +967,6 @@ class GamepadSpeedTogglePill extends StatelessWidget {
   }
 }
 
-class GamepadToolIconPill extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final Color accent;
-  final VoidCallback? onTap;
-  final Key? pillKey;
-  final bool active;
-
-  const GamepadToolIconPill({
-    super.key,
-    required this.icon,
-    required this.label,
-    required this.accent,
-    required this.onTap,
-    this.pillKey,
-    this.active = false,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    final enabled = onTap != null;
-    final fallback = isDark
-        ? Colors.white38
-        : theme.colorScheme.onSurface.withAlpha((0.35 * 255).round());
-    final iconColor = enabled
-        ? (active
-              ? accent
-              : (Color.lerp(
-                      accent,
-                      isDark ? Colors.white : theme.colorScheme.onSurface,
-                      0.28,
-                    ) ??
-                    accent))
-        : fallback;
-    return Semantics(
-      button: true,
-      enabled: enabled,
-      label: label,
-      child: Tooltip(
-        message: label,
-        // The pill draws at the short visual height, but the whole 48 px
-        // slot around it takes the tap, so a tap just above or below the
-        // pill still works. Taps on the pill itself keep its ripple.
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: onTap,
-          child: Opacity(
-            opacity: enabled ? 1 : 0.5,
-            child: GamepadGlassTopPill(
-              pillKey: pillKey,
-              onTap: onTap,
-              padding: EdgeInsets.zero,
-              child: Icon(icon, size: 18, color: iconColor),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class GamepadSizeToolPill extends StatelessWidget {
   final Key? pillKey;
   final bool enabled;

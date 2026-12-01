@@ -1,10 +1,14 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pb_controller/core/ble/ble_manager.dart';
 import 'package:pb_controller/core/utils/orientation_utils.dart';
 import 'package:pb_controller/core/widgets/connection_status_badge.dart';
 import 'package:pb_controller/core/widgets/gamepad_app_bar.dart';
 import 'package:pb_controller/core/widgets/gamepad_appbar_controls.dart';
+import 'package:pb_controller/core/widgets/gamepad_edit_toolbar.dart';
 import 'package:pb_controller/features/gamepad/gamepad_page.dart';
 import 'package:pb_controller/core/widgets/gamepad_telemetry_chip.dart';
 import 'package:pb_controller/features/joystick/joystick/presentation/joystick.dart';
@@ -427,7 +431,9 @@ void main() {
         for (final label in orderedLabels) {
           expect(find.byTooltip(label), findsOneWidget);
         }
-        final editTools = find.byType(GamepadToolIconPill);
+        final editTools = find.byWidgetPredicate(
+          (w) => w is GamepadEditToolButton || w is GamepadEditDoneButton,
+        );
         expect(editTools, findsNWidgets(orderedLabels.length));
         for (var index = 0; index < editTools.evaluate().length; index++) {
           final rect = tester.getRect(editTools.at(index));
@@ -439,13 +445,12 @@ void main() {
           rows.putIfAbsent(rect.top, () => []).add(rect);
         }
         expect(rows.length, 1);
-        for (final row in rows.values) {
-          row.sort((a, b) => a.left.compareTo(b.left));
-          expect((row.first.left + row.last.right) / 2, closeTo(320, 0.1));
-          for (var index = 1; index < row.length; index++) {
-            expect(row[index].left - row[index - 1].right, 8);
-          }
-        }
+        final row = rows.values.single
+          ..sort((a, b) => a.left.compareTo(b.left));
+        expect((row.first.left + row.last.right) / 2, closeTo(320, 0.1));
+        // Groups: [Done] [Buttons] [Lock - +] [Grid] [Undo Redo]
+        // [Reset Delete]; a wider gap between groups than inside one.
+        _expectGroupGaps(row);
         final centers = [
           for (final label in orderedLabels)
             tester.getRect(find.byTooltip(label)).center.dx,
@@ -532,6 +537,110 @@ void main() {
       },
     );
   }
+
+  Future<void> loadRoboto() async {
+    // Real glyph widths: whether Done keeps its word depends on them.
+    final loader = FontLoader('Roboto');
+    for (final path in [
+      'assets/fonts/Roboto/static/Roboto-Regular.ttf',
+      'assets/fonts/Roboto/static/Roboto-Bold.ttf',
+    ]) {
+      loader.addFont(
+        Future.value(ByteData.view(File(path).readAsBytesSync().buffer)),
+      );
+    }
+    await loader.load();
+  }
+
+  for (final (width, scale, gaps, word) in [
+    (800.0, 1.0, GamepadEditToolbar.roomyGaps, true),
+    (640.0, 1.0, GamepadEditToolbar.tightGaps, true),
+    (640.0, 2.0, GamepadEditToolbar.tightGaps, false),
+  ]) {
+    testWidgets('edit toolbar at $width x 360, text x$scale: '
+        '${word ? 'Done with its word' : 'Done as a tick'}, '
+        'gaps ${gaps.inside} / ${gaps.between}', (tester) async {
+      await loadRoboto();
+      tester.view.physicalSize = Size(width, 360);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(
+              context,
+            ).copyWith(textScaler: TextScaler.linear(scale)),
+            child: child!,
+          ),
+          theme: ThemeData(fontFamily: 'Roboto'),
+          home: const GamepadPage(variant: GamepadVariant.eight),
+        ),
+      );
+      await tester.pump();
+      await tester.tap(find.byTooltip('Settings'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Edit layout'));
+      await tester.tap(find.text('Edit layout'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.descendant(
+          of: find.byType(GamepadEditDoneButton),
+          matching: find.text('Done'),
+        ),
+        word ? findsOneWidget : findsNothing,
+      );
+      final row = _toolbarSlotRects(tester)
+        ..sort((a, b) => a.left.compareTo(b.left));
+      expect(row[2].left - row[1].right, gaps.between);
+      expect(row[3].left - row[2].right, gaps.inside);
+      expect(tester.takeException(), isNull);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+    });
+  }
+}
+
+/// Checks the edit toolbar's slots ([row], left to right) are grouped as
+/// [Done] [Buttons] [Lock - +] [Grid] [Undo Redo] [Reset Delete].
+void _expectGroupGaps(List<Rect> row) {
+  const groupSizes = [1, 1, 3, 1, 2, 2];
+  final starts = <int>{};
+  var index = 0;
+  for (final size in groupSizes) {
+    starts.add(index);
+    index += size;
+  }
+  expect(row, hasLength(index));
+  final inside = <double>{};
+  final between = <double>{};
+  for (var i = 1; i < row.length; i++) {
+    final gap = double.parse(
+      (row[i].left - row[i - 1].right).toStringAsFixed(3),
+    );
+    (starts.contains(i) ? between : inside).add(gap);
+  }
+  expect(inside, hasLength(1));
+  expect(between, hasLength(1));
+  expect(between.single, greaterThan(inside.single));
+  expect(
+    {(inside.single, between.single)},
+    anyOf(
+      equals({
+        (
+          GamepadEditToolbar.roomyGaps.inside,
+          GamepadEditToolbar.roomyGaps.between,
+        ),
+      }),
+      equals({
+        (
+          GamepadEditToolbar.tightGaps.inside,
+          GamepadEditToolbar.tightGaps.between,
+        ),
+      }),
+    ),
+  );
 }
 
 void _expectMinimumHitTarget(WidgetTester tester, Finder finder) {

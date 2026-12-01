@@ -57,6 +57,12 @@ final _pages = <String, _Page>{
   'joystick': _Page(() => const JoystickPage(), '_EditableJoystick'),
 };
 
+/// Done of the Buttons sheet (the editor toolbar has a Done too).
+final _sheetDone = find.descendant(
+  of: find.byType(GamepadControlsSheet),
+  matching: find.text('Done'),
+);
+
 Finder _byTypeName(String name) =>
     find.byWidgetPredicate((w) => w.runtimeType.toString() == name);
 
@@ -447,7 +453,7 @@ void main() {
         await tester.ensureVisible(find.text('Triangle'));
         await tester.tap(find.text('Triangle'));
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Done'));
+        await tester.tap(_sheetDone);
         await tester.pumpAndSettle();
         expect(find.byType(GamepadControlsSheet), findsNothing);
 
@@ -515,7 +521,7 @@ void main() {
         expect(hidden, findsOneWidget);
         await tester.tap(hidden);
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Done'));
+        await tester.tap(_sheetDone);
         await tester.pumpAndSettle();
 
         expect(controls, findsNWidgets(count));
@@ -549,7 +555,7 @@ void main() {
         await tester.ensureVisible(find.text(label));
         await tester.tap(find.text(label));
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Done'));
+        await tester.tap(_sheetDone);
         await tester.pumpAndSettle();
       }
       expect(_byTypeName('_EditableButtonItem'), findsNWidgets(4));
@@ -631,7 +637,7 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Done'));
+        await tester.tap(_sheetDone);
         await tester.pumpAndSettle();
         expect(
           jsonDecode(
@@ -921,7 +927,7 @@ void main() {
       await tester.ensureVisible(find.text('Joystick (Y only)'));
       await tester.tap(find.text('Joystick (Y only)'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Done'));
+      await tester.tap(_sheetDone);
       await tester.pumpAndSettle();
 
       expect(joysticks, findsNWidgets(2));
