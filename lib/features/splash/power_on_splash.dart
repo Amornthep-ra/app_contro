@@ -8,11 +8,12 @@ import 'package:flutter/services.dart';
 
 import 'pb_lockup.dart';
 
-/// The startup brand moment (PB_Controller_Splash.html, "Motion study 01"):
-/// the "PB" monogram rises in, "Controller" follows, the D-pad gives one
-/// small press, and a faint light passes over the monogram. Calm, about two
-/// seconds, then still. A visual sequence only; it says nothing about the
-/// Bluetooth link.
+/// The startup brand moment (PB_Controller_Splash_V3.html, "Motion study
+/// 03 · Stroke to form"): a dot launches two strokes that draw the P and
+/// the B and fill into the solid monogram, the D-pad cuts open one arm at a
+/// time, "Controller" rises in, the D-pad gives one press, and a faint
+/// light passes over the monogram. About two seconds, then still. A visual
+/// sequence only; it says nothing about the Bluetooth link.
 ///
 /// Plays once, then replaces itself with [nextRoute]. A tap skips it, and
 /// with reduced motion it moves on at once.
@@ -22,9 +23,9 @@ class PowerOnSplash extends StatefulWidget {
   /// Built when the sequence ends (or is skipped).
   final Route<void> Function() nextRoute;
 
-  static const duration = Duration(milliseconds: 2000);
+  static const duration = Duration(milliseconds: 2200);
 
-  /// After the last motion (1.65 s) the frame is still; it stays up this
+  /// The frame is still from 1.88 s; after the sequence it stays up this
   /// much longer before the next page fades in.
   static const hold = Duration(milliseconds: 150);
 
@@ -124,45 +125,68 @@ Route<void> fadeToPage(Widget page, {String? name}) => PageRouteBuilder<void>(
 );
 
 /// The state of every animated property at [t] seconds: the HTML's
-/// `sceneAt(t)`.
+/// `sceneAt(t)`, same times and curves.
 @immutable
 class PowerOnScene {
   factory PowerOnScene.at(double t) {
-    t = t.isFinite ? t.clamp(0.0, 2.0) : 2.0;
+    t = t.isFinite ? t.clamp(0.0, 2.2) : 2.2;
     double phase(double a, double b, Curve curve) =>
         curve.transform(((t - a) / (b - a)).clamp(0.0, 1.0));
-    final p = phase(.08, .82, _ease);
-    final q = phase(.24, 1.04, _ease);
-    final press = t < .99
-        ? phase(.84, .99, _press)
-        : 1 - phase(.99, 1.17, _ease);
-    final sweepAlpha = t < 1.29
-        ? .36 * phase(1.19, 1.29, _ease)
-        : t <= 1.54
-        ? .36
-        : .36 * (1 - phase(1.54, 1.65, _press));
+    final press = t < 1.27
+        ? phase(1.15, 1.27, _press)
+        : 1 - phase(1.27, 1.45, _ease);
+    final q = phase(.94, 1.40, _ease);
+    final sweepAlpha = t < 1.52
+        ? .20 * phase(1.42, 1.52, _ease)
+        : t <= 1.74
+        ? .20
+        : .20 * (1 - phase(1.74, 1.88, _press));
     return PowerOnScene._(
-      pbOpacity: p,
-      pbY: _lerp(10, 0, p),
-      pbScale: _lerp(.96, 1, p),
-      wordOpacity: q,
-      wordY: _lerp(9, 0, q),
-      tracking: _lerp(-2.4, 0, q),
+      seedRadius: t < .20
+          ? 24 * phase(0, .20, _ease)
+          : 24 * (1 - phase(.20, .32, _press)),
+      seed: Offset.lerp(
+        const Offset(624, 539),
+        PbLockup.traceStart,
+        phase(0, .20, _sweep),
+      )!,
+      pTrim: phase(.20, .85, _draw),
+      bTrim: phase(.28, 1.02, _draw),
+      pWidth: _lerp(12, 160, phase(.20, .89, _ease)),
+      bWidth: _lerp(12, 160, phase(.30, 1.05, _ease)),
+      pFill: phase(.66, .91, _ease),
+      bFill: phase(.80, 1.08, _ease),
+      cuts: [
+        for (var i = 0; i < 4; i++) phase(.68 + .05 * i, .96 + .05 * i, _ease),
+      ],
+      wordOpacity: _lerp(.60, 1, q),
+      wordEdge: _lerp(910, 720, q),
+      wordY: _lerp(16, 0, q),
+      tracking: _lerp(-4, 0, q),
       padScale: _lerp(1, .975, press),
-      padHighlight: .16 * press,
-      sweepX: _lerp(260, 990, phase(1.19, 1.65, _sweep)),
+      eastInset: 7 * press,
+      padHighlight: .42 * press,
+      sweepX: _lerp(245, 1005, phase(1.42, 1.88, _sweep)),
       sweepAlpha: sweepAlpha,
     );
   }
 
   const PowerOnScene._({
-    required this.pbOpacity,
-    required this.pbY,
-    required this.pbScale,
+    required this.seedRadius,
+    required this.seed,
+    required this.pTrim,
+    required this.bTrim,
+    required this.pWidth,
+    required this.bWidth,
+    required this.pFill,
+    required this.bFill,
+    required this.cuts,
     required this.wordOpacity,
+    required this.wordEdge,
     required this.wordY,
     required this.tracking,
     required this.padScale,
+    required this.eastInset,
     required this.padHighlight,
     required this.sweepX,
     required this.sweepAlpha,
@@ -171,22 +195,51 @@ class PowerOnScene {
   static const _ease = Cubic(.22, 1, .36, 1);
   static const _press = Cubic(.4, 0, .6, 1);
   static const _sweep = Cubic(.45, 0, .55, 1);
+  static const _draw = Cubic(.33, 0, .2, 1);
 
   static double _lerp(double a, double b, double t) => a + (b - a) * t;
 
-  final double pbOpacity;
-  final double pbY;
-  final double pbScale;
+  /// The dot the two strokes start from.
+  final double seedRadius;
+  final Offset seed;
+
+  /// How much of each letter's centre line is drawn (0 to 1), and the
+  /// stroke width along it.
+  final double pTrim;
+  final double bTrim;
+  final double pWidth;
+  final double bWidth;
+
+  /// Each letter's solid fill, which grows in under its stroke.
+  final double pFill;
+  final double bFill;
+
+  /// Scale of each D-pad cut as it opens: north, east, south, west.
+  final List<double> cuts;
+
   final double wordOpacity;
+
+  /// Top edge of the mask the wordmark rises through.
+  final double wordEdge;
   final double wordY;
   final double tracking;
   final double padScale;
+  final double eastInset;
   final double padHighlight;
   final double sweepX;
   final double sweepAlpha;
+
+  /// Every letter formed and nothing moving on the monogram.
+  bool get settled =>
+      pFill == 1 &&
+      bFill == 1 &&
+      cuts.every((c) => c == 1) &&
+      padScale == 1 &&
+      eastInset == 0 &&
+      sweepAlpha == 0;
 }
 
-/// Draws one frame at [t] seconds (0 to 2): the HTML's `draw(t)`.
+/// Draws one frame at [t] seconds (0 to 2.2): the HTML's `draw(t)`.
 class PowerOnPainter extends CustomPainter {
   PowerOnPainter({required this.t});
 
@@ -195,6 +248,9 @@ class PowerOnPainter extends CustomPainter {
   static const _monogramColor = Color(0xFFF4F7FB);
   static const _wordColor = Color(0xFFDCE5F1);
   static const _pressedEdge = Color(0xFFA9BBD0);
+
+  /// The area the letters' fills cover; their clip shapes them.
+  static const _formArea = Rect.fromLTWH(300, 300, 650, 480);
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -210,6 +266,7 @@ class PowerOnPainter extends CustomPainter {
       (h - PbLockup.designSize * k) / 2,
     );
     canvas.scale(k);
+    _paintSeed(canvas, scene);
     _paintMonogram(canvas, scene);
     _paintWord(canvas, scene);
     canvas.restore();
@@ -249,68 +306,124 @@ class PowerOnPainter extends CustomPainter {
     );
   }
 
-  void _paintMonogram(Canvas canvas, PowerOnScene s) {
-    if (s.pbOpacity <= 0) return;
-    const pivot = PbLockup.monogramPivot;
-    canvas.save();
-    canvas.translate(pivot.dx, pivot.dy + s.pbY);
-    canvas.scale(s.pbScale);
-    canvas.translate(-pivot.dx, -pivot.dy);
+  void _paintSeed(Canvas canvas, PowerOnScene s) {
+    if (s.seedRadius <= 0) return;
+    canvas.drawCircle(s.seed, s.seedRadius, Paint()..color = _monogramColor);
+  }
 
-    final path = PbLockup.monogram(s.padScale);
-    canvas.drawPath(
-      path,
-      Paint()..color = _monogramColor.withValues(alpha: s.pbOpacity),
+  void _paintMonogram(Canvas canvas, PowerOnScene s) {
+    if (s.settled) {
+      canvas.drawPath(PbLockup.monogram(1), Paint()..color = _monogramColor);
+      return;
+    }
+    final cutScales = [for (final c in s.cuts) c * s.padScale];
+    final p = PbLockup.letterP(cutScales, eastInset: s.eastInset);
+    _form(canvas, p, PbLockup.traceP, s.pTrim, s.pWidth, s.pFill);
+    _form(
+      canvas,
+      PbLockup.letterB(),
+      PbLockup.traceB,
+      s.bTrim,
+      s.bWidth,
+      s.bFill,
     );
 
-    // The pressed arm's inner edge catches a little light.
+    // The pressed (east) arm's edge catches a little light.
     if (s.padHighlight > 0) {
-      final north = PbLockup.padArm(0, s.padScale);
+      final east = PbLockup.padArm(1, s.padScale, inset: s.eastInset);
       canvas.save();
-      canvas.clipPath(north);
+      canvas.clipPath(east);
       canvas.drawPath(
-        north,
+        east,
         Paint()
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 2
-          ..color = _pressedEdge.withValues(
-            alpha: s.pbOpacity * s.padHighlight,
-          ),
+          ..strokeWidth = 4
+          ..color = _pressedEdge.withValues(alpha: s.padHighlight),
       );
       canvas.restore();
     }
 
-    // One low-contrast band of light across the monogram, sloping left.
+    // One cool, low-contrast band of light across the monogram.
     if (s.sweepAlpha > 0) {
       canvas.save();
-      canvas.clipPath(path);
+      canvas.clipPath(PbLockup.monogram(s.padScale, eastInset: s.eastInset));
       const slope = .18;
       final angle = math.atan(slope);
-      final half = 80 / math.sqrt(1 + slope * slope);
+      final half = 100 / math.sqrt(1 + slope * slope);
       final dx = math.cos(angle) * half;
       final dy = math.sin(angle) * half;
-      final alpha = s.sweepAlpha * s.pbOpacity;
+      const y = 539.0;
       canvas.drawRect(
-        const Rect.fromLTWH(300, 300, 650, 480),
+        _formArea,
         Paint()
           ..shader = ui.Gradient.linear(
-            Offset(s.sweepX - dx, pivot.dy - dy),
-            Offset(s.sweepX + dx, pivot.dy + dy),
+            Offset(s.sweepX - dx, y - dy),
+            Offset(s.sweepX + dx, y + dy),
             [
-              const Color(0x00FFFFFF),
-              Color.fromRGBO(255, 255, 255, alpha),
-              const Color(0x00FFFFFF),
+              const Color.fromRGBO(169, 195, 225, 0),
+              Color.fromRGBO(169, 195, 225, s.sweepAlpha),
+              const Color.fromRGBO(169, 195, 225, 0),
             ],
             const [0, .5, 1],
           ),
       );
       canvas.restore();
     }
+  }
+
+  /// One letter forming: its solid fill grows in under a widening stroke
+  /// drawn along [trace], both clipped to the letter's [shape].
+  void _form(
+    Canvas canvas,
+    Path shape,
+    Path trace,
+    double trim,
+    double width,
+    double fill,
+  ) {
+    if (trim <= 0 && fill <= 0) return;
+    canvas.save();
+    canvas.clipPath(shape);
+    if (fill >= 1) {
+      canvas.drawRect(_formArea, Paint()..color = _monogramColor);
+    } else {
+      if (fill > 0) {
+        canvas.drawRect(
+          _formArea,
+          Paint()..color = _monogramColor.withValues(alpha: fill),
+        );
+      }
+      if (trim > 0) {
+        canvas.drawPath(
+          _trimmed(trace, trim),
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = width
+            ..strokeCap = StrokeCap.round
+            ..strokeJoin = StrokeJoin.round
+            ..color = _monogramColor,
+        );
+      }
+    }
     canvas.restore();
   }
 
+  /// The first [fraction] of [path] by length.
+  static Path _trimmed(Path path, double fraction) {
+    final out = Path();
+    for (final metric in path.computeMetrics()) {
+      out.addPath(metric.extractPath(0, metric.length * fraction), Offset.zero);
+    }
+    return out;
+  }
+
   void _paintWord(Canvas canvas, PowerOnScene s) {
-    if (s.wordOpacity <= 0) return;
+    if (s.wordEdge >= 910) return;
+    canvas.save();
+    // The word rises through a mask whose top edge moves up.
+    if (s.wordEdge > 720) {
+      canvas.clipRect(Rect.fromLTWH(180, s.wordEdge, 900, 940 - s.wordEdge));
+    }
     final paint = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = PbLockup.wordStroke
@@ -320,12 +433,13 @@ class PowerOnPainter extends CustomPainter {
     final glyphs = PbLockup.wordGlyphs;
     final middle = (glyphs.length - 1) / 2;
     for (var i = 0; i < glyphs.length; i++) {
-      // Letter-spacing opens from -2.4 to 0 units per gap.
+      // Letter-spacing opens from -4 to 0 units per gap.
       canvas.drawPath(
         glyphs[i].shift(Offset((i - middle) * s.tracking, s.wordY)),
         paint,
       );
     }
+    canvas.restore();
   }
 
   @override

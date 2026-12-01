@@ -26,7 +26,7 @@ void main() {
     await tester.pump();
   }
 
-  testWidgets('plays for 2 s, then fades into Home', (tester) async {
+  testWidgets('plays for 2.2 s, then fades into Home', (tester) async {
     await openSplash(tester);
     expect(
       find.byWidgetPredicate(
@@ -35,10 +35,10 @@ void main() {
       findsOneWidget,
     );
 
-    await tester.pump(const Duration(milliseconds: 1600));
+    await tester.pump(const Duration(milliseconds: 1900));
     expect(find.text('Home'), findsNothing);
 
-    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 400));
     await tester.pump(const Duration(milliseconds: 200));
     await tester.pumpAndSettle();
     expect(find.text('Home'), findsOneWidget);
@@ -63,21 +63,35 @@ void main() {
 
   test('the scene follows the timeline and ends still', () {
     final start = PowerOnScene.at(0);
-    expect(start.pbOpacity, 0);
-    expect(start.wordOpacity, 0);
+    expect(start.seedRadius, 0);
+    expect(start.pTrim, 0);
+    expect(start.pFill, 0);
+    expect(start.wordEdge, 910);
 
-    // The D-pad is pressed at 0.99 s and back by 1.17 s.
-    expect(PowerOnScene.at(.99).padScale, closeTo(.975, 1e-6));
-    expect(PowerOnScene.at(1.17).padScale, closeTo(1, 1e-6));
+    // The strokes draw both letters, then the fills take over.
+    expect(PowerOnScene.at(.85).pTrim, closeTo(1, 1e-6));
+    expect(PowerOnScene.at(1.02).bTrim, closeTo(1, 1e-6));
+    expect(PowerOnScene.at(1.08).bFill, closeTo(1, 1e-6));
 
-    // From 1.65 s every frame is the final one.
-    for (final t in [1.65, 1.8, 2.0]) {
+    // The D-pad cuts open north, east, south, west.
+    final cuts = PowerOnScene.at(.80).cuts;
+    expect(cuts[0], greaterThan(cuts[1]));
+    expect(cuts[1], greaterThan(cuts[2]));
+    expect(cuts[2], greaterThan(cuts[3]));
+
+    // The press peaks at 1.27 s.
+    final pressed = PowerOnScene.at(1.27);
+    expect(pressed.padScale, closeTo(.975, 1e-6));
+    expect(pressed.eastInset, closeTo(7, 1e-6));
+
+    // From 1.88 s every frame is the final one.
+    for (final t in [1.88, 2.0, 2.2]) {
       final s = PowerOnScene.at(t);
-      expect(s.pbOpacity, closeTo(1, 1e-6));
+      expect(s.settled, isTrue);
+      expect(s.seedRadius, closeTo(0, 1e-6));
       expect(s.wordOpacity, closeTo(1, 1e-6));
-      expect(s.pbScale, closeTo(1, 1e-6));
+      expect(s.wordEdge, closeTo(720, 1e-6));
       expect(s.tracking, closeTo(0, 1e-6));
-      expect(s.sweepAlpha, closeTo(0, 1e-6));
     }
   });
 }

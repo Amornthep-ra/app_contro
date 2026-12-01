@@ -5,7 +5,7 @@ import 'dart:ui';
 import 'package:flutter/widgets.dart' show Matrix4, visibleForTesting;
 
 /// The "PB / Controller" lockup of the app icon as vector paths, in a
-/// 1248 x 1248 design space (the space of PB_Controller_Splash.html).
+/// 1248 x 1248 design space (the space of PB_Controller_Splash_V3.html).
 ///
 /// "PB" and its D-pad are the splash file's hand-built paths. "Controller"
 /// is drawn here as a monoline rounded sans (round caps and joins), so it
@@ -41,25 +41,54 @@ abstract final class PbLockup {
     'Q492 478 486 472 L476 461 Q472 456 472 451 V430 Q472 422 480 422 Z',
   );
 
-  /// Arm [index] (0 = north, clockwise) at D-pad [scale].
-  static Path padArm(int index, double scale) {
+  /// Arm [index] (0 = north, clockwise) at D-pad [scale], pushed [inset]
+  /// units towards the centre (a pressed arm).
+  static Path padArm(int index, double scale, {double inset = 0}) {
     final m = Matrix4.translationValues(padCentre.dx, padCentre.dy, 0)
         .multiplied(Matrix4.diagonal3Values(scale, scale, 1))
         .multiplied(Matrix4.rotationZ(index * math.pi / 2))
+        .multiplied(Matrix4.translationValues(0, inset, 0))
         .multiplied(Matrix4.translationValues(-padCentre.dx, -padCentre.dy, 0));
     return arm.transform(m.storage);
   }
 
-  /// P, the four D-pad cuts and B, to fill with [PathFillType.evenOdd].
-  static Path monogram(double padScale) {
+  /// P with its D-pad cuts, to fill with [PathFillType.evenOdd]. Each arm
+  /// has its own scale ([armScales], north first, clockwise); an arm at 0
+  /// is left out. [eastInset] presses the east arm.
+  static Path letterP(List<double> armScales, {double eastInset = 0}) {
     final path = Path()..fillType = PathFillType.evenOdd;
     path.addPath(_p, Offset.zero);
     for (var i = 0; i < 4; i++) {
-      path.addPath(padArm(i, padScale), Offset.zero);
+      if (armScales[i] <= 0) continue;
+      path.addPath(
+        padArm(i, armScales[i], inset: i == 1 ? eastInset : 0),
+        Offset.zero,
+      );
     }
-    path.addPath(_b, Offset.zero);
     return path;
   }
+
+  /// B with its two counters, to fill with [PathFillType.evenOdd].
+  static Path letterB() => Path.from(_b)..fillType = PathFillType.evenOdd;
+
+  /// The whole finished monogram: P, its D-pad and B.
+  static Path monogram(double padScale, {double eastInset = 0}) =>
+      letterP([padScale, padScale, padScale, padScale], eastInset: eastInset)
+        ..addPath(_b, Offset.zero);
+
+  /// Centre lines the "stroke to form" intro draws along, one per letter,
+  /// from the bottom of each stem.
+  static final Path traceP = svgPath(
+    'M405 670 L405 405 L500 405 C546 405 580 442 580 488 '
+    'C580 535 545 571 500 571 H405',
+  );
+  static final Path traceB = svgPath(
+    'M665 674 V405 H766 C806 405 835 427 835 460 C835 494 808 532 771 532 '
+    'H665 H770 C819 532 847 568 847 614 C847 651 815 674 770 674 H665',
+  );
+
+  /// Where the intro's seed dot ends: the start of the P trace.
+  static const Offset traceStart = Offset(405, 670);
 
   /// Stroke width of the wordmark's letters.
   static const double wordStroke = 17;
