@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/widgets.dart';
 
 import '../../core/ble/joystick_packet.dart';
@@ -90,6 +92,14 @@ class GamepadVariantSpec {
     required this.defaultLayout,
     this.legacyHalfLayoutKeys,
     this.maxPresses,
+    this.presetSpeedLevel = false,
+    this.sendAfterSpeedLoad = false,
+    this.lightPressImpact = false,
+    this.editToolbarBuzz = false,
+    this.pinchResize = false,
+    this.nearCollisionWarning = false,
+    this.editorOpaqueHitTest = false,
+    this.guidesUnderButtons = false,
   });
 
   final GamepadVariant variant;
@@ -118,6 +128,35 @@ class GamepadVariantSpec {
   /// Most pad buttons held at once; null for no limit.
   final int? maxPresses;
 
+  // Kept as the old 4 BTN / 8 BTN pages did them (Gamepad merge P1);
+  // candidates to make the same later, with the owner's OK.
+
+  /// Saved layouts also store the Lo / Med / Hi label as `speed`, read
+  /// back when an old layout has no Drive / Turn (4 BTN).
+  final bool presetSpeedLevel;
+
+  /// Sends a packet once the saved speed has loaded (4 BTN).
+  final bool sendAfterSpeedLoad;
+
+  /// Pad buttons give a light tap before their buzz (8 BTN).
+  final bool lightPressImpact;
+
+  /// Edit toolbar buttons buzz when tapped (8 BTN).
+  final bool editToolbarBuzz;
+
+  /// Pinching a selected button in the editor resizes it (8 BTN).
+  final bool pinchResize;
+
+  /// The editor warns when a dragged button comes within 10 px of the
+  /// minimum gap, not only when it touches it (4 BTN).
+  final bool nearCollisionWarning;
+
+  /// Editor buttons take taps over their whole square (4 BTN).
+  final bool editorOpaqueHitTest;
+
+  /// Centre snap guides are drawn under the buttons, not over them (4 BTN).
+  final bool guidesUnderButtons;
+
   Iterable<GamepadButtonSpec> get buttons => groups.expand((g) => g.buttons);
 
   GamepadButtonSpec? buttonFor(String id) {
@@ -135,9 +174,45 @@ class GamepadVariantSpec {
   }
 
   static GamepadVariantSpec of(GamepadVariant variant) => switch (variant) {
-    GamepadVariant.four => throw UnimplementedError('4 buttons: P1b'),
+    GamepadVariant.four => four,
     GamepadVariant.eight => eight,
   };
+
+  static final four = GamepadVariantSpec(
+    variant: GamepadVariant.four,
+    controlMode: ControlMode.fourButton,
+    ownerName: 'gamepad_4',
+    groups: const [
+      GamepadButtonGroup(
+        title: 'Arrows',
+        prefsKey: 'gp4_active_all',
+        presetKey: 'active',
+        buttons: [
+          GamepadButtonSpec('F:forward', 'Forward', kCmdUp, kGamepad8AssetUp),
+          GamepadButtonSpec(
+            'F:backward',
+            'Backward',
+            kCmdDown,
+            kGamepad8AssetDown,
+          ),
+          GamepadButtonSpec('F:left', 'Left', kCmdLeft, kGamepad8AssetLeft),
+          GamepadButtonSpec('F:right', 'Right', kCmdRight, kGamepad8AssetRight),
+        ],
+      ),
+    ],
+    layoutKey: 'gp4_layout_all',
+    presets: const ControlPresetStore('gp4'),
+    telemetrySample: 'CMD = 255 | Med = 2',
+    // The level label and its PB_GetSpeedLevel() bit (Lo 1, Med 2, Hi 4).
+    telemetry: (byte, speed) =>
+        '= $byte | ${speed.level.label} = ${speed.level.levelBit}',
+    defaultLayout: _fourDefaultLayout,
+    presetSpeedLevel: true,
+    sendAfterSpeedLoad: true,
+    nearCollisionWarning: true,
+    editorOpaqueHitTest: true,
+    guidesUnderButtons: true,
+  );
 
   static final eight = GamepadVariantSpec(
     variant: GamepadVariant.eight,
@@ -190,7 +265,72 @@ class GamepadVariantSpec {
         '= $byte | DRV = ${speed.drive}% | TRN = ${speed.turn}%',
     defaultLayout: _eightDefaultLayout,
     maxPresses: 2,
+    lightPressImpact: true,
+    editToolbarBuzz: true,
+    pinchResize: true,
   );
+}
+
+/// 4 buttons: ↑ ↓ in a column near the left edge and ← → in a row near the
+/// right edge, spaced from the old 1280 x 720 design (each arrow's box
+/// 210 x 280, 28 px from the edge, 32 px between ↑ and ↓, 28 between ← and
+/// →), every arrow at the default size.
+Map<String, GamepadButtonLayout> _fourDefaultLayout(
+  Size size,
+  List<String> ids,
+) {
+  const designW = 1280.0;
+  const designH = 720.0;
+  const edgeInset = 28.0;
+  const rowGap = 28.0;
+  const colGap = 32.0;
+  const boxW = 210.0;
+  const boxH = 280.0;
+  const defaultSize = 0.30;
+  final w = size.width;
+  final h = size.height;
+  final sx = w / designW;
+  final sy = h / designH;
+  // The design box scaled to the screen, then to the drawn arrow's size.
+  final baseW = boxW * sx;
+  final baseH = boxH * sy;
+  final baseDiameter = math.min(baseW, baseH);
+  final target = GamepadEditMetrics.sizePx(size, defaultSize);
+  final scale = baseDiameter > 0 ? target / baseDiameter : 1.0;
+  final cw = baseW * scale;
+  final ch = baseH * scale;
+  final frame = GamepadEditMetrics.defaultLayoutFrame(size);
+  GamepadButtonLayout make(double x, double y) =>
+      GamepadButtonLayout(x / w, y / h, defaultSize);
+
+  final hasForward = ids.contains('F:forward');
+  final hasBackward = ids.contains('F:backward');
+  final hasLeft = ids.contains('F:left');
+  final hasRight = ids.contains('F:right');
+  final out = <String, GamepadButtonLayout>{};
+  if (hasForward || hasBackward) {
+    final count = (hasForward ? 1 : 0) + (hasBackward ? 1 : 0);
+    final gapY = (hasForward && hasBackward) ? colGap * sy : 0.0;
+    final colX = frame.left + edgeInset + cw / 2;
+    var y = frame.top + (frame.height - (ch * count + gapY)) / 2.0;
+    if (hasForward) {
+      out['F:forward'] = make(colX, y + ch / 2);
+      y += ch + gapY;
+    }
+    if (hasBackward) out['F:backward'] = make(colX, y + ch / 2);
+  }
+  if (hasLeft || hasRight) {
+    final count = (hasLeft ? 1 : 0) + (hasRight ? 1 : 0);
+    final gap = (hasLeft && hasRight) ? rowGap * sx : 0.0;
+    var x = frame.right - (cw * count + gap) - edgeInset;
+    final rowY = frame.top + (frame.height - ch) / 2.0 + ch / 2;
+    if (hasLeft) {
+      out['F:left'] = make(x + cw / 2, rowY);
+      x += cw + gap;
+    }
+    if (hasRight) out['F:right'] = make(x + cw / 2, rowY);
+  }
+  return out;
 }
 
 /// 8 buttons: a D-pad at 20 % of the pad's width and △ ✕ □ ○ at 80 %.

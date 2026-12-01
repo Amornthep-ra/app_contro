@@ -270,6 +270,7 @@ class _GamepadPageState extends State<GamepadPage>
     final speed = await ControlSpeedStore.load();
     if (!mounted) return;
     setState(() => _speed = speed);
+    if (_spec.sendAfterSpeedLoad) _sendBinary(force: true);
   }
 
   void _setSpeed(ControlSpeed speed) {
@@ -284,6 +285,7 @@ class _GamepadPageState extends State<GamepadPage>
       'layout': encodeGamepadLayout(_layoutAll),
       for (var i = 0; i < _spec.groups.length; i++)
         _spec.groups[i].presetKey: _active[i].toList(),
+      if (_spec.presetSpeedLevel) 'speed': _speed.level.label,
       'drive': _speed.drive,
       'turn': _speed.turn,
     };
@@ -311,15 +313,28 @@ class _GamepadPageState extends State<GamepadPage>
       _lockedIds.clear();
       _selectedId = null;
       _editWarningId = null;
-      _speed = ControlSpeed(
-        drive is num ? drive.round() : _speed.drive,
-        turn is num ? turn.round() : _speed.turn,
-      );
+      _speed = _presetSpeed(drive, turn, obj['speed']);
       setState(() {});
       _persistEditState();
       unawaited(ControlSpeedStore.save(_speed));
       _sendBinary(force: true);
     } catch (_) {}
+  }
+
+  /// The speed a Saved layout asks for: its Drive / Turn, or (4 buttons,
+  /// layouts saved before the Speed panel) its Lo / Med / Hi.
+  ControlSpeed _presetSpeed(Object? drive, Object? turn, Object? level) {
+    if (!_spec.presetSpeedLevel) {
+      return ControlSpeed(
+        drive is num ? drive.round() : _speed.drive,
+        turn is num ? turn.round() : _speed.turn,
+      );
+    }
+    if (drive is num && turn is num) {
+      return ControlSpeed(drive.round(), turn.round());
+    }
+    final quick = ControlSpeedLevel.fromLabel(level);
+    return quick != null ? ControlSpeed.forLevel(quick) : _speed;
   }
 
   @override
@@ -504,6 +519,7 @@ class _GamepadPageState extends State<GamepadPage>
     if (!_history.canUndo) return;
     setState(() {
       _applySnapshot(_history.undo(_captureSnapshot()));
+      _editWarningId = null;
     });
     _persistEditState();
   }
@@ -512,6 +528,7 @@ class _GamepadPageState extends State<GamepadPage>
     if (!_history.canRedo) return;
     setState(() {
       _applySnapshot(_history.redo(_captureSnapshot()));
+      _editWarningId = null;
     });
     _persistEditState();
   }
@@ -842,7 +859,7 @@ class _GamepadPageState extends State<GamepadPage>
       showGrid: _showGrid,
       canUndo: _history.canUndo,
       canRedo: _history.canRedo,
-      buzzOnTap: true,
+      buzzOnTap: _spec.editToolbarBuzz,
       onDone: toggleEdit,
       onButtons: _showButtonsSheet,
       onToggleLock: _toggleSelectedLock,
@@ -1031,6 +1048,7 @@ class _GamepadPageState extends State<GamepadPage>
                                     onLockedTap: showStartFirstNotice,
                                     child: editMode
                                         ? _EditablePadPanel(
+                                            variant: _spec,
                                             ids: _allActiveIds(),
                                             specs: _buttonSpecs,
                                             defaultLayout: _spec.defaultLayout,
@@ -1062,6 +1080,8 @@ class _GamepadPageState extends State<GamepadPage>
                                             warningId: _editWarningId,
                                           )
                                         : _LayoutPadPanel(
+                                            lightPressImpact:
+                                                _spec.lightPressImpact,
                                             ids: _allActiveIds(),
                                             specs: _buttonSpecs,
                                             defaultLayout: _spec.defaultLayout,
@@ -1151,6 +1171,7 @@ class _EditSnapshot {
 }
 
 class _EditablePadPanel extends StatefulWidget {
+  final GamepadVariantSpec variant;
   final List<String> ids;
   final Map<String, GamepadButtonSpec> specs;
   final _DefaultLayout defaultLayout;
@@ -1172,6 +1193,7 @@ class _EditablePadPanel extends StatefulWidget {
   final VoidCallback? onCollision;
   final VoidCallback? onBoundaryWarning;
   const _EditablePadPanel({
+    required this.variant,
     required this.ids,
     required this.specs,
     required this.defaultLayout,
@@ -1309,11 +1331,27 @@ class _EditablePadPanelState extends State<_EditablePadPanel> {
             widget.onLayoutFitted(_layout);
           });
         }
+        final guides = Positioned.fill(
+          child: IgnorePointer(
+            child: CustomPaint(
+              painter: GamepadEditAlignmentGuidesPainter(
+                showVertical: _showGuideX,
+                showHorizontal: _showGuideY,
+                verticalX: _guideX,
+                horizontalY: _guideY,
+                color: _guideSnapActive
+                    ? _opacity(const Color(0xFFFACC15), 0.95)
+                    : _opacity(const Color(0xFFFACC15), 0.60),
+              ),
+            ),
+          ),
+        );
         return Stack(
           children: [
             // Same box the buttons are placed and snapped in.
             if (widget.snapToGrid)
               const Positioned.fill(child: GamepadEditGrid()),
+            if (widget.variant.guidesUnderButtons) guides,
             ...widget.ids.map((id) {
               final spec = widget.specs[id];
               final layout = _layout[id];
@@ -1331,6 +1369,9 @@ class _EditablePadPanelState extends State<_EditablePadPanel> {
                 dimmed: widget.selectedId != null && widget.selectedId != id,
                 locked: widget.lockedIds.contains(id),
                 snapToGrid: widget.snapToGrid,
+                pinchResize: widget.variant.pinchResize,
+                nearCollisionWarning: widget.variant.nearCollisionWarning,
+                opaqueHitTest: widget.variant.editorOpaqueHitTest,
                 onChanged: (next) {
                   setState(() => _layout[id] = next);
                 },
@@ -1345,21 +1386,7 @@ class _EditablePadPanelState extends State<_EditablePadPanel> {
                 onBoundaryWarning: widget.onBoundaryWarning,
               );
             }),
-            Positioned.fill(
-              child: IgnorePointer(
-                child: CustomPaint(
-                  painter: GamepadEditAlignmentGuidesPainter(
-                    showVertical: _showGuideX,
-                    showHorizontal: _showGuideY,
-                    verticalX: _guideX,
-                    horizontalY: _guideY,
-                    color: _guideSnapActive
-                        ? _opacity(const Color(0xFFFACC15), 0.95)
-                        : _opacity(const Color(0xFFFACC15), 0.60),
-                  ),
-                ),
-              ),
-            ),
+            if (!widget.variant.guidesUnderButtons) guides,
           ],
         );
       },
@@ -1368,6 +1395,7 @@ class _EditablePadPanelState extends State<_EditablePadPanel> {
 }
 
 class _LayoutPadPanel extends StatelessWidget {
+  final bool lightPressImpact;
   final List<String> ids;
   final Map<String, GamepadButtonSpec> specs;
   final _DefaultLayout defaultLayout;
@@ -1375,6 +1403,7 @@ class _LayoutPadPanel extends StatelessWidget {
   final void Function(String id, bool down) onPressChanged;
   final Listenable resetSignal;
   const _LayoutPadPanel({
+    required this.lightPressImpact,
     required this.ids,
     required this.specs,
     required this.defaultLayout,
@@ -1423,7 +1452,7 @@ class _LayoutPadPanel extends StatelessWidget {
                 diameter: d,
                 showLabel: false,
                 resetSignal: resetSignal,
-                lightImpactBeforeBuzz: true,
+                lightImpactBeforeBuzz: lightPressImpact,
                 onPressChanged: onPressChanged,
               ),
             );
@@ -1445,6 +1474,9 @@ class _EditableButton extends StatefulWidget {
   final bool dimmed;
   final bool locked;
   final bool snapToGrid;
+  final bool pinchResize;
+  final bool nearCollisionWarning;
+  final bool opaqueHitTest;
   final ValueChanged<GamepadButtonLayout> onChanged;
   final ValueChanged<GamepadEditGuideState>? onGuideChanged;
   final VoidCallback onEnd;
@@ -1463,6 +1495,9 @@ class _EditableButton extends StatefulWidget {
     required this.dimmed,
     required this.locked,
     required this.snapToGrid,
+    required this.pinchResize,
+    required this.nearCollisionWarning,
+    required this.opaqueHitTest,
     required this.onChanged,
     this.onGuideChanged,
     required this.onEnd,
@@ -1489,7 +1524,12 @@ class _EditableButtonState extends State<_EditableButton> {
   static const double _edgeWarnThresholdPx =
       GamepadEditMetrics.edgeWarnThresholdPx;
   bool _dragging = false;
+  static const double _nearCollisionPx = 10.0;
   bool _colliding = false;
+
+  /// Within [_nearCollisionPx] of the minimum gap (only with
+  /// [_EditableButton.nearCollisionWarning]).
+  bool _nearCollision = false;
   bool _nearEdgeWarning = false;
   void _onScaleStart(ScaleStartDetails d) {
     _gestureActive = false;
@@ -1521,7 +1561,7 @@ class _EditableButtonState extends State<_EditableButton> {
     }
     // A plain drag (scale 1) keeps the size; pinching stays within the
     // editor's range, never below a pressable button.
-    double size = d.scale == 1.0
+    double size = d.scale == 1.0 || !widget.pinchResize
         ? _startLayout.size
         : (_startLayout.size * d.scale).clamp(
             GamepadEditMetrics.minSizeFactor(_minBtnSize, s),
@@ -1571,23 +1611,33 @@ class _EditableButtonState extends State<_EditableButton> {
       }
     }
     var collides = false;
+    var near = false;
     for (final entry in widget.allLayouts.entries) {
       if (entry.key == widget.id) continue;
       final other = entry.value;
-      final ox = other.cx * w;
-      final oy = other.cy * h;
-      final otherSizePx = px(other.size);
+      final otherCentre = Offset(other.cx * w, other.cy * h);
+      final otherRadius = px(other.size) / 2;
       if (GamepadEditMetrics.crowdsNeighbour(
         fromCentre: Offset(widget.layout.cx * w, widget.layout.cy * h),
         fromRadius: px(widget.layout.size) / 2,
         toCentre: Offset(cx, cy),
         toRadius: sizePx / 2,
-        otherCentre: Offset(ox, oy),
-        otherRadius: otherSizePx / 2,
+        otherCentre: otherCentre,
+        otherRadius: otherRadius,
       )) {
         collides = true;
+        near = true;
         break;
       }
+      final gap =
+          (Offset(cx, cy) - otherCentre).distance - sizePx / 2 - otherRadius;
+      if (gap < GamepadEditMetrics.minControlGap + _nearCollisionPx) {
+        near = true;
+      }
+    }
+    near = near && widget.nearCollisionWarning;
+    if (near != _nearCollision) {
+      setState(() => _nearCollision = near);
     }
     if (collides) {
       if (!_colliding) {
@@ -1614,7 +1664,10 @@ class _EditableButtonState extends State<_EditableButton> {
     final cx = widget.layout.cx * w;
     final cy = widget.layout.cy * h;
     final showWarning =
-        _colliding || _nearEdgeWarning || widget.externalWarning;
+        _colliding ||
+        _nearCollision ||
+        _nearEdgeWarning ||
+        widget.externalWarning;
     // Drawn exactly as in play (same inset and fit, ears and tail
     // included), so spacing in the editor is what the driver gets.
     Widget buildButtonVisual() => Padding(
@@ -1654,6 +1707,7 @@ class _EditableButtonState extends State<_EditableButton> {
       left: cx - size / 2,
       top: cy - size / 2,
       child: GestureDetector(
+        behavior: widget.opaqueHitTest ? HitTestBehavior.opaque : null,
         onScaleStart: widget.locked ? null : _onScaleStart,
         onScaleUpdate: widget.locked ? null : _onScaleUpdate,
         onScaleEnd: widget.locked
@@ -1665,9 +1719,13 @@ class _EditableButtonState extends State<_EditableButton> {
                 widget.onGuideChanged?.call(
                   const GamepadEditGuideState.hidden(),
                 );
-                if (_colliding || _dragging || _nearEdgeWarning) {
+                if (_colliding ||
+                    _nearCollision ||
+                    _dragging ||
+                    _nearEdgeWarning) {
                   setState(() {
                     _colliding = false;
+                    _nearCollision = false;
                     _dragging = false;
                     _nearEdgeWarning = false;
                   });
@@ -1675,7 +1733,13 @@ class _EditableButtonState extends State<_EditableButton> {
                 widget.onEnd();
               },
         onTap: widget.onTap,
-        child: SizedBox(width: size, height: size, child: buttonContent),
+        child: SizedBox(
+          width: size,
+          height: size,
+          child: widget.opaqueHitTest
+              ? IgnorePointer(child: buttonContent)
+              : buttonContent,
+        ),
       ),
     );
   }
