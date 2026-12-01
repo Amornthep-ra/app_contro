@@ -41,7 +41,6 @@ flutter:
     - assets/icons/settings/
     - assets/icons/HomeUnified/
     - assets/icons/Gamepad_Mode_Edit/
-    - assets/Logo/
   fonts:
     - family: Roboto
       fonts:
