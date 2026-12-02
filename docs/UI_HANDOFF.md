@@ -1,4 +1,4 @@
-# UI Handoff — PB Controller (updated 2026-12-02, clean style on main: Home, BLE, PIN, control toolbar, notices, Speed panel, Gamepad mode, Settings, Edit layout, Saved layouts, pad with no room, LineSonic)
+# UI Handoff — PB Controller (updated 2026-12-02, clean style on main: Home, BLE, PIN, control toolbar, notices, Speed panel, Gamepad mode, Settings, Edit layout, Saved layouts, pad with no room, LineSonic, Buttons sheet; Lavender Glass removed)
 
 > **สรุปสั้น (ไทย) — ประวัติช่วง PR #2 (ธีม Lavender ที่ตอนนี้กำลังเปลี่ยนเป็น clean):** ปรับ UI ทั้งแอปเป็นธีม "Lavender Glass" แล้ว 5 ส่วน คือ Splash, หน้า Home, หน้า BLE Connection, หน้า Controller (4 BTN / 8 BTN / Joystick) และ **BLE status sheet** (แผ่นที่เปิดจากปุ่ม Bluetooth บน toolbar)
 > รอบก่อน: แผงความเร็ว 4/8 BTN ลอยใต้ปุ่ม Speed, หน้า Edit layout (ปุ่มเครื่องมือกดได้เต็ม 48px, กริด 24dp ตรงจุด snap, ปุ่มห่างกันอย่างน้อย 6dp)
@@ -19,6 +19,7 @@
 > **ปุ่มบน pad และจอยแบบ clean (หัวข้อ 21):** ปุ่ม 4/8 BTN และ △○✕□ ของ Joystick เป็นปุ่มกลมสีกรมท่าวาดด้วยโค้ด (ไม่ใช้รูปแมวแล้ว) กดแล้วเป็นสีน้ำเงิน · จอยฐานเทา knob สีกรมท่า ค่า X/Y เหมือนเดิม · ลบรูป PNG แมว 8 รูป (8.1 MB) · test ผ่าน 675 ตัว
 > **คำแนะนำ "Tap Start to drive" (หัวข้อ 22):** แตะ pad ตอนยังล็อก: ต่อหุ่นยนต์แล้วบอกให้กด Start และมีวงสีเขียวขยายออกจากปุ่ม Start ราว 1 วิ / ยังไม่ต่อบอกให้กด Bluetooth และมีวงสีน้ำเงินที่ปุ่ม Bluetooth · การ์ด Start อยู่ 2 วิ แตะซ้ำไม่กระพริบ กด Start หรือ Bluetooth แล้วการ์ดหาย · สั่นเบาๆ หนึ่งครั้ง · กด Start ตอนยังไม่ต่อแล้วต่อไม่ได้: การ์ดแบบ Bluetooth (ไม่ใช่สีแดง) และวงที่ปุ่ม Bluetooth · เคยต่อหุ่นยนต์ไว้แล้ว แตะ pad จะชี้ไปที่ Start (Start ต่อให้เอง) เว้นแต่ Start เพิ่งต่อไม่ได้ · test ผ่าน 704 ตัว
 > **หน้า LineSonic แบบ clean (หัวข้อ 23):** เมนู, PID Tuning และ Read Sensor ใช้ widget clean ทั้งหมด ไม่มีรูปแมว · PID: แถบ Send all / Send PD + speed อยู่ล่างจอเสมอ, การ์ด step สีขาว (แก้แถบสีเต็มจอ), ปุ่ม 48 px, Presets ใช้หน้าต่างแบบ Saved layouts, ลบ step แล้วกด Undo ได้, ถามก่อน Use / Save ทับ / Delete preset · Sensor: ช่องตัวเลขใหญ่พร้อมแถบระดับ · ข้อความภาษาง่าย · คำสั่ง BLE เหมือนเดิมทุกตัวอักษร (มี test ล็อกไว้) · test ผ่าน 721 ตัว
+> **แผง Buttons แบบ clean (หัวข้อ 24):** แผงขาว ปุ่ม Done สีกรมท่า แต่ละปุ่มบอกเป็นคำ "On pad" / "Hidden" · จอเตี้ยไม่แสดงคำอธิบาย รายการเห็นได้มากขึ้น · ลบ `lavender_glass.dart`, `cat_glass_popup.dart`, รูป PNG ที่ไม่ใช้ 18 รูป (~14 MB) และฟอนต์ Kanit · ไม่มีหน้าไหนเป็น Lavender แล้ว · test ผ่าน 725 ตัว
 > **กฎจากเจ้าของ:** ห้ามแก้อะไรที่กระทบ Arduino Library (ดูหัวข้อ 0)
 
 ---
@@ -30,7 +31,7 @@
 | Working branch | **`main`** (= `origin/main`, `99cb5cc` on 2026-12-01). Work on a short branch from `main`, commit, then on the owner's "Merge, push, ลบ": fast-forward into `main`, `git push origin main`, delete the branch. The short branch is never pushed. |
 | Rules file | `CLAUDE.md` at the repo root: every session and subagent loads it (owner rules, workflow, line endings, which model to use for subagents). Keep it short; details stay in this handoff. |
 | Skills | pstack (Lauren Tan's skills) is installed on the owner's PC since 2026-12-01; here its skills run only when the owner types them. See "pstack skills" in section 1. |
-| Tests | `flutter test` → 721 passing (12 skipped); `flutter analyze lib test` → no issues |
+| Tests | `flutter test` → 725 passing (12 skipped); `flutter analyze lib test` → no issues |
 | Flutter used | Owner's PC: 3.44.0 stable at `C:/flutter` (since section 11 work); cloud sessions used 3.47.9. `pubspec.lock` needs Flutter ≥ 3.44 |
 | PR #2 | Still open (`claude/admiring-tesla-o410lj` → `release/2.1.0-android`), history only: `main` already has its work up to `a2d6d12`; its last 27 commits are being ported or skipped one by one ("State on `main`" below). Do not push new work there. |
 | Old branches | `claude/home-lavender-glass`, `claude/quirky-albattani-uads8u`, `claude/clever-johnson-5fxeqr`: old copies, do not use. |
@@ -84,7 +85,7 @@
 ### Suggested next steps
 1. **Owner device test** on the phone of everything since section 11 that is "Not yet verified": Home → Scan devices → connect → back to Home; the BLE sheet; the PIN dialog with the keyboard; the control toolbar and notices; the Edit layout toolbar, Reset dialog, tip and selection ring (section 17); Speed panel −/+ (step 1) and its centring with the camera on either side; Gamepad 4 / 8 buttons ↔ Joystick in Settings, switching while driving, each layout keeping its arrangement; the new Settings page. Older device checks (sections 7, 9, 10) are still open too.
 2. Port the PR #2 leftovers (spacing `4b8276d`, then the editor commits), each reviewed and approved first.
-3. Move the rest to the clean style: the Buttons sheet (`gamepad_controls_sheet.dart`, opened from Edit layout; the last user of `cat_glass_popup.dart`) and `control_background.dart`. LineSonic is done (section 23). Then delete `lavender_glass.dart`, `cat_glass_popup.dart` and the unused `assets/` images (`AppAssets.settings*`, cat Back).
+3. ~~Move the rest to the clean style~~ Done: LineSonic (section 23), the Buttons sheet and the end of Lavender Glass (section 24).
 4. **Layout editor leftovers** the owner has not picked yet (section 6, "Layout editor — not done"): 12 px top edge (owner said "later" in section 17: it changes saved layouts), even 4 buttons default spacing.
 5. Candidates to make the same in both Gamepad layouts (section 15, "Kept per layout"), only with the owner's OK.
 
@@ -148,7 +149,7 @@ Write a temporary widget test (e.g. `test/zz_preview_test.dart`, **never commit 
 
 ---
 
-## 2. Design system — "Lavender Glass"
+## 2. Design system — "Lavender Glass" (history: removed in section 24)
 
 - `lib/core/ui/lavender_glass.dart`
   - `LavenderPalette`: background `#F3EEFF`, ink `#261B39` (+ soft/muted alphas), violet `#7256B6`, violetBright `#8B6CF2`, cyan `#37D8FF`, success `#1FBF95`, warning `#F2A33A`, coral `#F05264`; `brandGradient` violet→cyan; display font `Kanit` (Regular/Bold registered in `pubspec.yaml`, titles only).
@@ -590,3 +591,16 @@ Plan: `docs/LINESONIC_CLEAN_PLAN.md` (findings F1–F16 with renders). Owner app
 - Review of the nits (fresh Opus subagent): no bugs; two Use taps in one frame opened two questions and Use's pop closed the wrong one. The dialog now asks one question at a time (`_confirming`). Left as is: the "Saving is off" snack bar shows dimmed under the Presets dialog; "5" → "05" counts as a change.
 - 721 tests passing (the earlier 720 counted two temporary render harnesses).
 - Not yet verified on a real device (keyboard over the fields with the send bar, the badge pill, Undo timing).
+
+---
+
+## 24. Buttons sheet (clean style) and the end of Lavender Glass — DONE
+
+Plan: `docs/BUTTONS_SHEET_CLEAN_PLAN.md` (findings F1–F7 with renders). Owner approved "ตามที่แนะนำ" (D1 words "On pad" / "Hidden", D2 no hint below 480 px tall, D3 delete the unused PNGs, D4 remove Kanit). Branch `buttons-sheet-clean`: `55eafba` (plan), `8cc058d` (B1 sheet), `3229704` (B2 Lavender files), `5de21a6` (B3 PNGs), `92b5063` (B4 Kanit), B5 (this section).
+
+- Before (rendered Gamepad and Joystick groups at 914×411, 640×360, 411×914, text ×1 / ×2): lilac glass with a blur, violet handle, tint, border and ✓ / ⊕ icons, violet joystick icons, a violet Done, the Kanit title; on / off shown only by the violet tint and a 24 px icon; 640×360 ×2 showed 2 tiles.
+- Now (`lib/core/widgets/gamepad_controls_sheet.dart`): white sheet with a hairline, grey handle, ink 32 % barrier; header "Buttons" + hint "Tap to show or hide one. Undo brings it back." + ink "Done" (48 px); below 480 px tall the hint and header icon are left out, at large text the icon is. Tiles: on the pad = white, 1.5 px ink border, "On pad" ink pill; hidden = grey, symbol faded, "Hidden" grey pill; joystick choices in a grey `CleanIconWell`. Words in `GamepadControlsText`. Same height rule, columns, choices, ids, toggling, Undo and screen-reader words. 640×360 ×2 now shows 3 tiles.
+- Removed: `lib/core/ui/lavender_glass.dart`, `lib/core/widgets/cat_glass_popup.dart` (`control_background.dart` reads `CleanPalette.canvas`, the same colour); 18 PNGs no code showed (~14 MB: `assets/icons/AppBar/` control_start / stop / speed / speed_low / medium / high, speed_panel_*, speed_slider_thumb, speed_value_cat; `assets/icons/settings/`; `assets/icons/control_mode_*`) and their `AppAssets` names; the Kanit font (pubspec, 4 files, the tutorial test's loader). Kept: `Back.png`, `Settings.png`, `control_ble.png`, `control_cmd.png`, `HomeUnified/`.
+- Unchanged (owner rule 1): no BLE, button id, name, symbol or layout change.
+- Tests: `gamepad_controls_sheet_test.dart` (state words, no overflow at ×2 on 640×360 and 411×914, the hint only on tall screens), `gamepad_edit_layout_test.dart` finds "Hidden" tiles; 725 passing. Renders: `build/buttons_sheet/before`, `mock`, `after` (not committed).
+- Not yet verified on a real device.
