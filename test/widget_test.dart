@@ -4,7 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pb_controller/core/ui/clean_palette.dart';
 import 'package:pb_controller/core/widgets/clean_chrome.dart';
 import 'package:package_info_plus/package_info_plus.dart';
-import 'package:pb_controller/core/ui/app_assets.dart';
 import 'package:pb_controller/core/ui/lavender_glass.dart';
 import 'package:pb_controller/core/ble/ble_manager.dart';
 import 'package:pb_controller/core/ui/control_mode.dart';
@@ -534,7 +533,7 @@ void main() {
     expect(tester.getSize(find.byType(CleanBackButton)), const Size(48, 48));
   });
 
-  testWidgets('LineSonic uses Cat Glass navigation and the shared back asset', (
+  testWidgets('LineSonic uses the clean round Back and opens both tools', (
     WidgetTester tester,
   ) async {
     await tester.pumpWidget(
@@ -557,16 +556,8 @@ void main() {
 
     final appBar = tester.widget<AppBar>(find.byType(AppBar));
     expect(appBar.systemOverlayStyle!.statusBarIconBrightness, Brightness.dark);
-    final backImage = tester.widget<Image>(
-      find.byWidgetPredicate(
-        (widget) =>
-            widget is Image &&
-            widget.image is AssetImage &&
-            (widget.image as AssetImage).assetName == AppAssets.controlBack,
-      ),
-    );
-    expect(backImage.width, 40);
-    expect(backImage.height, 40);
+    expect(find.byType(CleanBackButton), findsOneWidget);
+    expect(tester.getSize(find.byType(CleanBackButton)), const Size(48, 48));
 
     await tester.tap(find.text('PID Tuning'));
     await tester.pumpAndSettle();
