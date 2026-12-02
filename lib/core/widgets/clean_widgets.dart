@@ -571,8 +571,22 @@ class CleanDivider extends StatelessWidget {
   );
 }
 
-/// A floating snack bar in the clean style.
-SnackBar cleanSnackBar(String message) => SnackBar(
+/// A floating snack bar in the clean style, with an optional [action]
+/// (e.g. Undo) in white.
+SnackBar cleanSnackBar(
+  String message, {
+  String? actionLabel,
+  VoidCallback? onAction,
+}) => SnackBar(
+  // An action (Undo) does not keep it up for good: it times out as usual.
+  persist: false,
+  action: actionLabel == null || onAction == null
+      ? null
+      : SnackBarAction(
+          label: actionLabel,
+          textColor: Colors.white,
+          onPressed: onAction,
+        ),
   content: Text(
     message,
     style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),

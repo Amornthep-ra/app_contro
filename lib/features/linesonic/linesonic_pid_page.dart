@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/ble/ble_manager.dart';
 import '../../core/ui/clean_palette.dart';
 import '../../core/ui/clean_tokens.dart';
+import '../../core/widgets/clean_chrome.dart';
 import '../../core/widgets/clean_widgets.dart';
 import '../../core/widgets/control_preset_dialog.dart';
 import '../../core/widgets/control_preset_slots.dart';
@@ -196,6 +197,10 @@ class _LineSonicPidPageState extends State<LineSonicPidPage> {
   static const _presetCount = 10;
 
   final List<_StepData> _steps = [];
+
+  /// Deleted steps whose Undo is still on screen; disposed when it closes
+  /// (or with the page).
+  final Set<_StepData> _pendingDeleted = {};
   final List<_PresetSlot> _presets = List.generate(
     _presetCount,
     (i) => _PresetSlot(name: 'Preset ${i + 1}', steps: []),
@@ -312,6 +317,10 @@ class _LineSonicPidPageState extends State<LineSonicPidPage> {
     for (final s in _steps) {
       s.dispose();
     }
+    for (final s in _pendingDeleted) {
+      s.dispose();
+    }
+    _pendingDeleted.clear();
     final trafficOwner = _bleTrafficOwner;
     _bleTrafficOwner = null;
     if (trafficOwner != null) {
@@ -689,12 +698,38 @@ class _LineSonicPidPageState extends State<LineSonicPidPage> {
     });
   }
 
+  /// Removes a step; "Undo" on the snack bar puts the same step back where
+  /// it was. Its fields are disposed only once the snack bar has closed.
   void _deleteStep(int index) {
+    final removed = _steps[index];
     setState(() {
-      _steps[index].dispose();
       _steps.removeAt(index);
       _scheduleAutoSave();
     });
+    _pendingDeleted.add(removed);
+    var restored = false;
+    final messenger = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
+    messenger
+        .showSnackBar(
+          cleanSnackBar(
+            'Step ${index + 1} deleted.',
+            actionLabel: 'Undo',
+            onAction: () {
+              if (!mounted || !_pendingDeleted.remove(removed)) return;
+              restored = true;
+              setState(() {
+                _steps.insert(index.clamp(0, _steps.length), removed);
+                _scheduleAutoSave();
+              });
+            },
+          ),
+        )
+        .closed
+        .then((_) {
+          if (!restored && _pendingDeleted.remove(removed)) {
+            removed.dispose();
+          }
+        });
   }
 
   ControlPresetSlot _slotOf(int index) => ControlPresetSlot(
@@ -720,7 +755,15 @@ class _LineSonicPidPageState extends State<LineSonicPidPage> {
       onLoad: (slot) => _loadPreset(slot.slot - 1),
       onClear: (slot) async {
         final index = slot.slot - 1;
-        await _deletePreset(index);
+        final delete = await showCleanConfirmDialog(
+          context: context,
+          title: 'Delete "${slot.name}"?',
+          message: 'Its saved steps are deleted. The steps on screen stay.',
+          confirmLabel: 'Delete',
+          icon: Icons.delete_outline_rounded,
+          destructive: true,
+        );
+        if (delete && mounted) await _deletePreset(index);
         return _slotOf(index);
       },
     );
@@ -739,6 +782,18 @@ class _LineSonicPidPageState extends State<LineSonicPidPage> {
       validator: validateControlPresetName,
     );
     if (name == null || !mounted) return false;
+    if (!current.isEmpty) {
+      final replace = await showCleanConfirmDialog(
+        context: context,
+        title: 'Replace "${current.name}"?',
+        message:
+            'Preset ${index + 1} already has steps. '
+            'Save the steps on screen over them?',
+        confirmLabel: 'Replace',
+        icon: Icons.save_outlined,
+      );
+      if (!replace || !mounted) return false;
+    }
     final trimmed = name.trim();
     setState(() {
       _presets[index] = _PresetSlot(
@@ -754,6 +809,14 @@ class _LineSonicPidPageState extends State<LineSonicPidPage> {
   Future<void> _loadPreset(int index) async {
     final preset = _presets[index];
     if (preset.isEmpty) return;
+    final use = await showCleanConfirmDialog(
+      context: context,
+      title: 'Use "${preset.name}"?',
+      message: 'Its steps take the place of the steps on screen.',
+      confirmLabel: 'Use',
+      icon: Icons.bookmarks_outlined,
+    );
+    if (!use || !mounted) return;
     setState(() {
       for (final s in _steps) {
         s.dispose();
