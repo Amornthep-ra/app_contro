@@ -190,6 +190,23 @@ void main() {
       expect(find.text('Use'), findsOneWidget);
     });
 
+    testWidgets('two quick taps on Use ask once', (tester) async {
+      await openPage(tester, steps: [step('1.5')], presets: [trackA]);
+      await openPresets(tester);
+      // Both in the same frame, before the question's barrier is up.
+      await tester.tap(find.text('Use'));
+      await tester.tap(find.text('Use'));
+      await tester.pumpAndSettle();
+      expect(find.text('Use "Track A"?'), findsOneWidget);
+
+      await tester.tap(find.text('Use').last);
+      await tester.pumpAndSettle();
+      expect(find.text('Use "Track A"?'), findsNothing);
+      // The Presets dialog closed after Use, not a second question.
+      expect(find.text('Track A'), findsNothing);
+      expect(summaries(tester).single, startsWith('KP 9.5'));
+    });
+
     testWidgets('the preset label notices changed steps, not folding', (
       tester,
     ) async {

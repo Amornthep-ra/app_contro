@@ -123,6 +123,9 @@ class _ControlPresetDialogState extends State<_ControlPresetDialog> {
   late Map<int, ControlPresetSlot> _slots;
   final Map<int, _SlotAction> _busy = <int, _SlotAction>{};
 
+  /// A confirmUse question is open.
+  bool _confirming = false;
+
   @override
   void initState() {
     super.initState();
@@ -214,11 +217,17 @@ class _ControlPresetDialogState extends State<_ControlPresetDialog> {
   Future<void> _run(ControlPresetSlot slot, _SlotAction action) async {
     // One action at a time in the whole dialog: two quick Use taps would
     // each pop, and the second would close the control page under it.
-    if (_busy.isNotEmpty) return;
+    if (_busy.isNotEmpty || _confirming) return;
     final confirmUse = widget.confirmUse;
     if (action == _SlotAction.use && confirmUse != null) {
-      // Asked before Use spins; its barrier keeps other taps out.
-      if (!await confirmUse(slot) || !mounted) return;
+      // Asked before Use spins. Two taps in one frame would otherwise open
+      // two questions, and Use's pop would close the wrong one.
+      _confirming = true;
+      try {
+        if (!await confirmUse(slot) || !mounted) return;
+      } finally {
+        _confirming = false;
+      }
     }
     setState(() => _busy[slot.slot] = action);
     try {
