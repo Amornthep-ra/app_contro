@@ -273,17 +273,14 @@ class _LineSonicPidPageState extends State<LineSonicPidPage> {
     });
     if (failed) {
       _showSnack(
-        'Saved PID steps could not be read. Changes here will not be saved.',
+        'Your saved steps could not be opened. Changes here will not be saved.',
       );
       return;
     }
-    final unreadable = [
-      if (!stepsRead) 'PID steps',
-      if (!presetsRead) 'PID presets',
-    ];
+    final unreadable = [if (!stepsRead) 'steps', if (!presetsRead) 'presets'];
     if (unreadable.isNotEmpty) {
       _showSnack(
-        'Saved ${unreadable.join(' and ')} could not be read. '
+        'Your saved ${unreadable.join(' and ')} could not be opened. '
         'A copy was kept.',
       );
     }
@@ -371,11 +368,7 @@ class _LineSonicPidPageState extends State<LineSonicPidPage> {
     if (!mounted) return;
     if (_stepsDirty) {
       _leavingPage = false;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Unable to save changes. Please try again.'),
-        ),
-      );
+      _showSnack('Could not save your changes. Try again.');
       return;
     }
     Navigator.of(context).pop();
@@ -484,12 +477,12 @@ class _LineSonicPidPageState extends State<LineSonicPidPage> {
       if (!mounted) return false;
       final override = widget.sendOverride;
       if (override == null && !BleManager.instance.isConnected) {
-        _showSnack('BLE not connected');
+        _showSnack('Connect your robot first. Tap Bluetooth at the top.');
         return false;
       }
       final owner = _bleTrafficOwner;
       if (owner == null) {
-        _showSnack('BLE is busy in control mode');
+        _showSnack('Bluetooth is busy. Go back, then open this page again.');
         return false;
       }
       _lastSend = DateTime.now();
@@ -497,7 +490,7 @@ class _LineSonicPidPageState extends State<LineSonicPidPage> {
           ? await override(msg)
           : await BleManager.instance.send(msg, owner: owner);
       if (result != BleWriteResult.sent) {
-        _showSnack('Command not sent: ${result.name}');
+        _showSnack('Could not send to the robot. Try again.');
         return false;
       }
       if (toast != null) _showSnack(toast);
@@ -530,9 +523,9 @@ class _LineSonicPidPageState extends State<LineSonicPidPage> {
 
   void _showSnack(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(cleanSnackBar(message));
   }
 
   /// The steps as numbers, or null after telling the user what to fix.
@@ -573,8 +566,8 @@ class _LineSonicPidPageState extends State<LineSonicPidPage> {
       build: build,
     );
     _showSnack(
-      'Too long to send at once: this phone fits $fit of '
-      '${steps.length} steps.',
+      'Too many steps to send at once. This phone can send $fit of '
+      '${steps.length}.',
     );
     return false;
   }
@@ -583,17 +576,13 @@ class _LineSonicPidPageState extends State<LineSonicPidPage> {
     final now = DateTime.now();
     if (now.difference(_lastSeqSend) < const Duration(seconds: 3)) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Please wait 3 seconds before sending again')),
-      );
+      _showSnack('Wait 3 seconds, then send again.');
       return;
     }
 
     if (_steps.isEmpty) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('No steps to send')));
+      _showSnack('Add a step first.');
       return;
     }
 
@@ -602,7 +591,7 @@ class _LineSonicPidPageState extends State<LineSonicPidPage> {
     if (!_fitsOneWrite(steps, LineSonicProtocol.sequence)) return;
     if (await _sendCommand(
       LineSonicProtocol.sequence(steps),
-      toast: 'Sent all',
+      toast: 'Sent all steps.',
     )) {
       _lastSeqSend = DateTime.now();
       _boardShape = LineSonicProtocol.sequenceShape(steps);
@@ -613,17 +602,13 @@ class _LineSonicPidPageState extends State<LineSonicPidPage> {
     final now = DateTime.now();
     if (now.difference(_lastPdSend) < const Duration(seconds: 1)) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Please wait 1 second before sending again')),
-      );
+      _showSnack('Wait 1 second, then send again.');
       return;
     }
 
     if (_steps.isEmpty) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('No steps to send')));
+      _showSnack('Add a step first.');
       return;
     }
 
@@ -632,7 +617,7 @@ class _LineSonicPidPageState extends State<LineSonicPidPage> {
     // All.
     final boardShape = _boardShape;
     if (boardShape == null) {
-      _showSnack('Send All first: the board has no steps from this page.');
+      _showSnack('Tap Send all first. The robot has no steps from this page.');
       return;
     }
     final result = LineSonicProtocol.checkSteps(_steps.map(_inputOf).toList());
@@ -649,25 +634,25 @@ class _LineSonicPidPageState extends State<LineSonicPidPage> {
     }
     final steps = result.steps;
     if (!result.ok || LineSonicProtocol.sequenceShape(steps) != boardShape) {
-      _showSnack('Steps changed since Send All. Send All first.');
+      _showSnack('The steps changed. Tap Send all first.');
       return;
     }
     if (!_fitsOneWrite(steps, LineSonicProtocol.sequencePd)) return;
     if (await _sendCommand(
       LineSonicProtocol.sequencePd(steps),
-      toast: 'Sent PD+Speed',
+      toast: 'Sent PD and speed.',
     )) {
       _lastPdSend = DateTime.now();
     }
   }
 
   Future<void> _sendSW1() async {
-    await _sendCommand(LineSonicProtocol.sw1, toast: 'Sent SW1');
+    await _sendCommand(LineSonicProtocol.sw1, toast: 'Sent SW1.');
   }
 
   Future<void> _sendReset() async {
     // The board restarts and forgets its steps.
-    if (await _sendCommand(LineSonicProtocol.reset, toast: 'Sent Reset')) {
+    if (await _sendCommand(LineSonicProtocol.reset, toast: 'Sent Reset.')) {
       _boardShape = null;
     }
   }

@@ -77,8 +77,8 @@ void main() {
     await tapSendAll(tester);
 
     expect(find.text('Step 2 · Speed: Must be 100 or less.'), findsOneWidget);
-    expect(find.text('Sent all'), findsNothing);
-    expect(find.textContaining('Command not sent'), findsNothing);
+    expect(find.text('Sent all steps.'), findsNothing);
+    expect(find.text('Could not send to the robot. Try again.'), findsNothing);
   });
 
   testWidgets('a step with no mode is named and nothing is sent', (
@@ -88,7 +88,7 @@ void main() {
     await tapSendAll(tester);
 
     expect(find.text('Step 1 · Mode: Pick Time or CheckSum.'), findsOneWidget);
-    expect(find.textContaining('Command not sent'), findsNothing);
+    expect(find.text('Could not send to the robot. Try again.'), findsNothing);
   });
 
   testWidgets('a stop-only step goes to the BLE write', (tester) async {
@@ -102,7 +102,10 @@ void main() {
 
     expect(find.textContaining('Must be more than 0'), findsNothing);
     // The test link has no characteristic, so the write itself fails.
-    expect(find.textContaining('Command not sent'), findsOneWidget);
+    expect(
+      find.text('Could not send to the robot. Try again.'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('steps that need more than one write are not sent', (
@@ -113,10 +116,12 @@ void main() {
     await tapSendAll(tester);
 
     expect(
-      find.textContaining('Too long to send at once: this phone fits'),
+      find.textContaining(
+        'Too many steps to send at once. This phone can send',
+      ),
       findsOneWidget,
     );
-    expect(find.textContaining('Command not sent'), findsNothing);
+    expect(find.text('Could not send to the robot. Try again.'), findsNothing);
   });
 
   testWidgets('valid steps that fit go to the BLE write', (tester) async {
@@ -125,7 +130,10 @@ void main() {
 
     // The test link has no characteristic, so the write itself fails:
     // the checks let the command through.
-    expect(find.textContaining('Command not sent'), findsOneWidget);
+    expect(
+      find.text('Could not send to the robot. Try again.'),
+      findsOneWidget,
+    );
   });
 
   group('send buttons (C-5)', () {
@@ -162,7 +170,10 @@ void main() {
       );
       await tapButton(tester, 'Send all');
       await tester.pump(const Duration(milliseconds: 300));
-      expect(find.text('BLE not connected'), findsOneWidget);
+      expect(
+        find.text('Connect your robot first. Tap Bluetooth at the top.'),
+        findsOneWidget,
+      );
 
       BleManager.instance.debugPresentConnectionForTesting(
         status: BleConnectionStatus.connected,
@@ -172,10 +183,7 @@ void main() {
       );
       await tapButton(tester, 'Send all');
       await tester.pump(const Duration(milliseconds: 300));
-      expect(
-        find.text('Please wait 3 seconds before sending again'),
-        findsNothing,
-      );
+      expect(find.text('Wait 3 seconds, then send again.'), findsNothing);
       expect(writes, hasLength(1));
 
       // That write failed too, so a third press is not held back either.
@@ -264,7 +272,7 @@ void main() {
       expect(sent, [startsWith('SEQ='), 'RESET=1']);
     });
 
-    testWidgets('a bad KP is named, not "Send All first"', (tester) async {
+    testWidgets('a bad KP is named, not "Tap Send all first"', (tester) async {
       await openWithSteps(tester, [step()..['collapsed'] = false], send: send);
       await press(tester, 'Send all');
       await setKp(tester, '2000000');

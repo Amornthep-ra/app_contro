@@ -126,7 +126,7 @@ class _LineSonicSensorPageState extends State<LineSonicSensorPage> {
     if (now.difference(_lastWarn) <= const Duration(seconds: 2)) return;
     _lastWarn = now;
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('BLE is busy in control mode')),
+      cleanSnackBar('Bluetooth is busy. Go back, then open this page again.'),
     );
   }
 
@@ -161,7 +161,7 @@ class _LineSonicSensorPageState extends State<LineSonicSensorPage> {
     _lastWarn = now;
     final messenger = ScaffoldMessenger.of(context);
     if (always) messenger.clearSnackBars();
-    messenger.showSnackBar(SnackBar(content: Text(message)));
+    messenger.showSnackBar(cleanSnackBar(message));
   }
 
   void _autoTick() {
@@ -177,9 +177,9 @@ class _LineSonicSensorPageState extends State<LineSonicSensorPage> {
       if (!mounted) return;
       if (now.difference(_lastWarn) > const Duration(seconds: 2)) {
         _lastWarn = now;
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('BLE not connected')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          cleanSnackBar('Connect your robot first. Tap Bluetooth at the top.'),
+        );
       }
       return;
     }
@@ -208,11 +208,11 @@ class _LineSonicSensorPageState extends State<LineSonicSensorPage> {
       if (fromAuto && _auto && ++_autoFailures >= _maxAutoFailures) {
         _setAuto(false);
         _warn(
-          'Auto stopped: the board is not receiving commands',
+          'Auto stopped. The robot is not getting the reads.',
           always: true,
         );
       } else {
-        _warn('Command not sent: ${result.name}');
+        _warn('Could not send to the robot. Try again.');
       }
       return;
     }
@@ -228,9 +228,9 @@ class _LineSonicSensorPageState extends State<LineSonicSensorPage> {
       if (!mounted) return;
       if (now.difference(_lastWarn) > const Duration(seconds: 2)) {
         _lastWarn = now;
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('BLE not connected')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          cleanSnackBar('Connect your robot first. Tap Bluetooth at the top.'),
+        );
       }
       return;
     }

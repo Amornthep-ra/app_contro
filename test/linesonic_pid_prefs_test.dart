@@ -55,7 +55,7 @@ void main() {
 
     expect(stepCards(), findsOneWidget);
     expect(
-      find.text('Saved PID steps could not be read. A copy was kept.'),
+      find.text('Your saved steps could not be opened. A copy was kept.'),
       findsOneWidget,
     );
     final prefs = await SharedPreferences.getInstance();
@@ -71,7 +71,7 @@ void main() {
     expect(stepCards(), findsOneWidget);
     expect(
       find.text(
-        'Saved PID steps could not be read. Changes here will not be saved.',
+        'Your saved steps could not be opened. Changes here will not be saved.',
       ),
       findsOneWidget,
     );
@@ -90,7 +90,7 @@ void main() {
     });
 
     expect(stepCards(), findsNWidgets(2));
-    expect(find.textContaining('could not be read'), findsNothing);
+    expect(find.textContaining('could not be opened'), findsNothing);
   });
 
   testWidgets('a broken item is skipped, the others load', (tester) async {
@@ -99,7 +99,7 @@ void main() {
     });
 
     expect(stepCards(), findsNWidgets(2));
-    expect(find.textContaining('could not be read'), findsNothing);
+    expect(find.textContaining('could not be opened'), findsNothing);
   });
 
   testWidgets('unreadable presets do not stop the steps loading', (
@@ -112,7 +112,7 @@ void main() {
 
     expect(stepCards(), findsNWidgets(3));
     expect(
-      find.text('Saved PID presets could not be read. A copy was kept.'),
+      find.text('Your saved presets could not be opened. A copy was kept.'),
       findsOneWidget,
     );
     final prefs = await SharedPreferences.getInstance();
@@ -133,7 +133,7 @@ void main() {
     });
 
     expect(stepCards(), findsNWidgets(2));
-    expect(find.textContaining('could not be read'), findsNothing);
+    expect(find.textContaining('could not be opened'), findsNothing);
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getString('${stepsKey}_unreadable'), isNull);
     expect(prefs.getString('${presetsKey}_unreadable'), isNull);

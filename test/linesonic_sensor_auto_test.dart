@@ -68,7 +68,7 @@ void main() {
     expect(writes, hasLength(3));
     expect(find.text('Auto: off'), findsOneWidget);
     expect(
-      find.text('Auto stopped: the board is not receiving commands'),
+      find.text('Auto stopped. The robot is not getting the reads.'),
       findsOneWidget,
     );
     // Only that message is on screen, not one per failed read.
