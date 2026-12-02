@@ -34,9 +34,7 @@ flutter:
   assets:
     - assets/Back.png
     - assets/Settings.png
-    - assets/icons/
     - assets/icons/AppBar/
-    - assets/icons/settings/
     - assets/icons/HomeUnified/
   fonts:
     - family: Roboto
