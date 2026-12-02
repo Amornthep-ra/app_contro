@@ -47,7 +47,7 @@ void main() {
   }
 
   Future<void> turnAutoOn(WidgetTester tester) async {
-    await tester.tap(find.text('Auto Off'));
+    await tester.tap(find.text('Auto: off'));
     await tester.pump();
   }
 
@@ -66,7 +66,7 @@ void main() {
     }
 
     expect(writes, hasLength(3));
-    expect(find.text('Auto Off'), findsOneWidget);
+    expect(find.text('Auto: off'), findsOneWidget);
     expect(
       find.text('Auto stopped: the board is not receiving commands'),
       findsOneWidget,
@@ -91,7 +91,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
     }
     expect(writes, hasLength(1));
-    expect(find.text('Auto On'), findsOneWidget);
+    expect(find.text('Auto: on'), findsOneWidget);
 
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
@@ -108,7 +108,7 @@ void main() {
     final (writes, restore) = captureWrites();
     await openSensorPage(tester);
     await turnAutoOn(tester);
-    await tester.tap(find.text('Auto On'));
+    await tester.tap(find.text('Auto: on'));
     await tester.pump();
 
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
@@ -120,7 +120,7 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
 
     expect(writes, isEmpty);
-    expect(find.text('Auto Off'), findsOneWidget);
+    expect(find.text('Auto: off'), findsOneWidget);
     restore();
     await closePage(tester);
   });

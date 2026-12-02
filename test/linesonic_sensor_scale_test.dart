@@ -55,6 +55,11 @@ void main() {
     await tester.pump();
   }
 
+  /// A sensor tile, by what a screen reader says for it.
+  Finder sensorTile(String label) => find.byWidgetPredicate(
+    (w) => w is Semantics && w.properties.label == label,
+  );
+
   Future<void> receive(WidgetTester tester, String line) async {
     notifications.add('$line\n'.codeUnits);
     await tester.pump();
@@ -65,11 +70,11 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
   }
 
-  testWidgets('Read Now sends SENS=1 and does not read TX after it', (
+  testWidgets('Read now sends SENS=1 and does not read TX after it', (
     tester,
   ) async {
     await openPage(tester);
-    await tester.tap(find.text('Read Now'));
+    await tester.tap(find.text('Read now'));
     await tester.pump(const Duration(seconds: 1));
 
     expect(sent, ['SENS=1']);
@@ -81,9 +86,11 @@ void main() {
     await openPage(tester);
     await receive(tester, 'SENS=1023,2048,512');
 
-    expect(find.text('Sensor Values (raw ADC)'), findsOneWidget);
-    expect(find.text('S2: 2048'), findsOneWidget);
-    expect(find.textContaining('SUM:'), findsNothing);
+    expect(find.text('RAW NUMBERS'), findsOneWidget);
+    expect(sensorTile('S2: 2048'), findsOneWidget);
+    expect(find.textContaining(RegExp(r'^SUM \d')), findsNothing);
+    // Raw numbers have no 0-100 level bar.
+    expect(find.byType(LinearProgressIndicator), findsNothing);
     await closePage(tester);
   });
 
@@ -93,19 +100,22 @@ void main() {
     await openPage(tester);
     await receive(tester, 'SENS=40,60,SUM=100');
 
-    expect(find.text('Sensor Values (0-100)'), findsOneWidget);
-    expect(find.text('SUM: 100'), findsOneWidget);
+    expect(find.text('LIGHT (0–100)'), findsOneWidget);
+    expect(find.text('SUM 100'), findsOneWidget);
+    expect(find.byType(LinearProgressIndicator), findsNWidgets(2));
     await closePage(tester);
   });
 
-  testWidgets('Read (force) that finds ACK keeps the values', (tester) async {
+  testWidgets('Read last reply that finds ACK keeps the values', (
+    tester,
+  ) async {
     await openPage(tester);
     await receive(tester, 'SENS=40,60,SUM=100');
-    await tester.tap(find.text('Read (force)'));
+    await tester.tap(find.text('Read last reply'));
     await tester.pump();
 
     expect(txReads, 1);
-    expect(find.text('S1: 40'), findsOneWidget);
+    expect(sensorTile('S1: 40'), findsOneWidget);
     expect(
       find.textContaining('READ: ACK (the reply to a command, not a reading)'),
       findsOneWidget,

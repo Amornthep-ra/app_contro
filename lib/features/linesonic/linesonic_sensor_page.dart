@@ -1,11 +1,12 @@
 // lib/features/linesonic/linesonic_sensor_page.dart
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import '../../core/ble/ble_manager.dart';
 import '../../core/ble/ble_protocol_line_assembler.dart';
-import '../../core/widgets/connection_status_badge.dart';
-import '../../core/widgets/portrait_background.dart';
+import '../../core/ui/clean_palette.dart';
+import '../../core/ui/clean_tokens.dart';
+import '../../core/widgets/clean_widgets.dart';
+import 'linesonic_chrome.dart';
 import 'linesonic_protocol.dart';
 
 class LineSonicSensorPage extends StatefulWidget {
@@ -35,7 +36,11 @@ class _LineSonicSensorPageState extends State<LineSonicSensorPage> {
   /// The values on screen are raw ADC (no SUM came with them).
   bool _rawAdc = true;
   final _rxLines = BleProtocolLineAssembler();
+
+  /// Auto's timer, in ms (0.1 / 0.2 / 0.5 / 1 s).
+  static const _intervals = [100, 200, 500, 1000];
   int _intervalMs = 200;
+  bool _scrolled = false;
   bool _auto = false;
   Timer? _autoTimer;
   StreamSubscription<List<int>>? _dataSub;
@@ -295,313 +300,222 @@ class _LineSonicSensorPageState extends State<LineSonicSensorPage> {
     });
   }
 
-  Widget _buildPlainBackButton() {
-    return SizedBox(
-      width: 44,
-      height: 44,
-      child: IconButton(
-        tooltip: 'Back',
-        icon: const Icon(Icons.chevron_left_rounded, size: 30),
-        onPressed: () {
-          HapticFeedback.selectionClick();
-          Navigator.maybePop(context);
-        },
-        padding: EdgeInsets.zero,
-        splashRadius: 22,
+  Widget _buildEmptyCard(String text) {
+    return CleanCard(
+      padding: const EdgeInsets.all(CleanSpace.lg),
+      child: SizedBox(
+        width: double.infinity,
+        child: Text(text, style: CleanText.body),
       ),
     );
   }
 
-  Widget _buildEmptyPanel({
-    required ThemeData theme,
-    required IconData icon,
-    required String title,
-    required String hint,
-  }) {
-    final scheme = theme.colorScheme;
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerHighest.withAlpha(82),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: scheme.outlineVariant.withAlpha(150)),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: 34,
-            height: 34,
-            decoration: BoxDecoration(
-              color: scheme.primaryContainer.withAlpha(170),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Icon(icon, size: 18, color: scheme.onPrimaryContainer),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    color: scheme.onSurface,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  hint,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildValues(ThemeData theme) {
+  Widget _buildValues() {
     if (_values.isEmpty) {
-      return _buildEmptyPanel(
-        theme: theme,
-        icon: Icons.sensors_rounded,
-        title: 'No data yet',
-        hint: 'Tap Read Now to fetch sensor values',
+      return _buildEmptyCard('No reading yet. Tap Read now.');
+    }
+    return Wrap(
+      spacing: CleanSpace.sm,
+      runSpacing: CleanSpace.sm,
+      children: [
+        for (var i = 0; i < _values.length; i++)
+          _SensorTile(
+            index: i + 1,
+            value: _values[i],
+            // Raw ADC numbers have no 0-100 level to draw.
+            showLevel: !_rawAdc,
+          ),
+      ],
+    );
+  }
+
+  Widget _buildLog() {
+    if (_logs.isEmpty) {
+      return _buildEmptyCard(
+        'Nothing here yet. Messages to and from the robot show here.',
       );
     }
-
-    return Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      children: List.generate(
-        _values.length,
-        (i) => Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-          decoration: BoxDecoration(
-            color: theme.colorScheme.surfaceContainerHighest.withAlpha(160),
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: theme.colorScheme.outlineVariant),
-          ),
-          child: Text(
-            'S${i + 1}: ${_values[i]}',
-            style: theme.textTheme.labelLarge,
+    return CleanCard(
+      padding: const EdgeInsets.all(CleanSpace.md),
+      child: SizedBox(
+        width: double.infinity,
+        child: Text(
+          _logs.join('\n'),
+          style: const TextStyle(
+            fontSize: 12.5,
+            height: 1.4,
+            color: CleanPalette.inkSoft,
+            fontFeatures: CleanText.tabular,
           ),
         ),
-      ),
-    );
-  }
-
-  Widget _buildLog(ThemeData theme) {
-    if (_logs.isEmpty) {
-      return _buildEmptyPanel(
-        theme: theme,
-        icon: Icons.receipt_long_rounded,
-        title: 'No logs yet',
-        hint: 'TX/RX logs appear after reading values',
-      );
-    }
-
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHighest.withAlpha(120),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: theme.colorScheme.outlineVariant),
-      ),
-      child: Text(
-        _logs.join('\n'),
-        style: theme.textTheme.bodySmall?.copyWith(fontFamily: 'monospace'),
       ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
+    final sum = _sum;
     return Scaffold(
-      extendBodyBehindAppBar: true,
-      appBar: AppBar(
-        automaticallyImplyLeading: false,
-        toolbarHeight: 44,
-        elevation: 0,
-        backgroundColor: Colors.transparent,
-        surfaceTintColor: Colors.transparent,
-        shadowColor: Colors.transparent,
-        foregroundColor: scheme.onSurface,
-        leading: Navigator.of(context).canPop()
-            ? _buildPlainBackButton()
-            : null,
-        centerTitle: true,
-        title: Text(
-          'Read Sensor',
-          style: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 0,
-            color: scheme.onSurface,
-          ),
-        ),
-        actions: [
-          const Padding(
-            padding: EdgeInsets.only(right: 8),
-            child: ConnectionStatusBadge(),
-          ),
-        ],
+      backgroundColor: CleanPalette.canvas,
+      appBar: lineSonicAppBar(
+        context: context,
+        title: 'Read Sensor',
+        scrolled: _scrolled,
       ),
-      body: PortraitBackground(
-        child: ListView(
-          padding: EdgeInsets.fromLTRB(
-            16,
-            MediaQuery.paddingOf(context).top + 44 + 16,
-            16,
-            24,
-          ),
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: ElevatedButton.icon(
-                    onPressed: _sendRead,
-                    icon: const Icon(Icons.download_rounded),
-                    label: const Text('Read Now'),
-                    style: ElevatedButton.styleFrom(
-                      minimumSize: const Size(0, 48),
-                      elevation: 1,
-                      textStyle: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 0,
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                FilledButton.tonalIcon(
-                  onPressed: () => _setAuto(!_auto),
-                  icon: Icon(
-                    _auto ? Icons.pause_rounded : Icons.play_arrow_rounded,
-                  ),
-                  label: Text(_auto ? 'Auto On' : 'Auto Off'),
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size(118, 44),
-                    textStyle: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 0,
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: OutlinedButton.icon(
-                onPressed: _forceReadTx,
-                icon: const Icon(Icons.read_more_rounded, size: 18),
-                label: const Text('Read (force)'),
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size(0, 38),
-                  padding: const EdgeInsets.symmetric(horizontal: 14),
-                  foregroundColor: scheme.onSurfaceVariant,
-                  side: BorderSide(color: scheme.outlineVariant),
-                  textStyle: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: 0,
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 12),
-            DropdownButtonFormField<int>(
-              initialValue: _intervalMs,
-              decoration: const InputDecoration(
-                label: Text('Auto Interval (ms)'),
-                border: OutlineInputBorder(),
-              ),
-              items: const [
-                DropdownMenuItem(value: 100, child: Text('100')),
-                DropdownMenuItem(value: 200, child: Text('200')),
-                DropdownMenuItem(value: 500, child: Text('500')),
-                DropdownMenuItem(value: 1000, child: Text('1000')),
-              ],
-              onChanged: (val) {
-                if (val == null) return;
-                setState(() => _intervalMs = val);
-                if (_auto) _setAuto(true);
-              },
-            ),
-            const SizedBox(height: 16),
-            Text(
-              _rawAdc ? 'Sensor Values (raw ADC)' : 'Sensor Values (0-100)',
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              _rawAdc
-                  ? 'Read Now shows raw ADC. CheckSum targets and the SUM '
-                        'threshold use the sum of 0-100 light values, not '
-                        'these numbers.'
-                  : 'Light values as CheckSum and the SUM threshold use '
-                        'them.',
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-            const SizedBox(height: 8),
-            _buildValues(theme),
-            const SizedBox(height: 12),
-            if (_sum != null)
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 10,
-                ),
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.surfaceContainerHighest.withAlpha(
-                    140,
-                  ),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: theme.colorScheme.outlineVariant),
-                ),
-                child: Row(
+      body: SafeArea(
+        top: false,
+        child: LineSonicBody(
+          onScrolled: (value) {
+            if (value != _scrolled) setState(() => _scrolled = value);
+          },
+          child: ListView(
+            padding: lineSonicGutter(context),
+            children: [
+              CleanCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const Icon(Icons.functions, size: 18),
-                    const SizedBox(width: 8),
-                    Text('SUM: $_sum', style: theme.textTheme.labelLarge),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: CleanPrimaryButton(
+                            label: 'Read now',
+                            icon: Icons.download_rounded,
+                            height: CleanSpace.minTap,
+                            onPressed: _sendRead,
+                          ),
+                        ),
+                        const SizedBox(width: CleanSpace.gap),
+                        Expanded(
+                          child: CleanSecondaryButton(
+                            label: _auto ? 'Auto: on' : 'Auto: off',
+                            icon: _auto
+                                ? Icons.pause_rounded
+                                : Icons.play_arrow_rounded,
+                            tone: _auto
+                                ? CleanPalette.success
+                                : CleanPalette.ink,
+                            height: CleanSpace.minTap,
+                            onPressed: () => _setAuto(!_auto),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: CleanSpace.md),
+                    const LineSonicFieldLabel('Auto reads every'),
+                    LineSonicSegments<int>(
+                      label: 'Auto reads every',
+                      values: _intervals,
+                      labels: const ['0.1 s', '0.2 s', '0.5 s', '1 s'],
+                      selected: _intervalMs,
+                      onSelected: (value) {
+                        if (value == _intervalMs) return;
+                        setState(() => _intervalMs = value);
+                        if (_auto) _setAuto(true);
+                      },
+                    ),
                   ],
                 ),
               ),
-            const SizedBox(height: 20),
-            Text(
-              'Log',
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w700,
+              const SizedBox(height: CleanSpace.section),
+              CleanSectionLabel(
+                _rawAdc ? 'RAW NUMBERS' : 'LIGHT (0–100)',
+                trailing: sum == null
+                    ? null
+                    : Text(
+                        'SUM $sum',
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w800,
+                          color: CleanPalette.ink,
+                          fontFeatures: CleanText.tabular,
+                        ),
+                      ),
               ),
-            ),
-            const SizedBox(height: 8),
-            _buildLog(theme),
-          ],
+              _buildValues(),
+              const SizedBox(height: CleanSpace.sm),
+              Text(
+                _rawAdc
+                    ? 'Raw numbers from the sensors. CheckSum and the SUM '
+                          'limit use light from 0 to 100 instead.'
+                    : 'CheckSum and the SUM limit use these numbers.',
+                style: CleanText.bodySmall,
+              ),
+              const SizedBox(height: CleanSpace.section),
+              CleanSectionLabel(
+                'LOG',
+                trailing: CleanTextButton(
+                  label: 'Read last reply',
+                  onPressed: _forceReadTx,
+                ),
+              ),
+              _buildLog(),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// One sensor: its number, big, and on the 0-100 scale a level bar.
+class _SensorTile extends StatelessWidget {
+  const _SensorTile({
+    required this.index,
+    required this.value,
+    required this.showLevel,
+  });
+
+  final int index;
+  final int value;
+  final bool showLevel;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: 'S$index: $value',
+      excludeSemantics: true,
+      child: Container(
+        constraints: const BoxConstraints(minWidth: 72),
+        padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
+        decoration: BoxDecoration(
+          color: CleanPalette.surface,
+          borderRadius: BorderRadius.circular(CleanRadius.sm),
+          border: Border.all(color: CleanPalette.border),
+        ),
+        child: IntrinsicWidth(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'S$index',
+                style: CleanText.bodySmall.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              Text(
+                '$value',
+                style: const TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w800,
+                  color: CleanPalette.ink,
+                  fontFeatures: CleanText.tabular,
+                ),
+              ),
+              if (showLevel) ...[
+                const SizedBox(height: 6),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(3),
+                  child: LinearProgressIndicator(
+                    value: (value / 100).clamp(0.0, 1.0),
+                    minHeight: 6,
+                    backgroundColor: CleanPalette.well,
+                    color: CleanPalette.ink,
+                  ),
+                ),
+              ],
+            ],
+          ),
         ),
       ),
     );

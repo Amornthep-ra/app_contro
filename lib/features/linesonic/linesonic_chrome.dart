@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../core/ble/ble_presentation_state.dart';
+import '../../core/ui/clean_palette.dart';
 
 import '../../core/ui/clean_tokens.dart';
 import '../../core/widgets/clean_chrome.dart';
@@ -138,4 +139,99 @@ EdgeInsets lineSonicGutter(BuildContext context, {double top = 4}) {
     double.infinity,
   );
   return EdgeInsets.fromLTRB(side, top, side, CleanSpace.page);
+}
+
+/// A row of choices in a grey well, 48 px high (like Lo / Med / Hi): the
+/// chosen one is a dark pill. [selected] may be null (none chosen yet).
+class LineSonicSegments<T> extends StatelessWidget {
+  const LineSonicSegments({
+    super.key,
+    required this.label,
+    required this.values,
+    required this.labels,
+    required this.selected,
+    required this.onSelected,
+    this.selectedColor = CleanPalette.ink,
+  });
+
+  /// What the choice is about, for screen readers ("Line color").
+  final String label;
+  final List<T> values;
+  final List<String> labels;
+  final T? selected;
+  final ValueChanged<T>? onSelected;
+  final Color selectedColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      constraints: const BoxConstraints(minHeight: CleanSpace.minTap),
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: CleanPalette.well,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (var i = 0; i < values.length; i++)
+              Expanded(child: _segment(values[i], labels[i])),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _segment(T value, String text) {
+    final isSelected = value == selected;
+    final onTap = onSelected;
+    return Semantics(
+      button: true,
+      selected: isSelected,
+      label: '$label: $text',
+      excludeSemantics: true,
+      child: Material(
+        color: isSelected ? selectedColor : Colors.transparent,
+        borderRadius: BorderRadius.circular(11),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap == null ? null : () => onTap(value),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+            child: Center(
+              child: Text(
+                text,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                  color: isSelected ? Colors.white : CleanPalette.ink,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A small grey label above a field or a choice ("Line color").
+class LineSonicFieldLabel extends StatelessWidget {
+  const LineSonicFieldLabel(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: CleanSpace.xs),
+    child: Text(
+      text,
+      style: CleanText.bodySmall.copyWith(
+        color: CleanPalette.inkSoft,
+        fontWeight: FontWeight.w600,
+      ),
+    ),
+  );
 }
