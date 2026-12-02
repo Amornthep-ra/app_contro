@@ -4,7 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pb_controller/core/ui/clean_palette.dart';
 import 'package:pb_controller/core/widgets/clean_chrome.dart';
 import 'package:package_info_plus/package_info_plus.dart';
-import 'package:pb_controller/core/ui/lavender_glass.dart';
 import 'package:pb_controller/core/ble/ble_manager.dart';
 import 'package:pb_controller/core/ui/control_mode.dart';
 import 'package:pb_controller/core/ui/control_mode_preference.dart';
@@ -245,7 +244,7 @@ void main() {
     expect(
       find.byWidgetPredicate(
         (widget) =>
-            widget is ColoredBox && widget.color == LavenderPalette.canvas,
+            widget is ColoredBox && widget.color == CleanPalette.canvas,
       ),
       findsOneWidget,
     );

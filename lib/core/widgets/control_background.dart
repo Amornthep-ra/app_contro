@@ -1,7 +1,7 @@
 // lib/core/widgets/control_background.dart
 import 'package:flutter/material.dart';
 
-import '../ui/lavender_glass.dart';
+import '../ui/clean_palette.dart';
 
 /// The plain background of the landscape control pages.
 class ControlBackground extends StatelessWidget {
@@ -9,5 +9,5 @@ class ControlBackground extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) =>
-      const ColoredBox(color: LavenderPalette.canvas, child: SizedBox.expand());
+      const ColoredBox(color: CleanPalette.canvas, child: SizedBox.expand());
 }

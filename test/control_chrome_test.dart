@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pb_controller/core/ui/lavender_glass.dart';
+import 'package:pb_controller/core/ui/clean_palette.dart';
 import 'package:pb_controller/core/widgets/control_background.dart';
 import 'package:pb_controller/core/widgets/gamepad_edit_hint.dart';
 import 'package:pb_controller/features/gamepad/gamepad_page.dart';
@@ -165,7 +165,7 @@ void main() {
         matching: find.byType(ColoredBox),
       ),
     );
-    expect(background.color, LavenderPalette.canvas);
+    expect(background.color, CleanPalette.canvas);
     expect(
       find.descendant(
         of: find.byType(ControlBackground),
