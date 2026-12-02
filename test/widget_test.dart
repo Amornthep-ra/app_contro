@@ -9,12 +9,13 @@ import 'package:pb_controller/core/ble/ble_manager.dart';
 import 'package:pb_controller/core/ui/control_mode.dart';
 import 'package:pb_controller/core/ui/control_mode_preference.dart';
 import 'package:pb_controller/core/utils/orientation_utils.dart';
-import 'package:pb_controller/core/widgets/portrait_background.dart';
 import 'package:pb_controller/features/bluetooth/bluetooth_ble_page.dart';
 import 'package:pb_controller/features/home/home_page.dart';
 import 'package:pb_controller/features/gamepad/control_mode_settings_page.dart';
 import 'package:pb_controller/features/gamepad/gamepad_page.dart';
 import 'package:pb_controller/features/linesonic/linesonic_page.dart';
+import 'package:pb_controller/features/linesonic/linesonic_pid_page.dart';
+import 'package:pb_controller/features/linesonic/linesonic_sensor_page.dart';
 import 'package:pb_controller/features/joystick/joystick/presentation/joystick.dart';
 import 'package:pb_controller/core/widgets/gamepad_edit_shared.dart';
 import 'package:pb_controller/core/widgets/gamepad_appbar_controls.dart';
@@ -79,21 +80,24 @@ void main() {
     },
   );
 
-  testWidgets('Portrait background is the plain canvas colour', (
+  testWidgets('LineSonic pages sit on the plain canvas, no artwork', (
     WidgetTester tester,
   ) async {
-    await tester.pumpWidget(
-      const MaterialApp(home: PortraitBackground(child: SizedBox.expand())),
-    );
+    SharedPreferences.setMockInitialValues({});
+    for (final page in const <Widget>[
+      LineSonicPage(),
+      LineSonicPidPage(),
+      LineSonicSensorPage(),
+    ]) {
+      await tester.pumpWidget(MaterialApp(home: page));
+      await tester.pump(const Duration(milliseconds: 300));
 
-    final background = tester.widget<ColoredBox>(
-      find.descendant(
-        of: find.byType(PortraitBackground),
-        matching: find.byType(ColoredBox),
-      ),
-    );
-    expect(background.color, LavenderPalette.canvas);
-    expect(find.byType(Image), findsNothing);
+      final scaffold = tester.widget<Scaffold>(find.byType(Scaffold).first);
+      expect(scaffold.backgroundColor, CleanPalette.canvas);
+      expect(find.byType(Image), findsNothing, reason: '$page');
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 1));
+    }
   });
 
   testWidgets('Orientation utility restores portrait after Control landscape', (
