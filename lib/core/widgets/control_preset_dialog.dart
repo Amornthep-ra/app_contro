@@ -54,6 +54,7 @@ Future<void> showControlPresetDialog({
   required ControlPresetClear onClear,
   String title = ControlPresetText.title,
   String hint = ControlPresetText.hint,
+  Future<bool> Function(ControlPresetSlot slot)? confirmUse,
 }) {
   return showGeneralDialog<void>(
     context: context,
@@ -68,6 +69,7 @@ Future<void> showControlPresetDialog({
       child: _ControlPresetDialog(
         title: title,
         hint: hint,
+        confirmUse: confirmUse,
         slots: slots,
         onSave: onSave,
         onLoad: onLoad,
@@ -96,6 +98,7 @@ class _ControlPresetDialog extends StatefulWidget {
   const _ControlPresetDialog({
     required this.title,
     required this.hint,
+    required this.confirmUse,
     required this.slots,
     required this.onSave,
     required this.onLoad,
@@ -104,6 +107,9 @@ class _ControlPresetDialog extends StatefulWidget {
 
   final String title;
   final String hint;
+
+  /// Asked before Use; false keeps the dialog open and loads nothing.
+  final Future<bool> Function(ControlPresetSlot slot)? confirmUse;
   final List<ControlPresetSlot> slots;
   final ControlPresetSave onSave;
   final ControlPresetLoad onLoad;
@@ -209,6 +215,11 @@ class _ControlPresetDialogState extends State<_ControlPresetDialog> {
     // One action at a time in the whole dialog: two quick Use taps would
     // each pop, and the second would close the control page under it.
     if (_busy.isNotEmpty) return;
+    final confirmUse = widget.confirmUse;
+    if (action == _SlotAction.use && confirmUse != null) {
+      // Asked before Use spins; its barrier keeps other taps out.
+      if (!await confirmUse(slot) || !mounted) return;
+    }
     setState(() => _busy[slot.slot] = action);
     try {
       switch (action) {

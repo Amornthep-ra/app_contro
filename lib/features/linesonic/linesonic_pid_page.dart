@@ -219,6 +219,31 @@ class _LineSonicPidPageState extends State<LineSonicPidPage> {
 
   /// The preset last used or saved here; null when none.
   int? _presetInUse;
+
+  /// [_stepsContent] when [_presetInUse] was used or saved: a difference
+  /// means the steps were changed since.
+  String? _presetInUseSteps;
+
+  /// The steps differ from [_presetInUseSteps] (the Presets row says "with
+  /// changes").
+  bool _presetChanged = false;
+
+  /// Rebuilds the Presets row only when its words change (a typed digit
+  /// does not rebuild the page otherwise).
+  void _refreshPresetChanged() {
+    if (_presetInUse == null || !mounted) return;
+    final changed = _stepsContent() != _presetInUseSteps;
+    if (changed != _presetChanged) setState(() => _presetChanged = changed);
+  }
+
+  /// The steps' settings, without how their cards are shown (open or
+  /// closed), so folding a card is not a change.
+  String _stepsContent() => jsonEncode([
+    for (final step in _steps)
+      step.toJson()
+        ..remove('collapsed')
+        ..remove('showOptions'),
+  ]);
   bool _scrolled = false;
 
   DateTime _lastSend = DateTime.fromMillisecondsSinceEpoch(0);
@@ -338,6 +363,7 @@ class _LineSonicPidPageState extends State<LineSonicPidPage> {
   }
 
   void _scheduleAutoSave() {
+    _refreshPresetChanged();
     if (!_loaded || _savingDisabled) return;
     _stepsDirty = true;
     _autosaveTimer?.cancel();
@@ -744,6 +770,13 @@ class _LineSonicPidPageState extends State<LineSonicPidPage> {
         final index = slot.slot - 1;
         return await _savePreset(index) ? _slotOf(index) : null;
       },
+      confirmUse: (slot) => showCleanConfirmDialog(
+        context: context,
+        title: 'Use "${slot.name}"?',
+        message: 'Its steps take the place of the steps on screen.',
+        confirmLabel: 'Use',
+        icon: Icons.bookmarks_outlined,
+      ),
       onLoad: (slot) => _loadPreset(slot.slot - 1),
       onClear: (slot) async {
         final index = slot.slot - 1;
@@ -764,7 +797,10 @@ class _LineSonicPidPageState extends State<LineSonicPidPage> {
   /// Saves the steps on screen in preset [index] under a name the user
   /// types. False when nothing was saved.
   Future<bool> _savePreset(int index) async {
-    if (_savingDisabled) return false;
+    if (_savingDisabled) {
+      _showSnack('Saving is off. Your saved steps could not be opened.');
+      return false;
+    }
     final current = _presets[index];
     final name = await showLayoutNameDialog(
       context: context,
@@ -793,22 +829,18 @@ class _LineSonicPidPageState extends State<LineSonicPidPage> {
         steps: _steps.map((e) => e.toJson()).toList(),
       );
       _presetInUse = index;
+      _presetInUseSteps = _stepsContent();
+      _presetChanged = false;
     });
     await _savePresetsToPrefs();
     return true;
   }
 
+  /// Replaces the steps on screen with preset [index] (the Presets dialog
+  /// has asked first).
   Future<void> _loadPreset(int index) async {
     final preset = _presets[index];
-    if (preset.isEmpty) return;
-    final use = await showCleanConfirmDialog(
-      context: context,
-      title: 'Use "${preset.name}"?',
-      message: 'Its steps take the place of the steps on screen.',
-      confirmLabel: 'Use',
-      icon: Icons.bookmarks_outlined,
-    );
-    if (!use || !mounted) return;
+    if (preset.isEmpty || !mounted) return;
     // An Undo still on screen belongs to the steps being replaced: it
     // closes, and its step is let go.
     _messenger.hideCurrentSnackBar();
@@ -821,6 +853,8 @@ class _LineSonicPidPageState extends State<LineSonicPidPage> {
         _steps.add(_StepData.fromJson(_nextStepId++, item));
       }
       _presetInUse = index;
+      _presetInUseSteps = _stepsContent();
+      _presetChanged = false;
       _scheduleAutoSave();
     });
   }
@@ -943,7 +977,9 @@ class _LineSonicPidPageState extends State<LineSonicPidPage> {
                           title: 'Presets',
                           subtitle: inUse == null
                               ? 'Save your steps. Use them again later.'
-                              : 'Using "${_presets[inUse].name}"',
+                              : !_presetChanged
+                              ? 'Using "${_presets[inUse].name}"'
+                              : 'From "${_presets[inUse].name}", with changes',
                           enabled: _loaded,
                           onTap: _openPresets,
                         ),

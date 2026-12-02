@@ -178,21 +178,75 @@ void main() {
       await openPage(tester, steps: [step('1.5')], presets: [trackA]);
       await openPresets(tester);
       await tester.tap(find.text('Use'));
-      // Use spins in its row while the question is open.
-      await tester.pump(const Duration(milliseconds: 500));
+      // Asked before Use spins, so nothing turns behind the question.
+      await tester.pumpAndSettle();
 
       expect(find.text('Use "Track A"?'), findsOneWidget);
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
       expect(summaries(tester).single, startsWith('KP 1.5'));
+      // The Presets dialog stays open to pick another one.
+      expect(find.text('Track A'), findsOneWidget);
+      expect(find.text('Use'), findsOneWidget);
+    });
+
+    testWidgets('the preset label notices changed steps, not folding', (
+      tester,
+    ) async {
+      await openPage(tester, steps: [step('1.5')], presets: [trackA]);
+      await openPresets(tester);
+      await tester.tap(find.text('Use'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Use').last);
+      await tester.pumpAndSettle();
+      expect(find.text('Using "Track A"'), findsOneWidget);
+
+      // Opening the card is not a change.
+      await tester.tap(find.byTooltip('Show'));
+      await tester.pumpAndSettle();
+      expect(find.text('Using "Track A"'), findsOneWidget);
+
+      // KP is the step's first field.
+      final kp = find.byType(TextField).first;
+      expect(tester.widget<TextField>(kp).controller!.text, '9.5');
+      await tester.enterText(kp, '4');
+      await tester.pump();
+      expect(find.text('From "Track A", with changes'), findsOneWidget);
+
+      // Back to the preset's value: in use again.
+      await tester.enterText(kp, '9.5');
+      await tester.pump();
+      expect(find.text('Using "Track A"'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('Save here says why when saving is off', (tester) async {
+      // Not text: reading the saved steps throws, so saving is off.
+      SharedPreferences.setMockInitialValues({stepsKey: 42});
+      tester.view.physicalSize = const Size(700, 1200);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(const MaterialApp(home: LineSonicPidPage()));
+      await tester.pumpAndSettle();
+      await openPresets(tester);
+      await tester.tap(find.text('Save').first);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Name this preset'), findsNothing);
+      expect(
+        find.text('Saving is off. Your saved steps could not be opened.'),
+        findsOneWidget,
+      );
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString(presetsKey), isNull);
     });
 
     testWidgets('Use replaces the steps once confirmed', (tester) async {
       await openPage(tester, steps: [step('1.5')], presets: [trackA]);
       await openPresets(tester);
       await tester.tap(find.text('Use'));
-      // Use spins in its row while the question is open.
-      await tester.pump(const Duration(milliseconds: 500));
+      // Asked before Use spins, so nothing turns behind the question.
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Use').last);
       await tester.pumpAndSettle();
 
@@ -211,7 +265,7 @@ void main() {
       await deleteStep(tester, 1);
       await openPresets(tester);
       await tester.tap(find.text('Use'));
-      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Use').last);
       await tester.pumpAndSettle();
 
