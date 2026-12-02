@@ -100,6 +100,60 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('Back takes the Undo away with the page', (tester) async {
+      SharedPreferences.setMockInitialValues({
+        stepsKey: jsonEncode([step('1.5'), step('2.5')]),
+      });
+      tester.view.physicalSize = const Size(700, 1200);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: TextButton(
+                onPressed: () => Navigator.of(context).push<void>(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const LineSonicPidPage(),
+                  ),
+                ),
+                child: const Text('Open PID'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Open PID'));
+      await tester.pumpAndSettle();
+      await deleteStep(tester, 1);
+      expect(find.text('Undo'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      expect(find.text('Open PID'), findsOneWidget);
+      expect(find.text('Undo'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('Undo after Add step: step ids stay unique', (tester) async {
+      await openPage(tester, steps: [step('1.5'), step('2.5')]);
+      await deleteStep(tester, 2);
+      await tester.ensureVisible(find.text('Add step'));
+      await tester.pump();
+      await tester.tap(find.text('Add step'));
+      await tester.pump();
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+
+      final ids = find
+          .byWidgetPredicate((w) => w.key is ValueKey<int>)
+          .evaluate()
+          .map((e) => (e.widget.key! as ValueKey<int>).value)
+          .toList();
+      expect(ids, hasLength(3));
+      expect(ids.toSet(), hasLength(3));
+    });
+
     testWidgets('leaving while Undo shows is clean', (tester) async {
       await openPage(tester, steps: [step('1.5'), step('2.5')]);
       await deleteStep(tester, 1);
@@ -144,6 +198,26 @@ void main() {
 
       expect(summaries(tester).single, startsWith('KP 9.5'));
       expect(find.text('Using "Track A"'), findsOneWidget);
+    });
+
+    testWidgets('Use closes a pending Undo: the old step stays out', (
+      tester,
+    ) async {
+      await openPage(
+        tester,
+        steps: [step('1.5'), step('2.5')],
+        presets: [trackA],
+      );
+      await deleteStep(tester, 1);
+      await openPresets(tester);
+      await tester.tap(find.text('Use'));
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.tap(find.text('Use').last);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Undo'), findsNothing);
+      expect(summaries(tester).single, startsWith('KP 9.5'));
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('Save here over a preset asks; Cancel keeps it', (

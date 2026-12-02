@@ -201,6 +201,17 @@ class _LineSonicPidPageState extends State<LineSonicPidPage> {
   /// Deleted steps whose Undo is still on screen; disposed when it closes
   /// (or with the page).
   final Set<_StepData> _pendingDeleted = {};
+
+  /// Next step id. It only goes up, so a step put back by Undo never
+  /// shares its id with a step added meanwhile.
+  int _nextStepId = 1;
+
+  /// This page's own snack bars: they go with the page (an Undo left on
+  /// the LineSonic menu would do nothing).
+  final _messengerKey = GlobalKey<ScaffoldMessengerState>();
+
+  ScaffoldMessengerState get _messenger =>
+      _messengerKey.currentState ?? ScaffoldMessenger.of(context);
   final List<_PresetSlot> _presets = List.generate(
     _presetCount,
     (i) => _PresetSlot(name: 'Preset ${i + 1}', steps: []),
@@ -382,9 +393,8 @@ class _LineSonicPidPageState extends State<LineSonicPidPage> {
       s.dispose();
     }
     _steps.clear();
-    var nextId = 1;
     for (final item in _jsonSteps(data)) {
-      _steps.add(_StepData.fromJson(nextId++, item));
+      _steps.add(_StepData.fromJson(_nextStepId++, item));
     }
     return true;
   }
@@ -426,11 +436,8 @@ class _LineSonicPidPageState extends State<LineSonicPidPage> {
     bool continueAfter = false,
     bool stopBetween = false,
   }) {
-    final nextId = _steps.isEmpty
-        ? 1
-        : _steps.map((e) => e.id).reduce((a, b) => a > b ? a : b) + 1;
     return _StepData(
-      id: nextId,
+      id: _nextStepId++,
       mode: mode,
       kp: kp,
       kd: kd,
@@ -523,7 +530,7 @@ class _LineSonicPidPageState extends State<LineSonicPidPage> {
 
   void _showSnack(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
+    _messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(cleanSnackBar(message));
   }
@@ -693,7 +700,7 @@ class _LineSonicPidPageState extends State<LineSonicPidPage> {
     });
     _pendingDeleted.add(removed);
     var restored = false;
-    final messenger = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
+    final messenger = _messenger..hideCurrentSnackBar();
     messenger
         .showSnackBar(
           cleanSnackBar(
@@ -802,14 +809,16 @@ class _LineSonicPidPageState extends State<LineSonicPidPage> {
       icon: Icons.bookmarks_outlined,
     );
     if (!use || !mounted) return;
+    // An Undo still on screen belongs to the steps being replaced: it
+    // closes, and its step is let go.
+    _messenger.hideCurrentSnackBar();
     setState(() {
       for (final s in _steps) {
         s.dispose();
       }
       _steps.clear();
-      var nextId = 1;
       for (final item in preset.steps) {
-        _steps.add(_StepData.fromJson(nextId++, item));
+        _steps.add(_StepData.fromJson(_nextStepId++, item));
       }
       _presetInUse = index;
       _scheduleAutoSave();
@@ -905,96 +914,99 @@ class _LineSonicPidPageState extends State<LineSonicPidPage> {
       onPopInvokedWithResult: (didPop, result) {
         if (!didPop) unawaited(_exitPage());
       },
-      child: Scaffold(
-        backgroundColor: CleanPalette.canvas,
-        appBar: lineSonicAppBar(
-          context: context,
-          title: 'PID Tuning',
-          scrolled: _scrolled,
-        ),
-        bottomNavigationBar: _buildSendBar(context),
-        body: SafeArea(
-          top: false,
-          bottom: false,
-          child: LineSonicBody(
-            onScrolled: (value) {
-              if (value != _scrolled) setState(() => _scrolled = value);
-            },
-            child: CustomScrollView(
-              slivers: [
-                SliverPadding(
-                  padding: gutter.copyWith(bottom: 0),
-                  sliver: SliverList.list(
-                    children: [
-                      const CleanSectionLabel('PRESETS'),
-                      CleanNavRow(
-                        icon: Icons.bookmarks_outlined,
-                        title: 'Presets',
-                        subtitle: inUse == null
-                            ? 'Save your steps. Use them again later.'
-                            : 'Using "${_presets[inUse].name}"',
-                        enabled: _loaded,
-                        onTap: _openPresets,
-                      ),
-                      const SizedBox(height: CleanSpace.section),
-                      CleanSectionLabel(
-                        'STEPS',
-                        trailing: Text(
-                          '${_steps.length} of ${LineSonicProtocol.maxSteps}',
-                          style: CleanText.label,
+      child: ScaffoldMessenger(
+        key: _messengerKey,
+        child: Scaffold(
+          backgroundColor: CleanPalette.canvas,
+          appBar: lineSonicAppBar(
+            context: context,
+            title: 'PID Tuning',
+            scrolled: _scrolled,
+          ),
+          bottomNavigationBar: _buildSendBar(context),
+          body: SafeArea(
+            top: false,
+            bottom: false,
+            child: LineSonicBody(
+              onScrolled: (value) {
+                if (value != _scrolled) setState(() => _scrolled = value);
+              },
+              child: CustomScrollView(
+                slivers: [
+                  SliverPadding(
+                    padding: gutter.copyWith(bottom: 0),
+                    sliver: SliverList.list(
+                      children: [
+                        const CleanSectionLabel('PRESETS'),
+                        CleanNavRow(
+                          icon: Icons.bookmarks_outlined,
+                          title: 'Presets',
+                          subtitle: inUse == null
+                              ? 'Save your steps. Use them again later.'
+                              : 'Using "${_presets[inUse].name}"',
+                          enabled: _loaded,
+                          onTap: _openPresets,
                         ),
-                      ),
-                    ],
-                  ),
-                ),
-                SliverPadding(
-                  padding: EdgeInsets.symmetric(horizontal: gutter.left),
-                  sliver: SliverReorderableList(
-                    itemCount: _steps.length,
-                    onReorderItem: (oldIndex, newIndex) =>
-                        _moveStep(oldIndex, newIndex),
-                    itemBuilder: (context, index) => Padding(
-                      key: ValueKey(_steps[index].id),
-                      padding: const EdgeInsets.only(bottom: CleanSpace.gap),
-                      child: _buildStepCard(context, index),
+                        const SizedBox(height: CleanSpace.section),
+                        CleanSectionLabel(
+                          'STEPS',
+                          trailing: Text(
+                            '${_steps.length} of ${LineSonicProtocol.maxSteps}',
+                            style: CleanText.label,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                ),
-                SliverPadding(
-                  padding: gutter.copyWith(top: 0),
-                  sliver: SliverList.list(
-                    children: [
-                      CleanSecondaryButton(
-                        label: 'Add step',
-                        icon: Icons.add_rounded,
-                        onPressed: _loaded ? _addStep : null,
+                  SliverPadding(
+                    padding: EdgeInsets.symmetric(horizontal: gutter.left),
+                    sliver: SliverReorderableList(
+                      itemCount: _steps.length,
+                      onReorderItem: (oldIndex, newIndex) =>
+                          _moveStep(oldIndex, newIndex),
+                      itemBuilder: (context, index) => Padding(
+                        key: ValueKey(_steps[index].id),
+                        padding: const EdgeInsets.only(bottom: CleanSpace.gap),
+                        child: _buildStepCard(context, index),
                       ),
-                      const SizedBox(height: CleanSpace.section),
-                      const CleanSectionLabel('BOARD'),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: CleanSecondaryButton(
-                              label: 'SW1',
-                              icon: Icons.touch_app_outlined,
-                              onPressed: _sending ? null : _sendSW1,
-                            ),
-                          ),
-                          const SizedBox(width: CleanSpace.gap),
-                          Expanded(
-                            child: CleanSecondaryButton(
-                              label: 'Reset board',
-                              icon: Icons.restart_alt_rounded,
-                              tone: CleanPalette.danger,
-                              onPressed: _sending ? null : _sendReset,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
+                    ),
                   ),
-                ),
-              ],
+                  SliverPadding(
+                    padding: gutter.copyWith(top: 0),
+                    sliver: SliverList.list(
+                      children: [
+                        CleanSecondaryButton(
+                          label: 'Add step',
+                          icon: Icons.add_rounded,
+                          onPressed: _loaded ? _addStep : null,
+                        ),
+                        const SizedBox(height: CleanSpace.section),
+                        const CleanSectionLabel('BOARD'),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: CleanSecondaryButton(
+                                label: 'SW1',
+                                icon: Icons.touch_app_outlined,
+                                onPressed: _sending ? null : _sendSW1,
+                              ),
+                            ),
+                            const SizedBox(width: CleanSpace.gap),
+                            Expanded(
+                              child: CleanSecondaryButton(
+                                label: 'Reset board',
+                                icon: Icons.restart_alt_rounded,
+                                tone: CleanPalette.danger,
+                                onPressed: _sending ? null : _sendReset,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

@@ -277,7 +277,7 @@ void main() {
       await press(tester, 'Send all');
       await setKp(tester, '2000000');
       tester
-          .state<ScaffoldMessengerState>(find.byType(ScaffoldMessenger))
+          .state<ScaffoldMessengerState>(find.byType(ScaffoldMessenger).last)
           .removeCurrentSnackBar();
       final button = find.text('Send PD + speed');
       await tester.ensureVisible(button);

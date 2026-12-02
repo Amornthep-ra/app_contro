@@ -93,7 +93,7 @@ void main() {
     );
     // The last "Sent …" snack bar can sit over the Board buttons.
     tester
-        .state<ScaffoldMessengerState>(find.byType(ScaffoldMessenger))
+        .state<ScaffoldMessengerState>(find.byType(ScaffoldMessenger).last)
         .removeCurrentSnackBar();
     // Let the scroll come to rest; a tap on a moving list only stops it.
     await tester.pumpAndSettle();
