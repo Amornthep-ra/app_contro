@@ -509,9 +509,9 @@ void main() {
         await tester.tap(find.byTooltip('Buttons'));
         await tester.pumpAndSettle();
         expect(find.byType(GamepadControlsSheet), findsOneWidget);
-        // Exactly the deleted one is offered for adding back.
+        // Exactly the deleted one is "Hidden", offered for adding back.
         final hidden = find.ancestor(
-          of: find.byIcon(Icons.add_circle_outline_rounded),
+          of: find.text(GamepadControlsText.hidden),
           matching: find.byType(InkWell),
         );
         expect(hidden, findsOneWidget);
@@ -661,7 +661,7 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(
           find.ancestor(
-            of: find.byIcon(Icons.add_circle_outline_rounded),
+            of: find.text(GamepadControlsText.hidden),
             matching: find.byType(InkWell),
           ),
         );

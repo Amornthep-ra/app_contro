@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pb_controller/core/ui/pad_button_face.dart';
-import 'package:pb_controller/core/ui/lavender_glass.dart';
+import 'package:pb_controller/core/widgets/clean_widgets.dart';
 import 'package:pb_controller/core/widgets/gamepad_controls_sheet.dart';
 
 const _groups = [
@@ -9,16 +9,8 @@ const _groups = [
     title: 'Left pad',
     choices: [
       GamepadControlChoice(id: 'L:up', label: 'Up', glyph: PadGlyph.up),
-      GamepadControlChoice(
-        id: 'L:down',
-        label: 'Down',
-        glyph: PadGlyph.down,
-      ),
-      GamepadControlChoice(
-        id: 'L:left',
-        label: 'Left',
-        glyph: PadGlyph.left,
-      ),
+      GamepadControlChoice(id: 'L:down', label: 'Down', glyph: PadGlyph.down),
+      GamepadControlChoice(id: 'L:left', label: 'Left', glyph: PadGlyph.left),
       GamepadControlChoice(
         id: 'L:right',
         label: 'Right',
@@ -96,8 +88,9 @@ void main() {
   Finder tile(String label) =>
       find.ancestor(of: find.text(label), matching: find.byType(InkWell));
 
-  Finder iconIn(String label, IconData icon) =>
-      find.descendant(of: tile(label), matching: find.byIcon(icon));
+  /// The tile's "On pad" / "Hidden" pill.
+  Finder stateOf(String label, String state) =>
+      find.descendant(of: tile(label), matching: find.text(state));
 
   testWidgets('shows each control with its state; a tap applies at once', (
     tester,
@@ -106,18 +99,18 @@ void main() {
 
     expect(find.text('LEFT PAD'), findsOneWidget);
     expect(find.text('RIGHT PAD'), findsOneWidget);
-    expect(iconIn('Up', Icons.check_circle_rounded), findsOneWidget);
-    expect(iconIn('Left', Icons.add_circle_outline_rounded), findsOneWidget);
+    expect(stateOf('Up', GamepadControlsText.onPad), findsOneWidget);
+    expect(stateOf('Left', GamepadControlsText.hidden), findsOneWidget);
 
     await tester.tap(find.text('Left'));
     await tester.pump();
     expect(toggled, ['L:left']);
-    expect(iconIn('Left', Icons.check_circle_rounded), findsOneWidget);
+    expect(stateOf('Left', GamepadControlsText.onPad), findsOneWidget);
 
     await tester.tap(find.text('Up'));
     await tester.pump();
     expect(toggled, ['L:left', 'L:up']);
-    expect(iconIn('Up', Icons.add_circle_outline_rounded), findsOneWidget);
+    expect(stateOf('Up', GamepadControlsText.hidden), findsOneWidget);
     // Still open: several controls can be changed in one go.
     expect(find.byType(GamepadControlsSheet), findsOneWidget);
   });
@@ -144,7 +137,9 @@ void main() {
     await tester.ensureVisible(find.text('Circle'));
     await tester.pumpAndSettle();
 
-    final done = tester.getRect(find.widgetWithText(GlassActionButton, 'Done'));
+    final done = tester.getRect(
+      find.widgetWithText(CleanPrimaryButton, 'Done'),
+    );
     expect(done.top, greaterThanOrEqualTo(0));
     expect(done.bottom, lessThanOrEqualTo(360));
     await tester.tap(find.text('Done'));
@@ -177,4 +172,53 @@ void main() {
       }
     });
   }
+
+  for (final size in const [Size(640, 360), Size(411, 914)]) {
+    testWidgets('no overflow at text x2, '
+        '${size.width.toInt()}x${size.height.toInt()}', (tester) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(
+              context,
+            ).copyWith(textScaler: const TextScaler.linear(2)),
+            child: child!,
+          ),
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () => showGamepadControlsSheet(
+                  context: context,
+                  groups: _groups,
+                  isActive: active.contains,
+                  onToggle: (_) {},
+                ),
+                child: const Text('Open'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.byType(GamepadControlsSheet), findsOneWidget);
+    });
+  }
+
+  testWidgets('the hint shows on a tall screen, not on a short one', (
+    tester,
+  ) async {
+    await open(tester, const Size(411, 914));
+    expect(find.text(GamepadControlsText.hint), findsOneWidget);
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+
+    await open(tester, const Size(914, 411));
+    expect(find.text(GamepadControlsText.hint), findsNothing);
+    expect(find.text(GamepadControlsText.title), findsOneWidget);
+  });
 }

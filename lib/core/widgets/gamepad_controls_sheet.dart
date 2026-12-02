@@ -3,9 +3,10 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import '../ui/lavender_glass.dart';
+import '../ui/clean_palette.dart';
+import '../ui/clean_tokens.dart';
 import '../ui/pad_button_face.dart';
-import 'cat_glass_popup.dart';
+import 'clean_widgets.dart';
 
 /// One control the layout editor can show or hide on the pad.
 class GamepadControlChoice {
@@ -22,7 +23,7 @@ class GamepadControlChoice {
   /// The button's symbol, drawn as on the pad.
   final PadGlyph? glyph;
 
-  /// Used when there is no artwork (joysticks).
+  /// Used when there is no symbol (joysticks).
   final IconData? icon;
 }
 
@@ -34,8 +35,21 @@ class GamepadControlGroup {
   final List<GamepadControlChoice> choices;
 }
 
+/// Words of the Buttons sheet, shared with tests.
+abstract final class GamepadControlsText {
+  static const title = 'Buttons';
+  static const hint = 'Tap to show or hide one. Undo brings it back.';
+  static const done = 'Done';
+  static const onPad = 'On pad';
+  static const hidden = 'Hidden';
+}
+
+/// Below this screen height (a phone held sideways) the hint and the
+/// header icon are left out, so more of the list shows.
+const double _shortBelowHeight = 480;
+
 /// Opens the layout editor's "Buttons" sheet, shared by 4 BTN, 8 BTN and
-/// Joystick: tick a control to put it on the pad, untick to remove it.
+/// Joystick: tap a control to put it on the pad or take it off.
 ///
 /// Changes apply at once ([onToggle]); Undo in the editor brings them back.
 /// "Done" or a tap outside closes the sheet.
@@ -49,7 +63,7 @@ Future<void> showGamepadControlsSheet({
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
-    barrierColor: LavenderPalette.ink.withValues(alpha: 0.28),
+    barrierColor: CleanPalette.ink.withValues(alpha: 0.32),
     builder: (context) => GamepadControlsSheet(
       groups: groups,
       isActive: isActive,
@@ -77,7 +91,7 @@ class GamepadControlsSheet extends StatefulWidget {
 class _GamepadControlsSheetState extends State<GamepadControlsSheet> {
   void _toggle(String id) {
     widget.onToggle(id);
-    // The page owns the state; repaint the ticks from it.
+    // The page owns the state; repaint the tiles from it.
     setState(() {});
   }
 
@@ -85,6 +99,9 @@ class _GamepadControlsSheetState extends State<GamepadControlsSheet> {
   Widget build(BuildContext context) {
     final media = MediaQuery.of(context);
     final landscape = media.size.width > media.size.height;
+    final short = media.size.height < _shortBelowHeight;
+    // Large text: the icon gives its room to the words.
+    final showIcon = !short && media.textScaler.scale(1) <= 1.3;
     // Same rule as the BLE status sheet: header and Done stay put, only the
     // list scrolls, and the sheet never runs off a short landscape screen.
     final maxHeight = math.max(
@@ -97,42 +114,38 @@ class _GamepadControlsSheetState extends State<GamepadControlsSheet> {
 
     final header = Row(
       children: [
-        const Expanded(
+        if (showIcon) ...[
+          const CleanIconWell(icon: Icons.tune_rounded, size: 40),
+          const SizedBox(width: CleanSpace.md),
+        ],
+        Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(
-                'Buttons',
+              const Text(
+                GamepadControlsText.title,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontFamily: LavenderPalette.displayFont,
-                  fontSize: 18,
-                  height: 1.25,
-                  fontWeight: FontWeight.w700,
-                  color: LavenderPalette.ink,
-                ),
+                style: CleanText.title,
               ),
-              SizedBox(height: 2),
-              Text(
-                'Tap to show or hide a control. Undo brings it back.',
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: LavenderPalette.inkSoft,
-                  fontSize: 13,
-                  height: 1.3,
+              if (!short) ...[
+                const SizedBox(height: CleanSpace.xxs),
+                const Text(
+                  GamepadControlsText.hint,
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                  style: CleanText.bodySmall,
                 ),
-              ),
+              ],
             ],
           ),
         ),
-        const SizedBox(width: 12),
-        GlassActionButton(
-          label: 'Done',
+        const SizedBox(width: CleanSpace.md),
+        CleanPrimaryButton(
+          label: GamepadControlsText.done,
           icon: Icons.check_rounded,
-          height: 48,
+          height: CleanSpace.minTap,
           onPressed: () => Navigator.of(context).pop(),
         ),
       ],
@@ -142,7 +155,7 @@ class _GamepadControlsSheetState extends State<GamepadControlsSheet> {
       builder: (context, constraints) {
         // Two columns when there is room, so 8 controls fit without much
         // scrolling on a 360-411 px tall landscape phone.
-        const gap = 8.0;
+        const gap = CleanSpace.sm;
         final columns =
             constraints.maxWidth >=
                 440 * MediaQuery.textScalerOf(context).scale(1)
@@ -155,16 +168,8 @@ class _GamepadControlsSheetState extends State<GamepadControlsSheet> {
           children: [
             for (final group in widget.groups) ...[
               Padding(
-                padding: const EdgeInsets.fromLTRB(4, 10, 4, 8),
-                child: Text(
-                  group.title.toUpperCase(),
-                  style: const TextStyle(
-                    color: LavenderPalette.inkSoft,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0.8,
-                  ),
-                ),
+                padding: const EdgeInsets.only(top: CleanSpace.md),
+                child: CleanSectionLabel(group.title.toUpperCase()),
               ),
               Wrap(
                 spacing: gap,
@@ -182,6 +187,7 @@ class _GamepadControlsSheetState extends State<GamepadControlsSheet> {
                 ],
               ),
             ],
+            const SizedBox(height: CleanSpace.xs),
           ],
         );
       },
@@ -189,16 +195,25 @@ class _GamepadControlsSheetState extends State<GamepadControlsSheet> {
 
     return SafeArea(
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(CleanSpace.md),
         child: Center(
           heightFactor: 1,
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 640),
-            child: CatGlassModalSurface(
-              borderRadius: 24,
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-              child: Material(
-                type: MaterialType.transparency,
+            child: Material(
+              color: CleanPalette.surface,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(CleanRadius.xl),
+                side: const BorderSide(color: CleanPalette.border),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  CleanSpace.lg,
+                  CleanSpace.sm,
+                  CleanSpace.lg,
+                  CleanSpace.md,
+                ),
                 child: ConstrainedBox(
                   constraints: BoxConstraints(maxHeight: maxHeight),
                   child: Column(
@@ -209,18 +224,24 @@ class _GamepadControlsSheetState extends State<GamepadControlsSheet> {
                         child: Container(
                           width: 40,
                           height: 4,
-                          margin: const EdgeInsets.only(bottom: 8),
+                          margin: const EdgeInsets.only(bottom: CleanSpace.sm),
                           decoration: BoxDecoration(
-                            color: LavenderPalette.violet.withValues(
-                              alpha: 0.35,
-                            ),
+                            color: CleanPalette.border,
                             borderRadius: BorderRadius.circular(999),
                           ),
                         ),
                       ),
                       header,
+                      const SizedBox(height: CleanSpace.sm),
+                      const Divider(
+                        height: 1,
+                        thickness: 1,
+                        color: CleanPalette.border,
+                      ),
                       Flexible(
                         child: SingleChildScrollView(
+                          // Own ink layer, so tile highlights scroll and
+                          // clip with the list.
                           child: Material(
                             type: MaterialType.transparency,
                             child: body,
@@ -239,6 +260,8 @@ class _GamepadControlsSheetState extends State<GamepadControlsSheet> {
   }
 }
 
+/// A control in the sheet. On the pad: white with an ink border and an
+/// ink "On pad" pill. Hidden: grey, the symbol faded, a grey "Hidden" pill.
 class _ChoiceTile extends StatelessWidget {
   const _ChoiceTile({
     required this.choice,
@@ -252,19 +275,15 @@ class _ChoiceTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final radius = BorderRadius.circular(16);
     final glyph = choice.glyph;
     final leading = SizedBox.square(
       dimension: 36,
       child: glyph != null
-          ? PadButtonFace(glyph: glyph)
-          : DecoratedBox(
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: LavenderPalette.violet.withValues(alpha: 0.12),
-              ),
-              child: Icon(choice.icon, size: 22, color: LavenderPalette.violet),
-            ),
+          ? Opacity(
+              opacity: active ? 1 : 0.45,
+              child: PadButtonFace(glyph: glyph),
+            )
+          : CleanIconWell(icon: choice.icon!, size: 36),
     );
     return Semantics(
       button: true,
@@ -272,22 +291,19 @@ class _ChoiceTile extends StatelessWidget {
       label: active ? '${choice.label}, on the pad' : '${choice.label}, hidden',
       excludeSemantics: true,
       child: Material(
-        color: active
-            ? LavenderPalette.violet.withValues(alpha: 0.10)
-            : Colors.white.withValues(alpha: 0.55),
+        color: active ? CleanPalette.surface : CleanPalette.canvas,
         shape: RoundedRectangleBorder(
-          borderRadius: radius,
+          borderRadius: BorderRadius.circular(CleanRadius.md),
           side: BorderSide(
-            color: active
-                ? LavenderPalette.violet.withValues(alpha: 0.45)
-                : Colors.white.withValues(alpha: 0.9),
+            color: active ? CleanPalette.ink : CleanPalette.border,
+            width: active ? 1.5 : 1,
           ),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
-          splashColor: LavenderPalette.violet.withValues(alpha: 0.10),
-          highlightColor: LavenderPalette.violet.withValues(alpha: 0.05),
+          splashColor: CleanPalette.ink.withValues(alpha: .06),
+          highlightColor: CleanPalette.ink.withValues(alpha: .03),
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 56),
             child: Padding(
@@ -295,33 +311,49 @@ class _ChoiceTile extends StatelessWidget {
               child: Row(
                 children: [
                   leading,
-                  const SizedBox(width: 12),
+                  const SizedBox(width: CleanSpace.md),
                   Expanded(
                     child: Text(
                       choice.label,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: LavenderPalette.ink,
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
+                      style: CleanText.headline.copyWith(
+                        color: active ? CleanPalette.ink : CleanPalette.inkSoft,
                       ),
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  Icon(
-                    active
-                        ? Icons.check_circle_rounded
-                        : Icons.add_circle_outline_rounded,
-                    size: 24,
-                    color: active
-                        ? LavenderPalette.violet
-                        : LavenderPalette.inkMuted,
-                  ),
+                  const SizedBox(width: CleanSpace.sm),
+                  _StatePill(active: active),
                 ],
               ),
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _StatePill extends StatelessWidget {
+  const _StatePill({required this.active});
+
+  final bool active;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: ShapeDecoration(
+        color: active ? CleanPalette.ink : CleanPalette.well,
+        shape: const StadiumBorder(),
+      ),
+      child: Text(
+        active ? GamepadControlsText.onPad : GamepadControlsText.hidden,
+        maxLines: 1,
+        style: TextStyle(
+          fontSize: 12.5,
+          fontWeight: FontWeight.w700,
+          color: active ? Colors.white : CleanPalette.inkSoft,
         ),
       ),
     );
