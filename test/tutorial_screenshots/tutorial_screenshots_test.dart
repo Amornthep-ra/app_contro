@@ -157,10 +157,6 @@ Future<void> _loadFonts() async {
     'assets/fonts/Roboto/static/Roboto-Italic.ttf',
     'assets/fonts/Roboto/static/Roboto-BoldItalic.ttf',
   ]);
-  await load('Kanit', [
-    'assets/fonts/Kanit/Kanit-Regular.ttf',
-    'assets/fonts/Kanit/Kanit-Bold.ttf',
-  ]);
 
   final flutterRoot = Platform.environment['FLUTTER_ROOT'];
   if (flutterRoot != null) {
