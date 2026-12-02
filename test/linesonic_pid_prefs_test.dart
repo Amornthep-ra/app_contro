@@ -75,7 +75,9 @@ void main() {
       ),
       findsOneWidget,
     );
-    await tester.tap(find.text('Add Step'));
+    await tester.ensureVisible(find.text('Add step'));
+    await tester.pump();
+    await tester.tap(find.text('Add step'));
     await tester.pump(const Duration(seconds: 1));
     expect(stepCards(), findsNWidgets(2));
     final prefs = await SharedPreferences.getInstance();

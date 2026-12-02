@@ -64,7 +64,7 @@ void main() {
   }
 
   Future<void> tapSendAll(WidgetTester tester) async {
-    final send = find.text('Send All');
+    final send = find.text('Send all');
     await tester.ensureVisible(send);
     await tester.tap(send);
     await tester.pump();
@@ -160,7 +160,7 @@ void main() {
         status: BleConnectionStatus.disconnected,
         connected: false,
       );
-      await tapButton(tester, 'Send All');
+      await tapButton(tester, 'Send all');
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.text('BLE not connected'), findsOneWidget);
 
@@ -170,7 +170,7 @@ void main() {
         deviceName: 'LineSonic',
         mtu: 512,
       );
-      await tapButton(tester, 'Send All');
+      await tapButton(tester, 'Send all');
       await tester.pump(const Duration(milliseconds: 300));
       expect(
         find.text('Please wait 3 seconds before sending again'),
@@ -179,7 +179,7 @@ void main() {
       expect(writes, hasLength(1));
 
       // That write failed too, so a third press is not held back either.
-      await tapButton(tester, 'Send All');
+      await tapButton(tester, 'Send all');
       await tester.pump(const Duration(milliseconds: 300));
       expect(writes, hasLength(2));
       restore();
@@ -191,7 +191,7 @@ void main() {
       final (writes, restore) = captureWrites();
       await openWithSteps(tester, [step()]);
       await tapButton(tester, 'SW1');
-      await tapButton(tester, 'Reset Board');
+      await tapButton(tester, 'Reset board');
       // The second waits out the short gap between commands.
       await tester.pump(const Duration(milliseconds: 300));
       expect(writes, hasLength(2));
@@ -229,26 +229,26 @@ void main() {
 
     testWidgets('before any Send All nothing is sent', (tester) async {
       await openWithSteps(tester, [step()], send: send);
-      await press(tester, 'Send PD+Speed');
+      await press(tester, 'Send PD + speed');
 
       expect(sent, isEmpty);
     });
 
     testWidgets('after Send All, new KP goes as SEQPD=', (tester) async {
       await openWithSteps(tester, [step()..['collapsed'] = false], send: send);
-      await press(tester, 'Send All');
+      await press(tester, 'Send all');
       await setKp(tester, '2.5');
-      await press(tester, 'Send PD+Speed');
+      await press(tester, 'Send PD + speed');
 
       expect(sent, [startsWith('SEQ='), 'SEQPD=2.5,0.8,50']);
     });
 
     testWidgets('a step added since Send All stops it', (tester) async {
       await openWithSteps(tester, [step()], send: send);
-      await press(tester, 'Send All');
-      await tester.tap(find.text('Add Step'));
+      await press(tester, 'Send all');
+      await tester.tap(find.text('Add step'));
       await tester.pump();
-      await press(tester, 'Send PD+Speed');
+      await press(tester, 'Send PD + speed');
 
       expect(sent, hasLength(1));
     });
@@ -257,21 +257,21 @@ void main() {
       tester,
     ) async {
       await openWithSteps(tester, [step()], send: send);
-      await press(tester, 'Send All');
-      await press(tester, 'Reset Board');
-      await press(tester, 'Send PD+Speed');
+      await press(tester, 'Send all');
+      await press(tester, 'Reset board');
+      await press(tester, 'Send PD + speed');
 
       expect(sent, [startsWith('SEQ='), 'RESET=1']);
     });
 
     testWidgets('a bad KP is named, not "Send All first"', (tester) async {
       await openWithSteps(tester, [step()..['collapsed'] = false], send: send);
-      await press(tester, 'Send All');
+      await press(tester, 'Send all');
       await setKp(tester, '2000000');
       tester
           .state<ScaffoldMessengerState>(find.byType(ScaffoldMessenger))
           .removeCurrentSnackBar();
-      final button = find.text('Send PD+Speed');
+      final button = find.text('Send PD + speed');
       await tester.ensureVisible(button);
       await tester.tap(button);
       await tester.pump(const Duration(milliseconds: 500));
@@ -285,30 +285,29 @@ void main() {
     });
   });
 
-  group('Save Preset (C-6)', () {
+  group('Save preset (C-6)', () {
+    /// Presets, then Save on the first (empty) slot: the name dialog.
     Future<void> openSaveDialog(WidgetTester tester) async {
       await openWithSteps(tester, [step()]);
-      final save = find.byIcon(Icons.save_outlined);
-      await tester.ensureVisible(save);
-      await tester.tap(save);
+      await tester.tap(find.text('Presets').first);
       await tester.pumpAndSettle();
-      expect(find.text('Save Preset'), findsOneWidget);
+      await tester.tap(find.text('Save').first);
+      await tester.pumpAndSettle();
+      expect(find.text('Name this preset'), findsOneWidget);
     }
 
     testWidgets('Save closes cleanly and keeps the name', (tester) async {
       await openSaveDialog(tester);
-      await tester.enterText(
-        find.descendant(
-          of: find.byType(AlertDialog),
-          matching: find.byType(TextField),
-        ),
-        'Track A',
-      );
-      await tester.tap(find.text('Save'));
+      await tester.enterText(find.byType(TextField).last, 'Track A');
+      await tester.pump();
+      // The name dialog's Save is the one on top.
+      await tester.tap(find.text('Save').last);
       await tester.pumpAndSettle();
 
       expect(tester.takeException(), isNull);
-      expect(find.text('Save Preset'), findsNothing);
+      expect(find.text('Name this preset'), findsNothing);
+      // The slot shows the new name in the Presets dialog.
+      expect(find.text('Track A'), findsOneWidget);
       final prefs = await SharedPreferences.getInstance();
       expect(prefs.getString('linesonic_presets_v1'), contains('Track A'));
     });
@@ -319,7 +318,9 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(tester.takeException(), isNull);
-      expect(find.text('Save Preset'), findsNothing);
+      expect(find.text('Name this preset'), findsNothing);
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString('linesonic_presets_v1'), isNull);
     });
   });
 }

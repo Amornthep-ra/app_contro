@@ -18,11 +18,14 @@ const int layoutNameMaxLength = 24;
 
 /// Asks for the name of a saved layout. Returns the trimmed name, or null
 /// for Cancel or Back. [validator] gives the error text for a name, or
-/// null when it is fine; nothing red shows before the user types.
+/// null when it is fine; nothing red shows before the user types. [title]
+/// and [hint] default to the layout wording.
 Future<String?> showLayoutNameDialog({
   required BuildContext context,
   required String? Function(String value) validator,
   String? currentName,
+  String title = LayoutNameText.title,
+  String hint = LayoutNameText.hint,
 }) {
   return showGeneralDialog<String>(
     context: context,
@@ -32,7 +35,12 @@ Future<String?> showLayoutNameDialog({
     transitionDuration: const Duration(milliseconds: 180),
     pageBuilder: (_, __, ___) => Material(
       type: MaterialType.transparency,
-      child: _LayoutNameDialog(currentName: currentName, validator: validator),
+      child: _LayoutNameDialog(
+        currentName: currentName,
+        validator: validator,
+        title: title,
+        hint: hint,
+      ),
     ),
     transitionBuilder: (context, animation, _, child) {
       final curved = CurvedAnimation(
@@ -51,9 +59,16 @@ Future<String?> showLayoutNameDialog({
 }
 
 class _LayoutNameDialog extends StatefulWidget {
-  const _LayoutNameDialog({required this.currentName, required this.validator});
+  const _LayoutNameDialog({
+    required this.currentName,
+    required this.validator,
+    required this.title,
+    required this.hint,
+  });
 
   final String? currentName;
+  final String title;
+  final String hint;
   final String? Function(String value) validator;
 
   @override
@@ -138,7 +153,7 @@ class _LayoutNameDialogState extends State<_LayoutNameDialog> {
       cursorColor: CleanPalette.ink,
       decoration: InputDecoration(
         // One row has no title above the field, so the field says it.
-        hintText: compact ? LayoutNameText.title : LayoutNameText.hint,
+        hintText: compact ? widget.title : widget.hint,
         hintStyle: CleanText.headline.copyWith(
           color: CleanPalette.inkMuted,
           fontWeight: FontWeight.w400,
@@ -271,7 +286,7 @@ class _LayoutNameDialogState extends State<_LayoutNameDialog> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const Text(LayoutNameText.title, style: CleanText.title),
+                    Text(widget.title, style: CleanText.title),
                     const SizedBox(height: 14),
                     _buildField(compact: false),
                     const SizedBox(height: CleanSpace.md),

@@ -79,10 +79,27 @@ void main() {
   });
 
   Future<void> press(WidgetTester tester, Pattern label) async {
-    final button = find.textContaining(label).first;
-    await tester.ensureVisible(button);
-    await tester.tap(button);
+    final button = find.textContaining(label);
+    await tester.scrollUntilVisible(
+      button,
+      200,
+      // The page's list (each text field has a Scrollable of its own).
+      scrollable: find
+          .descendant(
+            of: find.byType(CustomScrollView),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    // The last "Sent …" snack bar can sit over the Board buttons.
+    tester
+        .state<ScaffoldMessengerState>(find.byType(ScaffoldMessenger))
+        .removeCurrentSnackBar();
+    // Let the scroll come to rest; a tap on a moving list only stops it.
+    await tester.pumpAndSettle();
+    await tester.tap(button.first);
     await tester.pump(const Duration(milliseconds: 300));
+    // Past the 3 s / 1 s cooldowns.
     await tester.pump(const Duration(seconds: 4));
   }
 

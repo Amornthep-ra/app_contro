@@ -7,9 +7,13 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/ble/ble_manager.dart';
-import '../../core/widgets/connection_status_badge.dart';
-import '../../core/widgets/gamepad_app_bar.dart';
-import '../../core/widgets/portrait_background.dart';
+import '../../core/ui/clean_palette.dart';
+import '../../core/ui/clean_tokens.dart';
+import '../../core/widgets/clean_widgets.dart';
+import '../../core/widgets/control_preset_dialog.dart';
+import '../../core/widgets/control_preset_slots.dart';
+import '../../core/widgets/layout_name_dialog.dart';
+import 'linesonic_chrome.dart';
 import 'linesonic_protocol.dart';
 
 enum _StepMode { time, checksum }
@@ -196,7 +200,10 @@ class _LineSonicPidPageState extends State<LineSonicPidPage> {
     _presetCount,
     (i) => _PresetSlot(name: 'Preset ${i + 1}', steps: []),
   );
-  int _selectedPreset = 0;
+
+  /// The preset last used or saved here; null when none.
+  int? _presetInUse;
+  bool _scrolled = false;
 
   DateTime _lastSend = DateTime.fromMillisecondsSinceEpoch(0);
   DateTime _lastSeqSend = DateTime.fromMillisecondsSinceEpoch(0);
@@ -690,32 +697,63 @@ class _LineSonicPidPageState extends State<LineSonicPidPage> {
     });
   }
 
-  Future<void> _savePresetDialog() async {
-    final name = await showDialog<String>(
+  ControlPresetSlot _slotOf(int index) => ControlPresetSlot(
+    slot: index + 1,
+    name: _presets[index].name,
+    hasData: !_presets[index].isEmpty,
+  );
+
+  /// The Presets dialog (the Saved layouts dialog with its own words):
+  /// Use / Save here / Delete for each of the [_presetCount] slots.
+  Future<void> _openPresets() async {
+    if (!_loaded) return;
+    HapticFeedback.selectionClick();
+    await showControlPresetDialog(
       context: context,
-      builder: (_) =>
-          _PresetNameDialog(initialName: _presets[_selectedPreset].name),
+      title: 'Presets',
+      hint: 'Save your steps. Use them again later.',
+      slots: [for (var i = 0; i < _presetCount; i++) _slotOf(i)],
+      onSave: (slot) async {
+        final index = slot.slot - 1;
+        return await _savePreset(index) ? _slotOf(index) : null;
+      },
+      onLoad: (slot) => _loadPreset(slot.slot - 1),
+      onClear: (slot) async {
+        final index = slot.slot - 1;
+        await _deletePreset(index);
+        return _slotOf(index);
+      },
     );
-    if (name == null || !mounted) return;
-    final fallbackName = 'Preset ${_selectedPreset + 1}';
-    final newName = name.isEmpty ? fallbackName : name;
-    setState(() {
-      _presets[_selectedPreset] = _PresetSlot(
-        name: newName,
-        steps: _steps.map((e) => e.toJson()).toList(),
-      );
-    });
-    await _savePresetsToPrefs();
   }
 
-  void _loadPreset(int index) {
+  /// Saves the steps on screen in preset [index] under a name the user
+  /// types. False when nothing was saved.
+  Future<bool> _savePreset(int index) async {
+    if (_savingDisabled) return false;
+    final current = _presets[index];
+    final name = await showLayoutNameDialog(
+      context: context,
+      title: 'Name this preset',
+      hint: 'For example: Track A',
+      currentName: current.isEmpty ? null : current.name,
+      validator: validateControlPresetName,
+    );
+    if (name == null || !mounted) return false;
+    final trimmed = name.trim();
+    setState(() {
+      _presets[index] = _PresetSlot(
+        name: trimmed.isEmpty ? 'Preset ${index + 1}' : trimmed,
+        steps: _steps.map((e) => e.toJson()).toList(),
+      );
+      _presetInUse = index;
+    });
+    await _savePresetsToPrefs();
+    return true;
+  }
+
+  Future<void> _loadPreset(int index) async {
     final preset = _presets[index];
-    if (preset.isEmpty) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('This preset is empty')));
-      return;
-    }
+    if (preset.isEmpty) return;
     setState(() {
       for (final s in _steps) {
         s.dispose();
@@ -725,6 +763,7 @@ class _LineSonicPidPageState extends State<LineSonicPidPage> {
       for (final item in preset.steps) {
         _steps.add(_StepData.fromJson(nextId++, item));
       }
+      _presetInUse = index;
       _scheduleAutoSave();
     });
   }
@@ -732,993 +771,602 @@ class _LineSonicPidPageState extends State<LineSonicPidPage> {
   Future<void> _deletePreset(int index) async {
     setState(() {
       _presets[index] = _PresetSlot(name: 'Preset ${index + 1}', steps: []);
+      if (_presetInUse == index) _presetInUse = null;
     });
     await _savePresetsToPrefs();
   }
 
-  Future<void> _openPresetPicker() async {
-    final selected = await showModalBottomSheet<int>(
-      context: context,
-      showDragHandle: true,
-      builder: (ctx) {
-        return SafeArea(
-          child: ListView.separated(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-            itemCount: _presetCount,
-            separatorBuilder: (_, __) => const Divider(height: 1),
-            itemBuilder: (_, i) {
-              final title = _presets[i].isEmpty
-                  ? '${_presets[i].name} (empty)'
-                  : _presets[i].name;
-              return ListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(title, overflow: TextOverflow.ellipsis),
-                leading: i == _selectedPreset
-                    ? const Icon(Icons.check_circle, size: 18)
-                    : const SizedBox(width: 18),
-                trailing: _presets[i].isEmpty
-                    ? null
-                    : TextButton(
-                        onPressed: () async {
-                          await _deletePreset(i);
-                          if (ctx.mounted) Navigator.pop(ctx, _selectedPreset);
-                        },
-                        child: const Text('Delete'),
-                      ),
-                onTap: () => Navigator.pop(ctx, i),
-              );
-            },
-          ),
-        );
-      },
-    );
-
-    if (selected == null || !mounted) return;
-    setState(() => _selectedPreset = selected);
+  void _addStep() {
+    setState(() {
+      _steps.add(_newStep());
+      _scheduleAutoSave();
+    });
   }
 
-  Widget _buildPlainBackButton() {
-    return SizedBox(
-      width: 44,
-      height: 44,
-      child: IconButton(
-        tooltip: 'Back',
-        icon: const Icon(Icons.chevron_left_rounded, size: 30),
-        onPressed: () {
-          HapticFeedback.selectionClick();
-          Navigator.maybePop(context);
-        },
-        padding: EdgeInsets.zero,
-        splashRadius: 22,
+  void _moveStep(int index, int to) {
+    setState(() {
+      final item = _steps.removeAt(index);
+      _steps.insert(to, item);
+      _scheduleAutoSave();
+    });
+  }
+
+  /// Send all and Send PD + speed, always on screen below the steps.
+  Widget _buildSendBar(BuildContext context) {
+    final media = MediaQuery.of(context);
+    // Large text on a phone: one button per row, so the words fit.
+    final stacked = media.textScaler.scale(1) > 1.3 && media.size.width < 600;
+    final canSend = _loaded && !_sending;
+    // On a phone the words need the room the icons would take.
+    final icons = media.size.width >= 600;
+    final pd = CleanSecondaryButton(
+      label: 'Send PD + speed',
+      icon: icons ? Icons.tune_rounded : null,
+      height: CleanSpace.minTap,
+      onPressed: canSend ? _sendSequencePd : null,
+    );
+    final all = CleanPrimaryButton(
+      label: 'Send all',
+      icon: icons ? Icons.send_rounded : null,
+      height: CleanSpace.minTap,
+      onPressed: canSend ? _sendSequence : null,
+    );
+    final gutter = lineSonicGutter(context);
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        color: CleanPalette.surface,
+        border: Border(top: BorderSide(color: CleanPalette.border)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(
+            gutter.left,
+            CleanSpace.sm,
+            gutter.right,
+            CleanSpace.sm,
+          ),
+          child: stacked
+              ? Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    all,
+                    const SizedBox(height: CleanSpace.sm),
+                    pd,
+                  ],
+                )
+              : Row(
+                  children: [
+                    Expanded(child: pd),
+                    const SizedBox(width: CleanSpace.gap),
+                    Expanded(child: all),
+                  ],
+                ),
+        ),
       ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final t = Theme.of(context).textTheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final media = MediaQuery.of(context);
-    final isCompact = media.size.width < 380;
-    final compactBleMetrics = media.textScaler.scale(1) > 1.3
-        ? GamepadAppBarMetrics.forWidth(media.size.width)
-        : null;
-    final sendBg = isDark ? const Color(0xFF38BDF8) : const Color(0xFF2563EB);
-    final sendFg = isDark ? const Color(0xFF0B1020) : Colors.white;
-    final sw1Fg = isDark ? const Color(0xFF5EEAD4) : const Color(0xFF0F766E);
-    final resetFg = isDark ? const Color(0xFFFCA5A5) : const Color(0xFFB91C1C);
-    final pdBg = isDark ? const Color(0xFF22C55E) : const Color(0xFF16A34A);
-    final pdFg = isDark ? const Color(0xFF0B1020) : Colors.white;
-
-    final scheme = Theme.of(context).colorScheme;
+    final gutter = lineSonicGutter(context);
+    final inUse = _presetInUse;
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, result) {
         if (!didPop) unawaited(_exitPage());
       },
       child: Scaffold(
-        extendBodyBehindAppBar: true,
-        appBar: AppBar(
-          automaticallyImplyLeading: false,
-          toolbarHeight: 44,
-          elevation: 0,
-          backgroundColor: Colors.transparent,
-          systemOverlayStyle: const SystemUiOverlayStyle(
-            statusBarColor: Colors.transparent,
-            statusBarIconBrightness: Brightness.dark,
-            statusBarBrightness: Brightness.light,
-          ),
-          surfaceTintColor: Colors.transparent,
-          shadowColor: Colors.transparent,
-          foregroundColor: scheme.onSurface,
-          leading: Navigator.of(context).canPop()
-              ? _buildPlainBackButton()
-              : null,
-          centerTitle: true,
-          title: Text(
-            'PID Tuning',
-            style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0,
-              color: scheme.onSurface,
+        backgroundColor: CleanPalette.canvas,
+        appBar: lineSonicAppBar(
+          context: context,
+          title: 'PID Tuning',
+          scrolled: _scrolled,
+        ),
+        bottomNavigationBar: _buildSendBar(context),
+        body: SafeArea(
+          top: false,
+          bottom: false,
+          child: LineSonicBody(
+            onScrolled: (value) {
+              if (value != _scrolled) setState(() => _scrolled = value);
+            },
+            child: CustomScrollView(
+              slivers: [
+                SliverPadding(
+                  padding: gutter.copyWith(bottom: 0),
+                  sliver: SliverList.list(
+                    children: [
+                      const CleanSectionLabel('PRESETS'),
+                      CleanNavRow(
+                        icon: Icons.bookmarks_outlined,
+                        title: 'Presets',
+                        subtitle: inUse == null
+                            ? 'Save your steps. Use them again later.'
+                            : 'Using "${_presets[inUse].name}"',
+                        enabled: _loaded,
+                        onTap: _openPresets,
+                      ),
+                      const SizedBox(height: CleanSpace.section),
+                      CleanSectionLabel(
+                        'STEPS',
+                        trailing: Text(
+                          '${_steps.length} of ${LineSonicProtocol.maxSteps}',
+                          style: CleanText.label,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                SliverPadding(
+                  padding: EdgeInsets.symmetric(horizontal: gutter.left),
+                  sliver: SliverReorderableList(
+                    itemCount: _steps.length,
+                    onReorderItem: (oldIndex, newIndex) =>
+                        _moveStep(oldIndex, newIndex),
+                    itemBuilder: (context, index) => Padding(
+                      key: ValueKey(_steps[index].id),
+                      padding: const EdgeInsets.only(bottom: CleanSpace.gap),
+                      child: _buildStepCard(context, index),
+                    ),
+                  ),
+                ),
+                SliverPadding(
+                  padding: gutter.copyWith(top: 0),
+                  sliver: SliverList.list(
+                    children: [
+                      CleanSecondaryButton(
+                        label: 'Add step',
+                        icon: Icons.add_rounded,
+                        onPressed: _loaded ? _addStep : null,
+                      ),
+                      const SizedBox(height: CleanSpace.section),
+                      const CleanSectionLabel('BOARD'),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: CleanSecondaryButton(
+                              label: 'SW1',
+                              icon: Icons.touch_app_outlined,
+                              onPressed: _sending ? null : _sendSW1,
+                            ),
+                          ),
+                          const SizedBox(width: CleanSpace.gap),
+                          Expanded(
+                            child: CleanSecondaryButton(
+                              label: 'Reset board',
+                              icon: Icons.restart_alt_rounded,
+                              tone: CleanPalette.danger,
+                              onPressed: _sending ? null : _sendReset,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
           ),
-          actions: [
-            Padding(
-              padding: EdgeInsets.only(right: 8),
-              child: ConnectionStatusBadge(appBarMetrics: compactBleMetrics),
+        ),
+      ),
+    );
+  }
+
+  /// One step: a white card (its fill stays inside its border). The chip
+  /// says how the step ends: Time blue, CheckSum amber, not set grey.
+  Widget _buildStepCard(BuildContext context, int index) {
+    final step = _steps[index];
+    final mode = step.mode;
+    final tone = switch (mode) {
+      _StepMode.time => CleanPalette.accent,
+      _StepMode.checksum => CleanPalette.warning,
+      null => CleanPalette.inkSoft,
+    };
+    final modeLabel = switch (mode) {
+      _StepMode.time => ' · Time',
+      _StepMode.checksum => ' · CheckSum',
+      null => '',
+    };
+    final collapsed = step.collapsed;
+    void toggle() => setState(() {
+      step.collapsed = !step.collapsed;
+      _scheduleAutoSave();
+    });
+
+    final header = Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        Semantics(
+          button: true,
+          label:
+              'Step ${index + 1}$modeLabel. '
+              '${collapsed ? 'Show' : 'Hide'} its settings.',
+          excludeSemantics: true,
+          child: InkWell(
+            onTap: toggle,
+            borderRadius: BorderRadius.circular(999),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: CleanSpace.minTap),
+              child: Align(
+                widthFactor: 1,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 5,
+                  ),
+                  decoration: ShapeDecoration(
+                    color: tone.withValues(alpha: .12),
+                    shape: const StadiumBorder(),
+                  ),
+                  child: Text(
+                    'Step ${index + 1}$modeLabel',
+                    style: TextStyle(
+                      color: tone,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            CleanIconButton(
+              icon: Icons.keyboard_arrow_up_rounded,
+              tooltip: 'Move up',
+              filled: false,
+              onPressed: index == 0 ? null : () => _moveStep(index, index - 1),
+            ),
+            CleanIconButton(
+              icon: Icons.keyboard_arrow_down_rounded,
+              tooltip: 'Move down',
+              filled: false,
+              onPressed: index == _steps.length - 1
+                  ? null
+                  : () => _moveStep(index, index + 1),
+            ),
+            _StepMenu(
+              onDuplicate: () => _duplicateStep(index),
+              onDelete: () => _deleteStep(index),
+            ),
+            CleanIconButton(
+              icon: collapsed
+                  ? Icons.expand_more_rounded
+                  : Icons.expand_less_rounded,
+              tooltip: collapsed ? 'Show' : 'Hide',
+              filled: false,
+              onPressed: toggle,
             ),
           ],
         ),
-        body: PortraitBackground(
-          child: CustomScrollView(
-            slivers: [
-              SliverToBoxAdapter(
-                child: SizedBox(height: MediaQuery.paddingOf(context).top + 44),
-              ),
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Mission Timeline',
-                        style: t.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: InkWell(
-                              onTap: _openPresetPicker,
-                              borderRadius: BorderRadius.circular(8),
-                              child: InputDecorator(
-                                decoration: InputDecoration(
-                                  label: Text('Preset'),
-                                  border: const OutlineInputBorder(),
-                                  isDense: true,
-                                  contentPadding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                    vertical: 6,
-                                  ),
-                                ),
-                                child: Row(
-                                  children: [
-                                    Expanded(
-                                      child: Text(
-                                        _presets[_selectedPreset].isEmpty
-                                            ? '${_presets[_selectedPreset].name} (empty)'
-                                            : _presets[_selectedPreset].name,
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                    ),
-                                    const Icon(Icons.arrow_drop_down),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          IconButton.filledTonal(
-                            tooltip: 'Save preset',
-                            onPressed: _loaded && !_savingDisabled
-                                ? _savePresetDialog
-                                : null,
-                            icon: const Icon(Icons.save_outlined),
-                            visualDensity: const VisualDensity(
-                              horizontal: -2,
-                              vertical: -2,
-                            ),
-                          ),
-                          const SizedBox(width: 4),
-                          IconButton.outlined(
-                            tooltip: 'Load preset',
-                            onPressed: _loaded
-                                ? () => _loadPreset(_selectedPreset)
-                                : null,
-                            icon: const Icon(Icons.download_outlined),
-                            visualDensity: const VisualDensity(
-                              horizontal: -2,
-                              vertical: -2,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              SliverReorderableList(
-                itemCount: _steps.length,
-                onReorderItem: (oldIndex, newIndex) {
-                  setState(() {
-                    final item = _steps.removeAt(oldIndex);
-                    _steps.insert(newIndex, item);
-                    _scheduleAutoSave();
-                  });
-                },
-                itemBuilder: (context, index) {
-                  final step = _steps[index];
-                  final hasMode = step.mode != null;
-                  final isTime = step.mode == _StepMode.time;
-                  final isCollapsed = step.collapsed;
-                  final modeLabel = hasMode
-                      ? (isTime ? 'Time' : 'CheckSum')
-                      : '';
-                  final tone = hasMode
-                      ? (isTime
-                            ? const Color(0xFF3B82F6)
-                            : const Color(0xFFF59E0B))
-                      : (isDark
-                            ? const Color(0xFF4B5563)
-                            : const Color(0xFF94A3B8));
-                  final toneBg = hasMode
-                      ? (isTime
-                            ? (isDark
-                                  ? const Color(0xFF0B1D3A)
-                                  : const Color(0xFFEFF6FF))
-                            : (isDark
-                                  ? const Color(0xFF3A2500)
-                                  : const Color(0xFFFFF7ED)))
-                      : (isDark
-                            ? const Color(0xFF111827)
-                            : const Color(0xFFF1F5F9));
+      ],
+    );
 
-                  return Material(
-                    key: ValueKey(step.id),
-                    color: toneBg,
-                    elevation: 0,
-                    borderRadius: BorderRadius.circular(14),
-                    child: Container(
-                      margin: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(
-                          color: tone.withValues(alpha: isDark ? 0.5 : 0.35),
-                        ),
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            InkWell(
-                              onTap: () {
-                                setState(() {
-                                  step.collapsed = !step.collapsed;
-                                  _scheduleAutoSave();
-                                });
-                              },
-                              child: Row(
-                                children: [
-                                  Expanded(
-                                    child: Row(
-                                      children: [
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 8,
-                                            vertical: 4,
-                                          ),
-                                          decoration: BoxDecoration(
-                                            color: tone,
-                                            borderRadius: BorderRadius.circular(
-                                              999,
-                                            ),
-                                          ),
-                                          child: Text(
-                                            'Step ${index + 1}${modeLabel.isEmpty ? '' : ' ($modeLabel)'}',
-                                            overflow: TextOverflow.ellipsis,
-                                            style: const TextStyle(
-                                              color: Colors.white,
-                                              fontSize: 11,
-                                              fontWeight: FontWeight.w700,
-                                            ),
-                                          ),
-                                        ),
-                                        const SizedBox(width: 6),
-                                        Icon(
-                                          isCollapsed
-                                              ? Icons.expand_more
-                                              : Icons.expand_less,
-                                          size: 18,
-                                          color: tone,
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      IconButton(
-                                        tooltip: 'Duplicate',
-                                        onPressed: () => _duplicateStep(index),
-                                        icon: const Icon(
-                                          Icons.copy_all_outlined,
-                                        ),
-                                        iconSize: 18,
-                                        visualDensity: const VisualDensity(
-                                          horizontal: -2,
-                                          vertical: -2,
-                                        ),
-                                      ),
-                                      IconButton(
-                                        tooltip: 'Delete',
-                                        onPressed: () => _deleteStep(index),
-                                        icon: const Icon(Icons.delete_outline),
-                                        iconSize: 18,
-                                        visualDensity: const VisualDensity(
-                                          horizontal: -2,
-                                          vertical: -2,
-                                        ),
-                                      ),
-                                      IconButton(
-                                        tooltip: 'Move up',
-                                        onPressed: index == 0
-                                            ? null
-                                            : () {
-                                                setState(() {
-                                                  final item = _steps.removeAt(
-                                                    index,
-                                                  );
-                                                  _steps.insert(
-                                                    index - 1,
-                                                    item,
-                                                  );
-                                                  _scheduleAutoSave();
-                                                });
-                                              },
-                                        icon: const Icon(
-                                          Icons.keyboard_arrow_up,
-                                        ),
-                                        iconSize: 20,
-                                        visualDensity: const VisualDensity(
-                                          horizontal: -2,
-                                          vertical: -2,
-                                        ),
-                                      ),
-                                      IconButton(
-                                        tooltip: 'Move down',
-                                        onPressed: index == _steps.length - 1
-                                            ? null
-                                            : () {
-                                                setState(() {
-                                                  final item = _steps.removeAt(
-                                                    index,
-                                                  );
-                                                  _steps.insert(
-                                                    index + 1,
-                                                    item,
-                                                  );
-                                                  _scheduleAutoSave();
-                                                });
-                                              },
-                                        icon: const Icon(
-                                          Icons.keyboard_arrow_down,
-                                        ),
-                                        iconSize: 20,
-                                        visualDensity: const VisualDensity(
-                                          horizontal: -2,
-                                          vertical: -2,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ],
-                              ),
-                            ),
-                            Column(
-                              children: [
-                                if (isCollapsed) ...[
-                                  const SizedBox(height: 6),
-                                  Row(
-                                    children: [
-                                      Expanded(
-                                        child: _ValuePill(
-                                          label: 'KP',
-                                          value: _numOrZero(step.kpCtrl.text),
-                                        ),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      Expanded(
-                                        child: _ValuePill(
-                                          label: 'KD',
-                                          value: _numOrZero(step.kdCtrl.text),
-                                        ),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      Expanded(
-                                        child: _ValuePill(
-                                          label: 'Speed',
-                                          value: _numOrZero(
-                                            step.speedCtrl.text,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ],
-                                if (!isCollapsed) ...[
-                                  const SizedBox(height: 8),
-                                  if (isCompact) ...[
-                                    Row(
-                                      children: [
-                                        Expanded(
-                                          child: _NumberField(
-                                            label: 'KP',
-                                            controller: step.kpCtrl,
-                                            onChanged: _scheduleAutoSave,
-                                          ),
-                                        ),
-                                        const SizedBox(width: 10),
-                                        Expanded(
-                                          child: _NumberField(
-                                            label: 'KD',
-                                            controller: step.kdCtrl,
-                                            onChanged: _scheduleAutoSave,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                    const SizedBox(height: 8),
-                                    _NumberField(
-                                      label: 'Speed',
-                                      controller: step.speedCtrl,
-                                      onChanged: _onSpeedChanged,
-                                    ),
-                                    const SizedBox(height: 8),
-                                    _PresetChips(
-                                      values: const [
-                                        '0',
-                                        '10',
-                                        '20',
-                                        '30',
-                                        '40',
-                                        '50',
-                                        '60',
-                                        '70',
-                                        '80',
-                                        '90',
-                                        '100',
-                                      ],
-                                      controller: step.speedCtrl,
-                                      onChanged: _onSpeedChanged,
-                                    ),
-                                  ] else ...[
-                                    Row(
-                                      children: [
-                                        Expanded(
-                                          child: _NumberField(
-                                            label: 'KP',
-                                            controller: step.kpCtrl,
-                                            onChanged: _scheduleAutoSave,
-                                          ),
-                                        ),
-                                        const SizedBox(width: 10),
-                                        Expanded(
-                                          child: _NumberField(
-                                            label: 'KD',
-                                            controller: step.kdCtrl,
-                                            onChanged: _scheduleAutoSave,
-                                          ),
-                                        ),
-                                        const SizedBox(width: 10),
-                                        Expanded(
-                                          child: _NumberField(
-                                            label: 'Speed',
-                                            controller: step.speedCtrl,
-                                            onChanged: _onSpeedChanged,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                    const SizedBox(height: 8),
-                                    _PresetChips(
-                                      values: const [
-                                        '0',
-                                        '10',
-                                        '20',
-                                        '30',
-                                        '40',
-                                        '50',
-                                        '60',
-                                        '70',
-                                        '80',
-                                        '90',
-                                        '100',
-                                      ],
-                                      controller: step.speedCtrl,
-                                      onChanged: _onSpeedChanged,
-                                    ),
-                                  ],
-                                  const SizedBox(height: 6),
-                                  Row(
-                                    children: [
-                                      Text(
-                                        'Line color',
-                                        style: Theme.of(
-                                          context,
-                                        ).textTheme.bodySmall,
-                                      ),
-                                      const SizedBox(width: 8),
-                                      Expanded(
-                                        child: SegmentedButton<int>(
-                                          segments: [
-                                            ButtonSegment(
-                                              value: 0,
-                                              label: Text(
-                                                'Black',
-                                                style: const TextStyle(
-                                                  fontSize: 10,
-                                                ),
-                                              ),
-                                            ),
-                                            ButtonSegment(
-                                              value: 1,
-                                              label: Text(
-                                                'White',
-                                                style: const TextStyle(
-                                                  fontSize: 10,
-                                                ),
-                                              ),
-                                            ),
-                                          ],
-                                          selected: <int>{step.lineColor},
-                                          style: const ButtonStyle(
-                                            visualDensity: VisualDensity(
-                                              horizontal: -2,
-                                              vertical: -2,
-                                            ),
-                                            tapTargetSize: MaterialTapTargetSize
-                                                .shrinkWrap,
-                                            padding: WidgetStatePropertyAll(
-                                              EdgeInsets.symmetric(
-                                                horizontal: 8,
-                                                vertical: 6,
-                                              ),
-                                            ),
-                                          ),
-                                          onSelectionChanged: (s) {
-                                            if (s.isEmpty) return;
-                                            setState(() {
-                                              step.lineColor = s.first;
-                                              _scheduleAutoSave();
-                                            });
-                                          },
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 8),
-                                  Row(
-                                    children: [
-                                      Text(
-                                        'Mode',
-                                        style: Theme.of(
-                                          context,
-                                        ).textTheme.bodySmall,
-                                      ),
-                                      const SizedBox(width: 8),
-                                      Expanded(
-                                        child: SegmentedButton<_StepMode>(
-                                          segments: [
-                                            ButtonSegment(
-                                              value: _StepMode.time,
-                                              label: Text(
-                                                'Time',
-                                                style: const TextStyle(
-                                                  fontSize: 10,
-                                                ),
-                                              ),
-                                            ),
-                                            ButtonSegment(
-                                              value: _StepMode.checksum,
-                                              label: Text(
-                                                'CheckSum',
-                                                style: const TextStyle(
-                                                  fontSize: 10,
-                                                ),
-                                              ),
-                                            ),
-                                          ],
-                                          emptySelectionAllowed: true,
-                                          selected: step.mode == null
-                                              ? const <_StepMode>{}
-                                              : <_StepMode>{step.mode!},
-                                          style: const ButtonStyle(
-                                            visualDensity: VisualDensity(
-                                              horizontal: -2,
-                                              vertical: -2,
-                                            ),
-                                            tapTargetSize: MaterialTapTargetSize
-                                                .shrinkWrap,
-                                            padding: WidgetStatePropertyAll(
-                                              EdgeInsets.symmetric(
-                                                horizontal: 8,
-                                                vertical: 6,
-                                              ),
-                                            ),
-                                          ),
-                                          onSelectionChanged: (s) {
-                                            setState(() {
-                                              if (s.isEmpty) {
-                                                // Toggle options visibility without clearing mode
-                                                step.showOptions =
-                                                    !step.showOptions;
-                                              } else {
-                                                final nextMode = s.first;
-                                                if (step.mode != nextMode) {
-                                                  step.mode = nextMode;
-                                                  step.valueCtrl.text = '0';
-                                                }
-                                                step.showOptions = true;
-                                              }
-                                              _scheduleAutoSave();
-                                            });
-                                          },
-                                        ),
-                                      ),
-                                      const SizedBox(width: 6),
-                                      Icon(
-                                        step.showOptions
-                                            ? Icons.expand_less
-                                            : Icons.expand_more,
-                                        size: 16,
-                                        color: tone,
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 8),
-                                  if (step.mode != null &&
-                                      step.showOptions) ...[
-                                    _NumberField(
-                                      label: isTime
-                                          ? 'Milliseconds (ms)'
-                                          : 'Line Count / Target',
-                                      controller: step.valueCtrl,
-                                      onChanged: _scheduleAutoSave,
-                                    ),
-                                    const SizedBox(height: 8),
-                                    Row(
-                                      children: [
-                                        Expanded(
-                                          child: SegmentedButton<int>(
-                                            segments: [
-                                              ButtonSegment(
-                                                value: 0,
-                                                label: Text(
-                                                  'Off',
-                                                  style: const TextStyle(
-                                                    fontSize: 10,
-                                                  ),
-                                                ),
-                                              ),
-                                              ButtonSegment(
-                                                value: 1,
-                                                label: Text(
-                                                  'All Black',
-                                                  style: const TextStyle(
-                                                    fontSize: 10,
-                                                  ),
-                                                ),
-                                              ),
-                                              ButtonSegment(
-                                                value: 2,
-                                                label: Text(
-                                                  'All White',
-                                                  style: const TextStyle(
-                                                    fontSize: 10,
-                                                  ),
-                                                ),
-                                              ),
-                                            ],
-                                            selected: <int>{step.holdMode},
-                                            style: const ButtonStyle(
-                                              visualDensity: VisualDensity(
-                                                horizontal: -2,
-                                                vertical: -2,
-                                              ),
-                                              tapTargetSize:
-                                                  MaterialTapTargetSize
-                                                      .shrinkWrap,
-                                              padding: WidgetStatePropertyAll(
-                                                EdgeInsets.symmetric(
-                                                  horizontal: 8,
-                                                  vertical: 6,
-                                                ),
-                                              ),
-                                            ),
-                                            onSelectionChanged: (s) {
-                                              if (s.isEmpty) return;
-                                              setState(() {
-                                                step.holdMode = s.first;
-                                                _scheduleAutoSave();
-                                              });
-                                            },
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                    const SizedBox(height: 6),
-                                    IgnorePointer(
-                                      ignoring: step.holdMode == 0,
-                                      child: Opacity(
-                                        opacity: step.holdMode == 0 ? 0.4 : 1.0,
-                                        child: Column(
-                                          children: [
-                                            _NumberField(
-                                              label: 'Straight (ms)',
-                                              controller: step.holdMsCtrl,
-                                              onChanged: _scheduleAutoSave,
-                                            ),
-                                            const SizedBox(height: 6),
-                                            _NumberField(
-                                              label: 'SUM threshold',
-                                              controller:
-                                                  step.holdThresholdCtrl,
-                                              onChanged: _scheduleAutoSave,
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(height: 8),
-                                    Row(
-                                      children: [
-                                        Transform.scale(
-                                          scale: 0.65,
-                                          child: Switch(
-                                            value: step.continueAfter,
-                                            onChanged: (v) {
-                                              setState(() {
-                                                step.continueAfter = v;
-                                                _scheduleAutoSave();
-                                              });
-                                            },
-                                            materialTapTargetSize:
-                                                MaterialTapTargetSize
-                                                    .shrinkWrap,
-                                          ),
-                                        ),
-                                        const SizedBox(width: 6),
-                                        Expanded(
-                                          child: Text(
-                                            'Continue PD after condition',
-                                            style: Theme.of(
-                                              context,
-                                            ).textTheme.bodySmall,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                    const SizedBox(height: 6),
-                                    IgnorePointer(
-                                      ignoring: !step.continueAfter,
-                                      child: Opacity(
-                                        opacity: step.continueAfter ? 1.0 : 0.4,
-                                        child: Column(
-                                          children: [
-                                            _NumberField(
-                                              label: 'Continue (ms)',
-                                              controller: step.afterMsCtrl,
-                                              onChanged: _scheduleAutoSave,
-                                            ),
-                                            const SizedBox(height: 6),
-                                            _NumberField(
-                                              label: 'Continue Speed',
-                                              controller: step.afterSpeedCtrl,
-                                              onChanged: _scheduleAutoSave,
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(height: 8),
-                                    Row(
-                                      children: [
-                                        Transform.scale(
-                                          scale: 0.65,
-                                          child: Switch(
-                                            value: step.stopBetween,
-                                            onChanged: (v) {
-                                              setState(() {
-                                                step.stopBetween = v;
-                                                _scheduleAutoSave();
-                                              });
-                                            },
-                                            materialTapTargetSize:
-                                                MaterialTapTargetSize
-                                                    .shrinkWrap,
-                                          ),
-                                        ),
-                                        const SizedBox(width: 6),
-                                        Expanded(
-                                          child: Text(
-                                            'Stop before next step',
-                                            style: Theme.of(
-                                              context,
-                                            ).textTheme.bodySmall,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                    const SizedBox(height: 6),
-                                    IgnorePointer(
-                                      ignoring: !step.stopBetween,
-                                      child: Opacity(
-                                        opacity: step.stopBetween ? 1.0 : 0.4,
-                                        child: _NumberField(
-                                          label: 'Stop (ms)',
-                                          controller: step.stopMsCtrl,
-                                          onChanged: _scheduleAutoSave,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ],
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
+    return CleanCard(
+      padding: const EdgeInsets.fromLTRB(
+        CleanSpace.md,
+        CleanSpace.xs,
+        CleanSpace.xs,
+        CleanSpace.md,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          header,
+          Padding(
+            padding: const EdgeInsets.only(right: CleanSpace.sm),
+            child: collapsed
+                ? Text(
+                    'KP ${_numOrZero(step.kpCtrl.text)}   ·   '
+                    'KD ${_numOrZero(step.kdCtrl.text)}   ·   '
+                    'Speed ${_numOrZero(step.speedCtrl.text)}',
+                    style: CleanText.body.copyWith(
+                      fontFeatures: CleanText.tabular,
                     ),
-                  );
-                },
-              ),
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 2, 16, 8),
-                  child: Column(
-                    children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: SizedBox(
-                              height: 48,
-                              child: ElevatedButton.icon(
-                                onPressed: _sending ? null : _sendSequence,
-                                icon: const Icon(Icons.send),
-                                label: Text('Send All'),
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: sendBg,
-                                  foregroundColor: sendFg,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: SizedBox(
-                              height: 44,
-                              child: FilledButton.tonalIcon(
-                                onPressed: _sending ? null : _sendSequencePd,
-                                icon: const Icon(Icons.tune),
-                                label: Text('Send PD+Speed'),
-                                style: FilledButton.styleFrom(
-                                  backgroundColor: pdBg,
-                                  foregroundColor: pdFg,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: SizedBox(
-                              height: 40,
-                              child: OutlinedButton.icon(
-                                style: OutlinedButton.styleFrom(
-                                  foregroundColor: sw1Fg,
-                                  side: BorderSide(color: sw1Fg),
-                                ),
-                                onPressed: _sending ? null : _sendSW1,
-                                icon: const Icon(Icons.touch_app, size: 18),
-                                label: Text('SW1'),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: SizedBox(
-                              height: 40,
-                              child: OutlinedButton.icon(
-                                style: OutlinedButton.styleFrom(
-                                  foregroundColor: resetFg,
-                                  side: BorderSide(color: resetFg),
-                                ),
-                                onPressed: _sending ? null : _sendReset,
-                                icon: const Icon(
-                                  Icons.power_settings_new,
-                                  size: 18,
-                                ),
-                                label: Text('Reset Board'),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SliverToBoxAdapter(child: SizedBox(height: 100)),
+                  )
+                : _buildStepSettings(context, step, tone),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildStepSettings(BuildContext context, _StepData step, Color tone) {
+    final narrow = MediaQuery.sizeOf(context).width < 380;
+    final kp = _NumberField(
+      label: 'KP',
+      controller: step.kpCtrl,
+      onChanged: _scheduleAutoSave,
+    );
+    final kd = _NumberField(
+      label: 'KD',
+      controller: step.kdCtrl,
+      onChanged: _scheduleAutoSave,
+    );
+    final speed = _NumberField(
+      label: 'Speed',
+      controller: step.speedCtrl,
+      onChanged: _onSpeedChanged,
+    );
+    final mode = step.mode;
+    const gap = SizedBox(width: CleanSpace.gap);
+    const rowGap = SizedBox(height: CleanSpace.md);
+
+    Widget pair(Widget a, Widget b) => Row(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        Expanded(child: a),
+        gap,
+        Expanded(child: b),
+      ],
+    );
+
+    Widget dimmed(bool on, Widget child) => IgnorePointer(
+      ignoring: !on,
+      child: Opacity(opacity: on ? 1 : .45, child: child),
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (narrow) ...[
+          pair(kp, kd),
+          rowGap,
+          speed,
+        ] else
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Expanded(child: kp),
+              gap,
+              Expanded(child: kd),
+              gap,
+              Expanded(child: speed),
             ],
           ),
+        const SizedBox(height: CleanSpace.sm),
+        _SpeedChips(controller: step.speedCtrl, onChanged: _onSpeedChanged),
+        rowGap,
+        const LineSonicFieldLabel('Line color'),
+        LineSonicSegments<int>(
+          label: 'Line color',
+          values: const [0, 1],
+          labels: const ['Black', 'White'],
+          selected: step.lineColor,
+          onSelected: (value) => setState(() {
+            step.lineColor = value;
+            _scheduleAutoSave();
+          }),
         ),
-        floatingActionButton: FloatingActionButton.extended(
-          heroTag: 'add_step_linesonic_pid',
-          onPressed: _loaded
-              ? () {
-                  setState(() {
-                    _steps.add(_newStep());
-                    _scheduleAutoSave();
-                  });
-                }
-              : null,
-          icon: const Icon(Icons.add),
-          label: Text('Add Step'),
+        rowGap,
+        const LineSonicFieldLabel('Step ends after'),
+        LineSonicSegments<_StepMode>(
+          label: 'Step ends after',
+          values: const [_StepMode.time, _StepMode.checksum],
+          labels: const ['Time', 'CheckSum'],
+          selected: mode,
+          selectedColor: tone,
+          onSelected: (value) => setState(() {
+            if (step.mode != value) {
+              step.mode = value;
+              step.valueCtrl.text = '0';
+            }
+            step.showOptions = true;
+            _scheduleAutoSave();
+          }),
         ),
-        floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
-      ),
+        if (mode != null) ...[
+          rowGap,
+          _NumberField(
+            label: mode == _StepMode.time ? 'Time (ms)' : 'CheckSum target',
+            controller: step.valueCtrl,
+            onChanged: _scheduleAutoSave,
+          ),
+          rowGap,
+          const LineSonicFieldLabel('Go straight on'),
+          LineSonicSegments<int>(
+            label: 'Go straight on',
+            values: const [0, 1, 2],
+            labels: const ['Off', 'All black', 'All white'],
+            selected: step.holdMode,
+            onSelected: (value) => setState(() {
+              step.holdMode = value;
+              _scheduleAutoSave();
+            }),
+          ),
+          const SizedBox(height: CleanSpace.sm),
+          dimmed(
+            step.holdMode != 0,
+            pair(
+              _NumberField(
+                label: 'Straight (ms)',
+                controller: step.holdMsCtrl,
+                onChanged: _scheduleAutoSave,
+              ),
+              _NumberField(
+                label: 'SUM limit',
+                controller: step.holdThresholdCtrl,
+                onChanged: _scheduleAutoSave,
+              ),
+            ),
+          ),
+          const SizedBox(height: CleanSpace.sm),
+          _SwitchRow(
+            label: 'Keep following the line after',
+            value: step.continueAfter,
+            onChanged: (value) => setState(() {
+              step.continueAfter = value;
+              _scheduleAutoSave();
+            }),
+          ),
+          dimmed(
+            step.continueAfter,
+            pair(
+              _NumberField(
+                label: 'For (ms)',
+                controller: step.afterMsCtrl,
+                onChanged: _scheduleAutoSave,
+              ),
+              _NumberField(
+                label: 'At speed',
+                controller: step.afterSpeedCtrl,
+                onChanged: _scheduleAutoSave,
+              ),
+            ),
+          ),
+          const SizedBox(height: CleanSpace.sm),
+          _SwitchRow(
+            label: 'Stop before the next step',
+            value: step.stopBetween,
+            onChanged: (value) => setState(() {
+              step.stopBetween = value;
+              _scheduleAutoSave();
+            }),
+          ),
+          dimmed(
+            step.stopBetween,
+            _NumberField(
+              label: 'Stop (ms)',
+              controller: step.stopMsCtrl,
+              onChanged: _scheduleAutoSave,
+            ),
+          ),
+        ],
+      ],
     );
   }
 }
 
-/// Asks for a preset name. The field's controller lives in this dialog's
-/// State, so it outlives the closing animation that still builds the field.
-class _PresetNameDialog extends StatefulWidget {
-  const _PresetNameDialog({required this.initialName});
+enum _StepAction { duplicate, delete }
 
-  final String initialName;
+/// ⋯ on a step: Duplicate and Delete.
+class _StepMenu extends StatelessWidget {
+  const _StepMenu({required this.onDuplicate, required this.onDelete});
 
-  @override
-  State<_PresetNameDialog> createState() => _PresetNameDialogState();
-}
-
-class _PresetNameDialogState extends State<_PresetNameDialog> {
-  late final _controller = TextEditingController(text: widget.initialName);
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
+  final VoidCallback onDuplicate;
+  final VoidCallback onDelete;
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text('Save Preset'),
-      content: TextField(
-        controller: _controller,
-        decoration: const InputDecoration(
-          label: Text('Preset name'),
-          border: OutlineInputBorder(),
-        ),
+    return PopupMenuButton<_StepAction>(
+      tooltip: 'More',
+      icon: const Icon(Icons.more_horiz_rounded, color: CleanPalette.ink),
+      color: CleanPalette.surface,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(CleanRadius.md),
+        side: const BorderSide(color: CleanPalette.border),
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
+      onSelected: (action) => switch (action) {
+        _StepAction.duplicate => onDuplicate(),
+        _StepAction.delete => onDelete(),
+      },
+      itemBuilder: (_) => const [
+        PopupMenuItem(
+          value: _StepAction.duplicate,
+          child: _MenuRow(icon: Icons.copy_all_outlined, label: 'Duplicate'),
         ),
-        FilledButton(
-          onPressed: () => Navigator.pop(context, _controller.text.trim()),
-          child: const Text('Save'),
+        PopupMenuItem(
+          value: _StepAction.delete,
+          child: _MenuRow(
+            icon: Icons.delete_outline_rounded,
+            label: 'Delete',
+            tone: CleanPalette.danger,
+          ),
         ),
       ],
     );
   }
 }
 
+class _MenuRow extends StatelessWidget {
+  const _MenuRow({
+    required this.icon,
+    required this.label,
+    this.tone = CleanPalette.ink,
+  });
+
+  final IconData icon;
+  final String label;
+  final Color tone;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 20, color: tone),
+        const SizedBox(width: CleanSpace.md),
+        Text(
+          label,
+          style: CleanText.body.copyWith(
+            color: tone,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// A switch with its words, 48 px high.
+class _SwitchRow extends StatelessWidget {
+  const _SwitchRow({
+    required this.label,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final String label;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return MergeSemantics(
+      child: InkWell(
+        onTap: () => onChanged(!value),
+        borderRadius: BorderRadius.circular(CleanRadius.sm),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: CleanSpace.minTap),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  label,
+                  style: CleanText.body.copyWith(
+                    color: CleanPalette.ink,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              Switch(
+                value: value,
+                onChanged: onChanged,
+                activeThumbColor: Colors.white,
+                activeTrackColor: CleanPalette.ink,
+                inactiveThumbColor: CleanPalette.inkMuted,
+                inactiveTrackColor: CleanPalette.well,
+                trackOutlineColor: const WidgetStatePropertyAll(
+                  Colors.transparent,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A number with its label above: 48 px high, the whole text selected on
+/// tap so a new number replaces it.
 class _NumberField extends StatelessWidget {
   final String label;
   final TextEditingController controller;
@@ -1732,114 +1380,127 @@ class _NumberField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return TextField(
-      controller: controller,
-      keyboardType: const TextInputType.numberWithOptions(decimal: true),
-      // Digits (also Thai) and a decimal point or comma; never ; or spaces,
-      // which would break the SEQ= fields.
-      inputFormatters: [
-        FilteringTextInputFormatter.allow(RegExp(r'[0-9\u0E50-\u0E59.,]')),
-      ],
-      onTap: () {
-        controller.selection = TextSelection(
-          baseOffset: 0,
-          extentOffset: controller.text.length,
+    OutlineInputBorder border(Color color, [double width = 1]) =>
+        OutlineInputBorder(
+          borderRadius: BorderRadius.circular(CleanRadius.sm),
+          borderSide: BorderSide(color: color, width: width),
         );
-      },
-      onChanged: (_) => onChanged(),
-      onEditingComplete: () {
-        if (controller.text.trim().isEmpty) {
-          controller.text = '0';
-        }
-        FocusScope.of(context).unfocus();
-        onChanged();
-      },
-      decoration: InputDecoration(
-        label: Text(label, style: const TextStyle(fontSize: 11)),
-        border: const OutlineInputBorder(),
-        isDense: true,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-      ),
-    );
-  }
-}
-
-class _ValuePill extends StatelessWidget {
-  final String label;
-  final String value;
-
-  const _ValuePill({required this.label, required this.value});
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHighest.withValues(
-          alpha: 0.15,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        LineSonicFieldLabel(label),
+        TextField(
+          controller: controller,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          // Digits (also Thai) and a decimal point or comma; never ; or
+          // spaces, which would break the SEQ= fields.
+          inputFormatters: [
+            FilteringTextInputFormatter.allow(RegExp(r'[0-9๐-๙.,]')),
+          ],
+          onTap: () {
+            controller.selection = TextSelection(
+              baseOffset: 0,
+              extentOffset: controller.text.length,
+            );
+          },
+          onChanged: (_) => onChanged(),
+          onEditingComplete: () {
+            if (controller.text.trim().isEmpty) {
+              controller.text = '0';
+            }
+            FocusScope.of(context).unfocus();
+            onChanged();
+          },
+          style: const TextStyle(
+            fontSize: 17,
+            fontWeight: FontWeight.w600,
+            color: CleanPalette.ink,
+            fontFeatures: CleanText.tabular,
+          ),
+          cursorColor: CleanPalette.ink,
+          decoration: InputDecoration(
+            semanticCounterText: label,
+            filled: true,
+            fillColor: CleanPalette.canvas,
+            isDense: true,
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 12,
+              vertical: 13,
+            ),
+            border: border(CleanPalette.border),
+            enabledBorder: border(CleanPalette.border),
+            focusedBorder: border(CleanPalette.ink, 1.5),
+          ),
         ),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: theme.dividerColor.withValues(alpha: 0.4)),
-      ),
-      child: Row(
-        children: [
-          Text(
-            '$label ',
-            style: theme.textTheme.bodySmall?.copyWith(
-              fontWeight: FontWeight.w600,
-              fontSize: 11,
-            ),
-          ),
-          Expanded(
-            child: Text(
-              value,
-              textAlign: TextAlign.right,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.bodySmall?.copyWith(fontSize: 11),
-            ),
-          ),
-        ],
-      ),
+      ],
     );
   }
 }
 
-class _PresetChips extends StatelessWidget {
-  final List<String> values;
+/// Speed shortcuts 0, 10 … 100: a pill each, in a 48 px target.
+class _SpeedChips extends StatelessWidget {
   final TextEditingController controller;
   final VoidCallback onChanged;
 
-  const _PresetChips({
-    required this.values,
-    required this.controller,
-    required this.onChanged,
-  });
+  const _SpeedChips({required this.controller, required this.onChanged});
+
+  static const _values = [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100];
 
   @override
   Widget build(BuildContext context) {
     final current = controller.text.trim();
     return Wrap(
-      spacing: 6,
-      runSpacing: 6,
-      children: values.map((v) {
-        final selected = current == v;
-        return ChoiceChip(
-          label: Text(v, style: const TextStyle(fontSize: 10)),
-          selected: selected,
-          showCheckmark: false,
-          selectedColor: Theme.of(
-            context,
-          ).colorScheme.primary.withValues(alpha: 0.2),
-          labelPadding: const EdgeInsets.symmetric(horizontal: 4),
-          visualDensity: const VisualDensity(horizontal: -3, vertical: -3),
-          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          onSelected: (_) {
-            controller.text = v;
-            onChanged();
-          },
-        );
-      }).toList(),
+      children: [
+        for (final value in _values)
+          _chip('$value', selected: current == '$value'),
+      ],
+    );
+  }
+
+  Widget _chip(String text, {required bool selected}) {
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: 'Speed $text',
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: () {
+          controller.text = text;
+          onChanged();
+        },
+        customBorder: const StadiumBorder(),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            minWidth: CleanSpace.minTap,
+            minHeight: CleanSpace.minTap,
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(3),
+            child: Container(
+              constraints: const BoxConstraints(minWidth: 42, minHeight: 40),
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              decoration: ShapeDecoration(
+                color: selected ? CleanPalette.ink : CleanPalette.well,
+                shape: const StadiumBorder(),
+              ),
+              child: Center(
+                widthFactor: 1,
+                heightFactor: 1,
+                child: Text(
+                  text,
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: selected ? Colors.white : CleanPalette.ink,
+                    fontFeatures: CleanText.tabular,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

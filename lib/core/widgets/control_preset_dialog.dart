@@ -52,6 +52,8 @@ Future<void> showControlPresetDialog({
   required ControlPresetSave onSave,
   required ControlPresetLoad onLoad,
   required ControlPresetClear onClear,
+  String title = ControlPresetText.title,
+  String hint = ControlPresetText.hint,
 }) {
   return showGeneralDialog<void>(
     context: context,
@@ -64,6 +66,8 @@ Future<void> showControlPresetDialog({
     pageBuilder: (context, _, __) => Material(
       type: MaterialType.transparency,
       child: _ControlPresetDialog(
+        title: title,
+        hint: hint,
         slots: slots,
         onSave: onSave,
         onLoad: onLoad,
@@ -90,12 +94,16 @@ enum _SlotAction { use, save, delete }
 
 class _ControlPresetDialog extends StatefulWidget {
   const _ControlPresetDialog({
+    required this.title,
+    required this.hint,
     required this.slots,
     required this.onSave,
     required this.onLoad,
     required this.onClear,
   });
 
+  final String title;
+  final String hint;
   final List<ControlPresetSlot> slots;
   final ControlPresetSave onSave;
   final ControlPresetLoad onLoad;
@@ -148,6 +156,8 @@ class _ControlPresetDialogState extends State<_ControlPresetDialog> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         _DialogHeader(
+                          title: widget.title,
+                          hint: widget.hint,
                           showHint: !short,
                           onClose: () => Navigator.of(context).pop(),
                         ),
@@ -221,8 +231,15 @@ class _ControlPresetDialogState extends State<_ControlPresetDialog> {
 }
 
 class _DialogHeader extends StatelessWidget {
-  const _DialogHeader({required this.showHint, required this.onClose});
+  const _DialogHeader({
+    required this.title,
+    required this.hint,
+    required this.showHint,
+    required this.onClose,
+  });
 
+  final String title;
+  final String hint;
   final bool showHint;
   final VoidCallback onClose;
 
@@ -237,10 +254,10 @@ class _DialogHeader extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(ControlPresetText.title, style: CleanText.title),
+              Text(title, style: CleanText.title),
               if (showHint) ...[
                 const SizedBox(height: CleanSpace.xxs),
-                const Text(ControlPresetText.hint, style: CleanText.bodySmall),
+                Text(hint, style: CleanText.bodySmall),
               ],
             ],
           ),

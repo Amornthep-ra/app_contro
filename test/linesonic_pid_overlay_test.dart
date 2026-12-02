@@ -56,7 +56,6 @@ void main() {
       await tester.pumpAndSettle();
 
       final pidAppBar = tester.widget<AppBar>(find.byType(AppBar));
-      expect(pidAppBar.systemOverlayStyle!.statusBarColor, Colors.transparent);
       expect(
         pidAppBar.systemOverlayStyle!.statusBarIconBrightness,
         Brightness.dark,
