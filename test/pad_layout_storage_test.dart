@@ -165,6 +165,18 @@ void main() {
         await close(tester);
       });
 
+      testWidgets('opening the page never replaces what it cannot read', (
+        tester,
+      ) async {
+        final unreadable = {
+          for (final key in pad.saved.keys)
+            if (!key.startsWith('control_')) key: 'not a layout',
+        };
+        await mount(tester, pad, unreadable);
+        expect(await stored(), unreadable);
+        await close(tester);
+      });
+
       testWidgets('Saved layouts: Save, Use and Delete', (tester) async {
         final slot2 = pad.slot.replaceFirst('_1', '_2');
         await mount(tester, pad, {...pad.saved, slot2: pad.other});

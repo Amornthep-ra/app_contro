@@ -23,6 +23,8 @@ import 'package:pb_controller/core/widgets/gamepad_telemetry_chip.dart';
 import 'package:pb_controller/features/gamepad/gamepad_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/gamepad_finders.dart';
+
 typedef _Sent = (JoystickPacket packet, Set<int> buttons);
 typedef _Sink = void Function(JoystickPacket, Set<int>, bool);
 
@@ -245,11 +247,32 @@ void main() {
   });
 
   group('saved preferences', () {
-    Future<Map<String, Object?>> prefsAfterLoad(
+    /// Makes the first button bigger in the editor, so the pad is saved.
+    Future<void> changeSize(WidgetTester tester) async {
+      await tester.tap(find.byTooltip('Settings'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Edit layout'));
+      await tester.pumpAndSettle();
+      await tester.pumpAndSettle();
+      await tester.tap(findEditControls.first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Decrease size'));
+      await tester.pumpAndSettle();
+    }
+
+    Future<Map<String, Object?>> prefsAfterEdit(
       WidgetTester tester,
       String variant,
     ) async {
       await mount(tester, _variants[variant]!);
+      expect(
+        (await SharedPreferences.getInstance()).getKeys().where(
+          (key) => key.startsWith('gp'),
+        ),
+        isEmpty,
+        reason: 'opening the page saves nothing',
+      );
+      await changeSize(tester);
       final prefs = await SharedPreferences.getInstance();
       final values = {for (final k in prefs.getKeys()) k: prefs.get(k)};
       await unmount(tester);
@@ -257,7 +280,7 @@ void main() {
     }
 
     testWidgets('4 BTN writes gp4_ keys with its four arrows', (tester) async {
-      final values = await prefsAfterLoad(tester, '4 BTN');
+      final values = await prefsAfterEdit(tester, '4 BTN');
       expect(values.keys.where((k) => k.startsWith('gp')).toSet(), {
         'gp4_active_all',
         'gp4_layout_all',
@@ -272,7 +295,7 @@ void main() {
     testWidgets('8 BTN writes gp8_ keys, arrows left and face buttons right', (
       tester,
     ) async {
-      final values = await prefsAfterLoad(tester, '8 BTN');
+      final values = await prefsAfterEdit(tester, '8 BTN');
       expect(values.keys.where((k) => k.startsWith('gp')).toSet(), {
         'gp8_active_left',
         'gp8_active_right',
@@ -352,7 +375,10 @@ void main() {
       expect(up.dx, lessThan(400));
       expect(circle.dx, greaterThan(400));
       expect(up.dy, lessThan(circle.dy));
+      // Saved in the new form with the first change.
       final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString('gp8_layout_all'), isNull);
+      await changeSize(tester);
       final all = jsonDecode(prefs.getString('gp8_layout_all')!) as Map;
       expect(all.keys.toSet(), {'L:up', 'R:circle'});
       await unmount(tester);

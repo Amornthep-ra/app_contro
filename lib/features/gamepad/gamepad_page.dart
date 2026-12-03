@@ -373,7 +373,6 @@ class _GamepadPageState extends State<GamepadPage>
   Future<void> _loadPad() async {
     final saved = await _spec.store.load();
     _editor.show(saved.layout, saved.active);
-    await _savePad();
     if (mounted) setState(() {});
   }
 
