@@ -90,7 +90,12 @@ class PadLayoutEditor {
     if (canRedo) _restore(_history.redo(_snapshot));
   }
 
-  void toggleLock(String id) {
+  /// Locks the selected control where it is, or lets it move again.
+  /// Remembers the pad first.
+  void toggleSelectedLock() {
+    final id = selectedId;
+    if (id == null) return;
+    remember();
     if (!locked.remove(id)) locked.add(id);
   }
 

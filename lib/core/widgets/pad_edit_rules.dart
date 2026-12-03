@@ -29,10 +29,6 @@ class PadEditRules {
     required this.diameter,
     required this.minSize,
     required this.maxSize,
-    this.alignsWith,
-    this.wideCentreSnap,
-    this.pinchResize = true,
-    this.nearCollisionWarning = false,
   });
 
   /// Space kept between a control and each side of the pad.
@@ -48,22 +44,8 @@ class PadEditRules {
   final double Function(String id, Size panel) minSize;
   final double Function(String id) maxSize;
 
-  /// Whether dragging [id] snaps in line with [other]; null for never.
-  final bool Function(String id, String other)? alignsWith;
-
-  /// Whether [id] snaps to the pad's centre from further away, by a share
-  /// of the pad instead of [snapPx]; null for never.
-  final bool Function(String id)? wideCentreSnap;
-
-  /// Two fingers resize the selected control.
-  final bool pinchResize;
-
-  /// Warns when a dragged control comes within [nearPx] of the smallest
-  /// gap, not only when it would break it.
-  final bool nearCollisionWarning;
-
+  /// A dragged control this close to a guide moves onto it.
   static const double snapPx = 5.0;
-  static const double nearPx = 10.0;
 
   /// Where the centre of a control [diameter] wide may go on [panel].
   Rect centreArea(Size panel, double diameter) => Rect.fromLTRB(

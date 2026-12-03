@@ -101,8 +101,6 @@ class GamepadVariantSpec {
     this.sendAfterSpeedLoad = false,
     this.lightPressImpact = false,
     this.editToolbarBuzz = false,
-    this.pinchResize = false,
-    this.nearCollisionWarning = false,
     this.editorOpaqueHitTest = false,
     this.guidesUnderButtons = false,
   });
@@ -149,13 +147,6 @@ class GamepadVariantSpec {
   /// Edit toolbar buttons buzz when tapped (8 BTN).
   final bool editToolbarBuzz;
 
-  /// Pinching a selected button in the editor resizes it (8 BTN).
-  final bool pinchResize;
-
-  /// The editor warns when a dragged button comes within 10 px of the
-  /// minimum gap, not only when it touches it (4 BTN).
-  final bool nearCollisionWarning;
-
   /// Editor buttons take taps over their whole square (4 BTN).
   final bool editorOpaqueHitTest;
 
@@ -176,8 +167,6 @@ class GamepadVariantSpec {
       GamepadEditMetrics.panelUnit(panel),
     ),
     maxSize: (_) => kGamepadMaxBtnSize,
-    pinchResize: pinchResize,
-    nearCollisionWarning: nearCollisionWarning,
   );
 
   Iterable<GamepadButtonSpec> get buttons => groups.expand((g) => g.buttons);
@@ -227,7 +216,6 @@ class GamepadVariantSpec {
     defaultLayout: _fourDefaultLayout,
     presetSpeedLevel: true,
     sendAfterSpeedLoad: true,
-    nearCollisionWarning: true,
     editorOpaqueHitTest: true,
     guidesUnderButtons: true,
   );
@@ -275,7 +263,6 @@ class GamepadVariantSpec {
     maxPresses: 2,
     lightPressImpact: true,
     editToolbarBuzz: true,
-    pinchResize: true,
   );
 }
 

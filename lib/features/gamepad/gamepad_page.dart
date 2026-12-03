@@ -537,12 +537,10 @@ class _GamepadPageState extends State<GamepadPage>
   }
 
   void _toggleSelectedLock() {
-    final id = _editor.selectedId;
-    if (id == null) return;
     setState(() {
       // Locking stops a drag of this button without an end event.
       _editDragging = false;
-      _editor.toggleLock(id);
+      _editor.toggleSelectedLock();
     });
   }
 
@@ -1030,11 +1028,7 @@ class _EditablePadPanel extends StatefulWidget {
 class _EditablePadPanelState extends State<_EditablePadPanel> {
   late Map<String, GamepadButtonLayout> _layout;
   bool _initialized = false;
-  bool _showGuideX = false;
-  bool _showGuideY = false;
-  bool _guideSnapActive = false;
-  double? _guideX;
-  double? _guideY;
+  GamepadEditGuideState _guide = GamepadEditGuideState.hidden;
   @override
   void initState() {
     super.initState();
@@ -1047,54 +1041,15 @@ class _EditablePadPanelState extends State<_EditablePadPanel> {
     if (!identical(oldWidget.layout, widget.layout)) {
       _layout = Map<String, GamepadButtonLayout>.from(widget.layout);
     }
-    if (oldWidget.selectedId != widget.selectedId) {
-      _resetGuide(notify: false);
+    // Selecting another button or locking this one ends a drag unreported.
+    if (oldWidget.selectedId != widget.selectedId ||
+        widget.lockedIds.contains(widget.selectedId)) {
+      _guide = GamepadEditGuideState.hidden;
     }
   }
 
-  void _resetGuide({bool notify = true}) {
-    if (!_showGuideX &&
-        !_showGuideY &&
-        !_guideSnapActive &&
-        _guideX == null &&
-        _guideY == null) {
-      return;
-    }
-    void clearState() {
-      _showGuideX = false;
-      _showGuideY = false;
-      _guideSnapActive = false;
-      _guideX = null;
-      _guideY = null;
-    }
-
-    if (notify) {
-      setState(clearState);
-    } else {
-      clearState();
-    }
-  }
-
-  void _handleGuideChanged(GamepadEditGuideState guide) {
-    final nextShowX = guide.showVertical;
-    final nextShowY = guide.showHorizontal;
-    final nextSnap = guide.snap && (nextShowX || nextShowY);
-    final nextX = nextShowX ? guide.verticalX : null;
-    final nextY = nextShowY ? guide.horizontalY : null;
-    if (_showGuideX == nextShowX &&
-        _showGuideY == nextShowY &&
-        _guideSnapActive == nextSnap &&
-        _guideX == nextX &&
-        _guideY == nextY) {
-      return;
-    }
-    setState(() {
-      _showGuideX = nextShowX;
-      _showGuideY = nextShowY;
-      _guideSnapActive = nextSnap;
-      _guideX = nextX;
-      _guideY = nextY;
-    });
+  void _showGuide(GamepadEditGuideState guide) {
+    if (guide != _guide) setState(() => _guide = guide);
   }
 
   @override
@@ -1151,13 +1106,11 @@ class _EditablePadPanelState extends State<_EditablePadPanel> {
           child: IgnorePointer(
             child: CustomPaint(
               painter: GamepadEditAlignmentGuidesPainter(
-                showVertical: _showGuideX,
-                showHorizontal: _showGuideY,
-                verticalX: _guideX,
-                horizontalY: _guideY,
-                color: _guideSnapActive
-                    ? _opacity(const Color(0xFFFACC15), 0.95)
-                    : _opacity(const Color(0xFFFACC15), 0.60),
+                showVertical: _guide.verticalX != null,
+                showHorizontal: _guide.horizontalY != null,
+                verticalX: _guide.verticalX,
+                horizontalY: _guide.horizontalY,
+                color: _opacity(const Color(0xFFFACC15), 0.95),
               ),
             ),
           ),
@@ -1195,11 +1148,8 @@ class _EditablePadPanelState extends State<_EditablePadPanel> {
                 onChanged: (next) {
                   setState(() => _layout[id] = next);
                 },
-                onGuideChanged: _handleGuideChanged,
-                onEnd: () {
-                  _resetGuide();
-                  widget.onLayoutChanged(_layout);
-                },
+                onGuideChanged: _showGuide,
+                onEnd: () => widget.onLayoutChanged(_layout),
                 onSelect: () => widget.onSelect(id),
                 onStart: widget.onStart,
                 onCollision: widget.onCollision,

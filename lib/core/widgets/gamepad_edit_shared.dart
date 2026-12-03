@@ -235,25 +235,28 @@ class GamepadTouchAreaOutline extends StatelessWidget {
 
 /// Where the snap guides are drawn while a control is dragged in the
 /// layout editor (factors 0..1 of the editor box), and whether it snapped.
+
+/// The guide lines a dragged control is on, as shares of the pad; null for
+/// no line.
+@immutable
 class GamepadEditGuideState {
-  final bool showVertical;
-  final bool showHorizontal;
+  const GamepadEditGuideState({this.verticalX, this.horizontalY});
+
+  static const hidden = GamepadEditGuideState();
+
   final double? verticalX;
   final double? horizontalY;
-  final bool snap;
-  const GamepadEditGuideState({
-    required this.showVertical,
-    required this.showHorizontal,
-    required this.verticalX,
-    required this.horizontalY,
-    required this.snap,
-  });
-  const GamepadEditGuideState.hidden()
-    : showVertical = false,
-      showHorizontal = false,
-      verticalX = null,
-      horizontalY = null,
-      snap = false;
+
+  bool get isHidden => verticalX == null && horizontalY == null;
+
+  @override
+  bool operator ==(Object other) =>
+      other is GamepadEditGuideState &&
+      other.verticalX == verticalX &&
+      other.horizontalY == horizontalY;
+
+  @override
+  int get hashCode => Object.hash(verticalX, horizontalY);
 }
 
 class GamepadEditAlignmentGuidesPainter extends CustomPainter {

@@ -109,16 +109,13 @@ double joyMinSizeFactor(String id, Size panel) {
   );
 }
 
-/// How controls move and grow in this pad's layout editor. Face buttons
-/// also line up with each other; sticks snap to the centre from further.
+/// How controls move and grow in this pad's layout editor.
 final PadEditRules kJoyEditRules = PadEditRules(
   edge: const EdgeInsets.all(16),
   edgeWarnPx: 6,
   diameter: joyControlDiameter,
   minSize: joyMinSizeFactor,
   maxSize: (id) => kJoyButtonIds.contains(id) ? kJoyBtnMaxSize : kJoyMaxSize,
-  alignsWith: (_, other) => kJoyButtonIds.contains(other),
-  wideCentreSnap: (id) => !kJoyButtonIds.contains(id),
 );
 
 /// Every control the Joystick pad can show.
@@ -208,11 +205,7 @@ class _JoystickPageState extends State<JoystickPage>
     defaultActive: kJoyDefaultActiveIds,
   );
   int _dragCount = 0;
-  bool _showVGuide = false;
-  bool _showHGuide = false;
-  bool _guideSnap = false;
-  double? _guideV;
-  double? _guideH;
+  GamepadEditGuideState _guide = GamepadEditGuideState.hidden;
   String? _editWarningId;
   Timer? _editWarningTimer;
   final _editNotices = GamepadEditNotices();
@@ -740,13 +733,10 @@ class _JoystickPageState extends State<JoystickPage>
   }
 
   void _toggleSelectedLock() {
-    final id = _editor.selectedId;
-    if (id == null) return;
-    _editor.remember();
     setState(() {
       // Locking stops a drag of this control without an end event.
       _forgetDrags();
-      _editor.toggleLock(id);
+      _editor.toggleSelectedLock();
     });
   }
 
@@ -819,21 +809,8 @@ class _JoystickPageState extends State<JoystickPage>
     if (id == null || id == kBtnCircleId) _circle = false;
   }
 
-  void _setGuideVisibility(
-    bool showV,
-    bool showH, {
-    bool snap = false,
-    double? guideV,
-    double? guideH,
-  }) {
-    if (!mounted) return;
-    setState(() {
-      _showVGuide = showV;
-      _showHGuide = showH;
-      _guideV = showV ? guideV : null;
-      _guideH = showH ? guideH : null;
-      _guideSnap = snap && (showV || showH);
-    });
+  void _showGuide(GamepadEditGuideState guide) {
+    if (mounted && guide != _guide) setState(() => _guide = guide);
   }
 
   /// No drag is going on any more (call inside setState). For drags whose
@@ -841,11 +818,7 @@ class _JoystickPageState extends State<JoystickPage>
   /// with another finger): those never report their end.
   void _forgetDrags() {
     _dragCount = 0;
-    _showVGuide = false;
-    _showHGuide = false;
-    _guideSnap = false;
-    _guideV = null;
-    _guideH = null;
+    _guide = GamepadEditGuideState.hidden;
   }
 
   void _beginDrag() {
@@ -859,13 +832,7 @@ class _JoystickPageState extends State<JoystickPage>
     if (!mounted) return;
     setState(() {
       _dragCount = math.max(0, _dragCount - 1);
-      if (_dragCount == 0) {
-        _showVGuide = false;
-        _showHGuide = false;
-        _guideSnap = false;
-        _guideV = null;
-        _guideH = null;
-      }
+      if (_dragCount == 0) _guide = GamepadEditGuideState.hidden;
     });
   }
 
@@ -1061,25 +1028,19 @@ class _JoystickPageState extends State<JoystickPage>
   }
 
   Widget _buildAlignmentGuides() {
-    if (!editMode || _dragCount == 0 || (!_showVGuide && !_showHGuide)) {
+    if (!editMode || _dragCount == 0 || _guide.isHidden) {
       return const SizedBox.shrink();
     }
-    final theme = Theme.of(context);
-    final cs = theme.colorScheme;
-    final isDark = theme.brightness == Brightness.dark;
-    final color = _guideSnap
-        ? _opacity(const Color(0xFFFACC15), isDark ? 0.92 : 0.85)
-        : _opacity(cs.primary, isDark ? 0.35 : 0.25);
     return Positioned.fill(
       top: _editorTopInset,
       child: IgnorePointer(
         child: CustomPaint(
           painter: GamepadEditAlignmentGuidesPainter(
-            color: color,
-            showVertical: _showVGuide,
-            showHorizontal: _showHGuide,
-            verticalX: _guideV,
-            horizontalY: _guideH,
+            color: _opacity(const Color(0xFFFACC15), 0.95),
+            showVertical: _guide.verticalX != null,
+            showHorizontal: _guide.horizontalY != null,
+            verticalX: _guide.verticalX,
+            horizontalY: _guide.horizontalY,
             strokeWidth: 1.2,
           ),
         ),
@@ -1491,15 +1452,7 @@ class _JoystickPageState extends State<JoystickPage>
         _saveLayout();
         _endDrag();
       },
-      onGuideChanged: (guide) {
-        _setGuideVisibility(
-          guide.showVertical,
-          guide.showHorizontal,
-          snap: guide.snap,
-          guideV: guide.verticalX,
-          guideH: guide.horizontalY,
-        );
-      },
+      onGuideChanged: _showGuide,
       onCollision: _showOverlapWarning,
       onBoundaryWarning: _showBoundaryWarning,
       externalWarning: _editWarningId == id,
@@ -1567,15 +1520,7 @@ class _JoystickPageState extends State<JoystickPage>
         _saveLayout();
         _endDrag();
       },
-      onGuideChanged: (guide) {
-        _setGuideVisibility(
-          guide.showVertical,
-          guide.showHorizontal,
-          snap: guide.snap,
-          guideV: guide.verticalX,
-          guideH: guide.horizontalY,
-        );
-      },
+      onGuideChanged: _showGuide,
       onCollision: _showOverlapWarning,
       onBoundaryWarning: _showBoundaryWarning,
       externalWarning: _editWarningId == id,
