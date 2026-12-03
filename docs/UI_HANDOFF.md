@@ -31,7 +31,7 @@
 | Working branch | **`main`** (= `origin/main`, `99cb5cc` on 2026-12-01). Work on a short branch from `main`, commit, then on the owner's "Merge, push, ลบ": fast-forward into `main`, `git push origin main`, delete the branch. The short branch is never pushed. |
 | Rules file | `CLAUDE.md` at the repo root: every session and subagent loads it (owner rules, workflow, line endings, which model to use for subagents). Keep it short; details stay in this handoff. |
 | Skills | pstack (Lauren Tan's skills) is installed on the owner's PC since 2026-12-01; here its skills run only when the owner types them. See "pstack skills" in section 1. |
-| Tests | `flutter test` → 725 passing (12 skipped); `flutter analyze lib test` → no issues |
+| Tests | `flutter test` → 723 passing (12 skipped); `flutter analyze lib test` → no issues |
 | Flutter used | Owner's PC: 3.44.0 stable at `C:/flutter` (since section 11 work); cloud sessions used 3.47.9. `pubspec.lock` needs Flutter ≥ 3.44 |
 | PR #2 | Still open (`claude/admiring-tesla-o410lj` → `release/2.1.0-android`), history only: `main` already has its work up to `a2d6d12`; its last 27 commits are being ported or skipped one by one ("State on `main`" below). Do not push new work there. |
 | Old branches | `claude/home-lavender-glass`, `claude/quirky-albattani-uads8u`, `claude/clever-johnson-5fxeqr`: old copies, do not use. |
@@ -605,3 +605,13 @@ Plan: `docs/BUTTONS_SHEET_CLEAN_PLAN.md` (findings F1–F7 with renders). Owner 
 - Tests: `gamepad_controls_sheet_test.dart` (state words, no overflow at ×2 on 640×360 and 411×914, the hint only on tall screens), `gamepad_edit_layout_test.dart` finds "Hidden" tiles; 725 passing. Renders: `build/buttons_sheet/before`, `mock`, `after` (not committed).
 - Branch review (fresh Opus subagent): no bugs; no deleted asset is referenced anywhere (lib, test, tool, android, ios, splash / launcher-icon config) and the pubspec asset list is valid. Left as is (same as before): the sheet's height cap leaves out its 56 px padding (the route still keeps it on screen); a tap in the 16 px band around the card does not close it.
 - Not yet verified on a real device.
+
+## 25. Unused UI code removed (structure clean-up, step 1) — DONE
+
+Owner asked for a structure review (2026-12-03) and approved its steps in order: (1) remove unused code, (2) one layout editor shared by Joystick and Gamepad, (3) reading / saving layouts in one shared place. Steps 2 and 3 are not started; each needs its own plan first. Branch `remove-unused-ui`.
+
+- Removed: about 1,470 lines that nothing reachable from `main()` uses: `gamepad_cat_controls.dart` and its test; the old hold / tap / command card widgets in `gamepad_components.dart`; `GamepadEditMoreButton`, `GamepadModeSelector`, `GamepadSizeToolPill` in `gamepad_appbar_controls.dart`; the old editable panel, shell, grid painter, gesture controller and 4-button default layout in `gamepad_edit_shared.dart`.
+- Only deletions: no look, behaviour, BLE or saved data change.
+- Left on purpose: helpers in `core/ble` that only tests call (check each one first); `Back.png`, `Settings.png` (2.4 MB) and 8 icons in `assets/icons/HomeUnified/` that look unused (need before / after renders).
+
+---
