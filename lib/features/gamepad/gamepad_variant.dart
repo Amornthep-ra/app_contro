@@ -8,6 +8,7 @@ import '../../core/ui/control_preset_store.dart';
 import '../../core/ui/control_speed.dart';
 import '../../core/ui/pad_button_face.dart';
 import '../../core/ui/gamepad_edit_metrics.dart';
+import '../../core/widgets/editable_pad_control.dart';
 import '../../core/widgets/gamepad_edit_shared.dart';
 
 /// Command letters shown in CMD and sent as each pad button's value.
@@ -33,6 +34,10 @@ const Map<String, int> kGamepadBleButtons = {
   kCmdSquare: kBleBtnSquare,
   kCmdCircle: kBleBtnCircle,
 };
+
+/// Smallest and largest size of a pad button, as a share of the pad.
+const double kGamepadMinBtnSize = 0.18;
+const double kGamepadMaxBtnSize = 0.8;
 
 /// The two layouts of the Gamepad mode: "4 buttons" (arrows only) and
 /// "8 buttons" (arrows plus △ ✕ □ ○). Each keeps its own saved layout and
@@ -80,7 +85,7 @@ class GamepadButtonGroup {
 /// ([GamepadPage]) is shared.
 @immutable
 class GamepadVariantSpec {
-  const GamepadVariantSpec({
+  GamepadVariantSpec({
     required this.variant,
     required this.controlMode,
     required this.ownerName,
@@ -157,6 +162,24 @@ class GamepadVariantSpec {
   /// Centre snap guides are drawn under the buttons, not over them (4 BTN).
   final bool guidesUnderButtons;
 
+  late final PadEditRules editRules = PadEditRules(
+    edge: const EdgeInsets.fromLTRB(
+      GamepadEditMetrics.safeEdgePad,
+      GamepadEditMetrics.safeTopEdgePad,
+      GamepadEditMetrics.safeEdgePad,
+      GamepadEditMetrics.safeEdgePad,
+    ),
+    edgeWarnPx: GamepadEditMetrics.edgeWarnThresholdPx,
+    diameter: (_, size, panel) => GamepadEditMetrics.sizePx(panel, size),
+    minSize: (_, panel) => GamepadEditMetrics.minSizeFactor(
+      kGamepadMinBtnSize,
+      GamepadEditMetrics.panelUnit(panel),
+    ),
+    maxSize: (_) => kGamepadMaxBtnSize,
+    pinchResize: pinchResize,
+    nearCollisionWarning: nearCollisionWarning,
+  );
+
   Iterable<GamepadButtonSpec> get buttons => groups.expand((g) => g.buttons);
 
   GamepadButtonSpec? buttonFor(String id) {
@@ -189,12 +212,7 @@ class GamepadVariantSpec {
         presetKey: 'active',
         buttons: [
           GamepadButtonSpec('F:forward', 'Forward', kCmdUp, PadGlyph.up),
-          GamepadButtonSpec(
-            'F:backward',
-            'Backward',
-            kCmdDown,
-            PadGlyph.down,
-          ),
+          GamepadButtonSpec('F:backward', 'Backward', kCmdDown, PadGlyph.down),
           GamepadButtonSpec('F:left', 'Left', kCmdLeft, PadGlyph.left),
           GamepadButtonSpec('F:right', 'Right', kCmdRight, PadGlyph.right),
         ],
@@ -242,18 +260,8 @@ class GamepadVariantSpec {
             PadGlyph.triangle,
           ),
           GamepadButtonSpec('R:cross', 'Cross', kCmdCross, PadGlyph.cross),
-          GamepadButtonSpec(
-            'R:square',
-            'Square',
-            kCmdSquare,
-            PadGlyph.square,
-          ),
-          GamepadButtonSpec(
-            'R:circle',
-            'Circle',
-            kCmdCircle,
-            PadGlyph.circle,
-          ),
+          GamepadButtonSpec('R:square', 'Square', kCmdSquare, PadGlyph.square),
+          GamepadButtonSpec('R:circle', 'Circle', kCmdCircle, PadGlyph.circle),
         ],
       ),
     ],

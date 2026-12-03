@@ -16,6 +16,8 @@ import 'package:pb_controller/features/joystick/joystick/joystick_view.dart';
 import 'package:pb_controller/features/joystick/joystick/presentation/joystick.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/gamepad_finders.dart';
+
 Future<void> _loadRoboto() async {
   // Real glyph widths, so the toolbar fits like it does on a phone.
   final loader = FontLoader('Roboto');
@@ -32,12 +34,12 @@ Future<void> _loadRoboto() async {
 
 /// One control page and how to find its draggable controls.
 class _Page {
-  const _Page(this.build, this.controlType, {this.panelType});
+  const _Page(this.build, this.controls, {this.panelType});
 
   final Widget Function() build;
 
-  /// Runtime type name of the page's editable control widget.
-  final String controlType;
+  /// The page's draggable controls (on Joystick: the sticks).
+  final Finder controls;
 
   /// Runtime type name of the box the controls are placed in, when the
   /// page has one (the Joystick pad fills the grid's own box).
@@ -47,15 +49,15 @@ class _Page {
 final _pages = <String, _Page>{
   'four-button': _Page(
     () => const GamepadPage(variant: GamepadVariant.four),
-    '_EditableButton',
+    findEditControls,
     panelType: '_EditablePadPanel',
   ),
   'eight-button': _Page(
     () => const GamepadPage(variant: GamepadVariant.eight),
-    '_EditableButton',
+    findEditControls,
     panelType: '_EditablePadPanel',
   ),
-  'joystick': _Page(() => const JoystickPage(), '_EditableJoystick'),
+  'joystick': _Page(() => const JoystickPage(), findEditJoysticks),
 };
 
 /// Done of the Buttons sheet (the editor toolbar has a Done too).
@@ -354,7 +356,7 @@ void main() {
         }
 
         // Move a control into open space, away from the centre guides.
-        final controls = _byTypeName(page.value.controlType);
+        final controls = page.value.controls;
         final (index, offset) = switch (page.key) {
           'four-button' => (2, const Offset(-170, -40)),
           'eight-button' => (4, const Offset(-200, 0)),
@@ -390,7 +392,7 @@ void main() {
         tester,
       ) async {
         await openEditor(tester, page.value.build());
-        final controls = _byTypeName(page.value.controlType);
+        final controls = page.value.controls;
         // A control and the neighbour it is dragged straight towards.
         final (index, neighbour, offset) = switch (page.key) {
           'four-button' => (2, 3, const Offset(60, 0)),
@@ -431,7 +433,7 @@ void main() {
       testWidgets('joystick: the Buttons tool adds △ ✕ □ ○ to the pad at '
           '${size.width.toInt()}x${size.height.toInt()}', (tester) async {
         await openEditor(tester, const JoystickPage(), size: size);
-        final buttonItems = _byTypeName('_EditableButtonItem');
+        final buttonItems = findEditJoyButtons;
         expect(buttonItems, findsNothing); // Default: two joysticks only.
 
         // On the single tool row, inside the screen, full 48 px slot.
@@ -470,8 +472,8 @@ void main() {
           'deleted ($active)', (tester) async {
         SharedPreferences.setMockInitialValues({'joy_dual_active': active});
         await openEditor(tester, const JoystickPage());
-        final triangle = _byTypeName('_EditableButtonItem');
-        final joysticks = _byTypeName('_EditableJoystick');
+        final triangle = findEditJoyButtons;
+        final joysticks = findEditJoysticks;
         expect(triangle, findsOneWidget);
         final joystickCount = joysticks.evaluate().length;
 
@@ -496,7 +498,7 @@ void main() {
       testWidgets('${page.key}: a deleted button comes back from the Buttons '
           'sheet without Reset', (tester) async {
         await openEditor(tester, page.value.build());
-        final controls = _byTypeName(page.value.controlType);
+        final controls = page.value.controls;
         final count = controls.evaluate().length;
         expect(count, greaterThan(1));
 
@@ -531,7 +533,7 @@ void main() {
         tester,
       ) async {
         await openEditor(tester, page.value.build());
-        final controls = _byTypeName(page.value.controlType);
+        final controls = page.value.controls;
         final count = controls.evaluate().length;
         await tester.tap(controls.first);
         await tester.pumpAndSettle();
@@ -587,15 +589,8 @@ void main() {
         await tester.tap(_sheetDone);
         await tester.pumpAndSettle();
       }
-      expect(_byTypeName('_EditableButtonItem'), findsNWidgets(4));
-      expectNoCrowding(
-        tester,
-        find.byWidgetPredicate(
-          (w) =>
-              w.runtimeType.toString() == '_EditableButtonItem' ||
-              w.runtimeType.toString() == '_EditableJoystick',
-        ),
-      );
+      expect(findEditJoyButtons, findsNWidgets(4));
+      expectNoCrowding(tester, findEditControls);
       expect(tester.takeException(), isNull);
       await closePage(tester);
     });
@@ -625,7 +620,7 @@ void main() {
         // Where ↑ sits by default, as a fraction of the pad.
         await openEditor(tester, page.build());
         final panel = tester.getRect(_byTypeName(page.panelType!));
-        final controls = _byTypeName(page.controlType);
+        final controls = page.controls;
         final rects = [
           for (final e in controls.evaluate())
             tester.getRect(find.byWidget(e.widget)),
@@ -710,7 +705,7 @@ void main() {
       testWidgets('${page.key}: dragging an unselected control selects it '
           'without moving it', (tester) async {
         await openEditor(tester, page.value.build());
-        final controls = _byTypeName(page.value.controlType);
+        final controls = page.value.controls;
         final (index, offset) = switch (page.key) {
           'four-button' => (2, const Offset(-170, -40)),
           'eight-button' => (4, const Offset(-200, 0)),
@@ -799,7 +794,7 @@ void main() {
           'fitted into the pad and can still be resized', (tester) async {
         SharedPreferences.setMockInitialValues(entry.value);
         await openEditor(tester, page.build());
-        final controls = _byTypeName(page.controlType);
+        final controls = page.controls;
         final bounds = page.panelType == null
             ? Offset.zero & tester.view.physicalSize
             : tester.getRect(_byTypeName(page.panelType!));
@@ -834,7 +829,7 @@ void main() {
         // Shown moved into place, but the saved layout is untouched.
         expect(prefs.getString(layoutKey), saved[layoutKey]);
 
-        final controls = _byTypeName(_pages[name]!.controlType);
+        final controls = _pages[name]!.controls;
         await tester.tapAt(rectsOf(tester, controls).first.center);
         await tester.pumpAndSettle();
         await tester.tap(find.byTooltip('Decrease size'));
@@ -916,7 +911,7 @@ void main() {
         SharedPreferences.setMockInitialValues(prefs);
         await openEditor(tester, page.build());
         expect(tester.takeException(), isNull);
-        final controls = _byTypeName(page.controlType);
+        final controls = page.controls;
         expect(controls, findsNWidgets(count));
         final bounds = page.panelType == null
             ? Offset.zero & tester.view.physicalSize
@@ -935,7 +930,7 @@ void main() {
         'joy_dual_active': jsonEncode(<String>[]),
       });
       await openEditor(tester, const JoystickPage());
-      expect(_byTypeName('_EditableJoystick'), findsNWidgets(2));
+      expect(findEditJoysticks, findsNWidgets(2));
       expect(tester.takeException(), isNull);
       await closePage(tester);
     });
@@ -943,7 +938,7 @@ void main() {
     testWidgets('joystick: a one-axis joystick takes the place of the full '
         'one on its side', (tester) async {
       await openEditor(tester, const JoystickPage());
-      final joysticks = _byTypeName('_EditableJoystick');
+      final joysticks = findEditJoysticks;
       Rect leftJoystick() => [
         for (final e in joysticks.evaluate())
           tester.getRect(find.byWidget(e.widget)),
@@ -979,7 +974,7 @@ void main() {
         size: const Size(1180, 820),
       );
       final panel = tester.getRect(_byTypeName('_EditablePadPanel'));
-      final controls = _byTypeName('_EditableButton');
+      final controls = findEditControls;
       for (final e in controls.evaluate()) {
         final rect = tester.getRect(find.byWidget(e.widget));
         expect(rect.width, closeTo(rect.height, 0.5), reason: '$rect');
@@ -1009,7 +1004,7 @@ void main() {
         'joy_dual_active': jsonEncode(['joy_left', 'joy_y_only', 'joy_right']),
       });
       await openEditor(tester, const JoystickPage());
-      expect(_byTypeName('_EditableJoystick'), findsNWidgets(2));
+      expect(findEditJoysticks, findsNWidgets(2));
       expect(tester.takeException(), isNull);
       await closePage(tester);
     });
@@ -1033,7 +1028,7 @@ void main() {
       'four-button': ('_LayoutPadPanel', '_EditablePadPanel'),
       'eight-button': ('_LayoutPadPanel', '_EditablePadPanel'),
       // The editor draws the stick inside a 2 dp frame: compare the frame.
-      'joystick': ('JoystickView', '_EditableJoystick'),
+      'joystick': ('JoystickView', 'EditablePadControl'),
     }.entries) {
       final page = _pages[entry.key]!;
       testWidgets('${entry.key}: the editor\'s pad is the driving pad on a '
@@ -1111,7 +1106,7 @@ void main() {
       testWidgets('${page.key}: the editor draws buttons as in play and '
           'outlines the selected one\'s touch area', (tester) async {
         await openEditor(tester, page.value.build());
-        final controls = _byTypeName(page.value.controlType);
+        final controls = page.value.controls;
         expect(
           find.descendant(of: controls.first, matching: find.byType(ClipOval)),
           findsNothing,
@@ -1137,8 +1132,8 @@ void main() {
         }),
       });
       await openEditor(tester, const JoystickPage());
-      final triangle = _byTypeName('_EditableButtonItem');
-      final stick = _byTypeName('_EditableJoystick');
+      final triangle = findEditJoyButtons;
+      final stick = findEditJoysticks;
       await tester.tapAt(tester.getRect(triangle).center);
       await tester.pumpAndSettle();
       await tester.timedDrag(

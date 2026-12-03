@@ -19,6 +19,8 @@ import 'package:pb_controller/features/gamepad/gamepad_variant.dart';
 import 'package:pb_controller/features/joystick/joystick/presentation/joystick.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/gamepad_finders.dart';
+
 /// Every laid-out box with a size or offset that is not a finite number.
 List<String> _nonFiniteBoxes(WidgetTester tester) {
   final bad = <String>[];
@@ -41,9 +43,6 @@ List<String> _nonFiniteBoxes(WidgetTester tester) {
   }
   return bad;
 }
-
-Finder _byTypeName(String name) =>
-    find.byWidgetPredicate((w) => w.runtimeType.toString() == name);
 
 /// Joystick with both sticks and all four face buttons on the pad.
 const _joyAllActive = [
@@ -155,7 +154,7 @@ void main() {
       // Room again: the face buttons do not overlap one another.
       tester.view.physicalSize = const Size(640, 360);
       await tester.pump(const Duration(milliseconds: 300));
-      final items = _byTypeName('_EditableButtonItem');
+      final items = findEditJoyButtons;
       final rects = [
         for (var i = 0; i < items.evaluate().length; i++)
           tester.getRect(items.at(i)),
@@ -174,7 +173,7 @@ void main() {
       }
 
       // Move a stick (select, then drag) and press Done: both save.
-      final stick = tester.getCenter(_byTypeName('_EditableJoystick').first);
+      final stick = tester.getCenter(findEditJoysticks.first);
       await tester.tapAt(stick);
       await tester.pump(const Duration(milliseconds: 300));
       await tester.dragFrom(stick, const Offset(24, 0));
@@ -236,7 +235,7 @@ void main() {
       // Select a button, start dragging it, then the window gets so short
       // that the editor's pad is 10 px tall (under 16 px: no room for the
       // button inside the edge margin).
-      final button = tester.getCenter(_byTypeName('_EditableButton').at(1));
+      final button = tester.getCenter(findEditControls.at(1));
       await tester.tapAt(button);
       await tester.pump(const Duration(milliseconds: 300));
       final gesture = await tester.startGesture(button);

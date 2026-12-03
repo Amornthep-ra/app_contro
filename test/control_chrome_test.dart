@@ -7,6 +7,8 @@ import 'package:pb_controller/features/gamepad/gamepad_page.dart';
 import 'package:pb_controller/features/joystick/joystick/presentation/joystick.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/gamepad_finders.dart';
+
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
@@ -48,13 +50,7 @@ void main() {
       // (8 BTN edit items are not hit-testable at this test size, also before
       // this change, so only the idle hint is checked there.)
       if (mode.key != 'eight-button') {
-        final controls = find.byWidgetPredicate(
-          (w) => const {
-            '_EditableButton',
-            '_EditableButtonItem',
-            '_EditableJoystick',
-          }.contains(w.runtimeType.toString()),
-        );
+        final controls = findEditControls;
         var picked = controls.first;
         for (var i = 0; i < controls.evaluate().length; i++) {
           picked = controls.at(i);

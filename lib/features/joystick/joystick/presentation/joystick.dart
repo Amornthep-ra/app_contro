@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/widgets/control_input_gate.dart';
 import '../../../../core/widgets/control_page_mixin.dart';
 import '../../../../core/widgets/control_background.dart';
+import '../../../../core/widgets/editable_pad_control.dart';
 import '../../../../core/widgets/gamepad_edit_hint.dart';
 import '../../../../core/ui/gamepad_edit_metrics.dart';
 import '../../../../core/widgets/gamepad_edit_grid.dart';
@@ -106,6 +107,18 @@ double joyMinSizeFactor(String id, Size panel) {
         : kJoyStickMinDiameter,
   );
 }
+
+/// How controls move and grow in this pad's layout editor. Face buttons
+/// also line up with each other; sticks snap to the centre from further.
+final PadEditRules kJoyEditRules = PadEditRules(
+  edge: const EdgeInsets.all(16),
+  edgeWarnPx: 6,
+  diameter: joyControlDiameter,
+  minSize: joyMinSizeFactor,
+  maxSize: (id) => kJoyButtonIds.contains(id) ? kJoyBtnMaxSize : kJoyMaxSize,
+  alignsWith: (_, other) => kJoyButtonIds.contains(other),
+  wideCentreSnap: (id) => !kJoyButtonIds.contains(id),
+);
 
 /// Every control the Joystick pad can show.
 const Set<String> kJoyKnownIds = {
@@ -1667,8 +1680,9 @@ class _JoystickPageState extends State<JoystickPage>
     if (!editMode) {
       return Positioned(left: cx - half, top: cy - half, child: joyWidget);
     }
-    return _EditableJoystick(
+    return EditablePadControl(
       id: id,
+      rules: kJoyEditRules,
       panelSize: size,
       layout: layout,
       allLayouts: allLayouts,
@@ -1700,7 +1714,15 @@ class _JoystickPageState extends State<JoystickPage>
       onCollision: _showOverlapWarning,
       onBoundaryWarning: _showBoundaryWarning,
       externalWarning: _editWarningId == id,
-      child: joyWidget,
+      builder: (_, highlighted) => Container(
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          border: highlighted
+              ? null
+              : Border.all(color: Colors.white70, width: 2),
+        ),
+        child: IgnorePointer(child: joyWidget),
+      ),
     );
   }
 
@@ -1732,8 +1754,9 @@ class _JoystickPageState extends State<JoystickPage>
     if (!editMode) {
       return Positioned(left: cx - half, top: cy - half, child: btnWidget);
     }
-    return _EditableButtonItem(
+    return EditablePadControl(
       id: id,
+      rules: kJoyEditRules,
       panelSize: size,
       layout: layout,
       allLayouts: allLayouts,
@@ -1741,7 +1764,8 @@ class _JoystickPageState extends State<JoystickPage>
       selected: selected,
       dimmed: dimmed,
       locked: _lockedIds.contains(id),
-      glyph: glyph,
+      hitTestBehavior: HitTestBehavior.opaque,
+      selectionMask: PadButtonFace(glyph: glyph),
       onSelect: () => _selectJoystick(id),
       onChanged: (next) {
         setState(() => _layout[id] = next);
@@ -1766,7 +1790,7 @@ class _JoystickPageState extends State<JoystickPage>
       onCollision: _showOverlapWarning,
       onBoundaryWarning: _showBoundaryWarning,
       externalWarning: _editWarningId == id,
-      child: btnWidget,
+      builder: (_, _) => IgnorePointer(child: btnWidget),
     );
   }
 }
@@ -1790,8 +1814,7 @@ class _JoyPressHoldButton extends StatefulWidget {
     this.resetSignal,
   });
   @override
-  State<_JoyPressHoldButton> createState() =>
-      _JoyPressHoldButtonState();
+  State<_JoyPressHoldButton> createState() => _JoyPressHoldButtonState();
 }
 
 class _JoyPressHoldButtonState extends State<_JoyPressHoldButton> {
@@ -1865,502 +1888,4 @@ class _EditSnapshot {
     required this.lockedIds,
     required this.selectedId,
   });
-}
-
-class _EditableJoystick extends StatefulWidget {
-  final String id;
-  final Size panelSize;
-  final GamepadButtonLayout layout;
-  final Map<String, GamepadButtonLayout> allLayouts;
-  final bool snapToGrid;
-  final bool selected;
-  final bool dimmed;
-  final bool locked;
-  final VoidCallback onSelect;
-  final ValueChanged<GamepadButtonLayout> onChanged;
-  final VoidCallback onEnd;
-  final VoidCallback? onStart;
-  final ValueChanged<GamepadEditGuideState>? onGuideChanged;
-  final VoidCallback? onCollision;
-  final VoidCallback? onBoundaryWarning;
-  final bool externalWarning;
-  final Widget child;
-  const _EditableJoystick({
-    required this.id,
-    required this.panelSize,
-    required this.layout,
-    required this.allLayouts,
-    required this.snapToGrid,
-    required this.selected,
-    required this.dimmed,
-    required this.locked,
-    required this.onSelect,
-    required this.onChanged,
-    required this.onEnd,
-    this.onStart,
-    this.onGuideChanged,
-    this.onCollision,
-    this.onBoundaryWarning,
-    this.externalWarning = false,
-    required this.child,
-  });
-  @override
-  State<_EditableJoystick> createState() => _EditableJoystickState();
-}
-
-class _EditableJoystickState extends State<_EditableJoystick> {
-  Offset _startFocal = Offset.zero;
-  GamepadButtonLayout _startLayout = const GamepadButtonLayout(0, 0, 0);
-
-  /// True only while a drag that began on the already-selected control is
-  /// running. A touch on an unselected control just selects it; the rest of
-  /// that gesture must not move it, even though it is selected by then.
-  bool _gestureActive = false;
-  static const double _safeEdgePad = 16.0;
-  static const double _edgeWarnThresholdPx = 6.0;
-  static const double _guideShowThreshold = 0.035;
-  static const double _guideSnapThreshold = 0.018;
-  bool _dragging = false;
-  bool _colliding = false;
-  bool _nearEdgeWarning = false;
-  void _onScaleStart(ScaleStartDetails d) {
-    _gestureActive = false;
-    if (widget.locked) return;
-    if (!widget.selected) {
-      widget.onSelect();
-      return;
-    }
-    _gestureActive = true;
-    _startFocal = d.focalPoint;
-    _startLayout = widget.layout;
-    _dragging = false;
-    _nearEdgeWarning = false;
-    widget.onGuideChanged?.call(const GamepadEditGuideState.hidden());
-    widget.onStart?.call();
-  }
-
-  void _onScaleUpdate(ScaleUpdateDetails d) {
-    if (!_gestureActive || widget.locked || !widget.selected) return;
-    final w = widget.panelSize.width;
-    final h = widget.panelSize.height;
-    final dx = d.focalPoint.dx - _startFocal.dx;
-    final dy = d.focalPoint.dy - _startFocal.dy;
-    final moved = dx.abs() > 1 || dy.abs() > 1;
-    if (moved && !_dragging) {
-      setState(() => _dragging = true);
-    }
-    // A plain drag (scale 1) keeps the size; pinching stays within the
-    // editor's range, never below a usable stick.
-    final nextSize = d.scale == 1.0
-        ? _startLayout.size
-        : (_startLayout.size * d.scale).clamp(
-            joyMinSizeFactor(widget.id, widget.panelSize),
-            kJoyMaxSize,
-          );
-    final sizePx = _px(widget.id, nextSize);
-    final half = sizePx / 2;
-    double cx = _startLayout.cx * w + dx;
-    double cy = _startLayout.cy * h + dy;
-    if (widget.snapToGrid) {
-      cx = GamepadEditMetrics.snapToGrid(cx);
-      cy = GamepadEditMetrics.snapToGrid(cy);
-    }
-    final normalizedCx = cx / w;
-    final normalizedCy = cy / h;
-    final dxCenter = (normalizedCx - 0.5).abs();
-    final dyCenter = (normalizedCy - 0.5).abs();
-    final showV = dxCenter <= _guideShowThreshold;
-    final showH = dyCenter <= _guideShowThreshold;
-    final snapV = dxCenter <= _guideSnapThreshold;
-    final snapH = dyCenter <= _guideSnapThreshold;
-    if (snapV) cx = w * 0.5;
-    if (snapH) cy = h * 0.5;
-    widget.onGuideChanged?.call(
-      GamepadEditGuideState(
-        showVertical: showV,
-        showHorizontal: showH,
-        verticalX: 0.5,
-        horizontalY: 0.5,
-        snap: snapV || snapH,
-      ),
-    );
-    final minX = _safeEdgePad + half;
-    final maxX = w - _safeEdgePad - half;
-    final minY = _safeEdgePad + half;
-    final maxY = h - _safeEdgePad - half;
-    final attemptedOutOfBounds =
-        cx < minX || cx > maxX || cy < minY || cy > maxY;
-    cx = GamepadEditMetrics.clampCentre(cx, minX, maxX);
-    cy = GamepadEditMetrics.clampCentre(cy, minY, maxY);
-    final nearEdge =
-        attemptedOutOfBounds ||
-        ((cx - minX).abs() <= _edgeWarnThresholdPx) ||
-        ((maxX - cx).abs() <= _edgeWarnThresholdPx) ||
-        ((cy - minY).abs() <= _edgeWarnThresholdPx) ||
-        ((maxY - cy).abs() <= _edgeWarnThresholdPx);
-    if (nearEdge != _nearEdgeWarning) {
-      setState(() => _nearEdgeWarning = nearEdge);
-      if (nearEdge) {
-        widget.onBoundaryWarning?.call();
-      }
-    }
-    var collides = false;
-    for (final entry in widget.allLayouts.entries) {
-      if (entry.key == widget.id) continue;
-      final other = entry.value;
-      final ox = other.cx * w;
-      final oy = other.cy * h;
-      final otherSizePx = _px(entry.key, other.size);
-      if (GamepadEditMetrics.crowdsNeighbour(
-        fromCentre: Offset(widget.layout.cx * w, widget.layout.cy * h),
-        fromRadius: _px(widget.id, widget.layout.size) / 2,
-        toCentre: Offset(cx, cy),
-        toRadius: sizePx / 2,
-        otherCentre: Offset(ox, oy),
-        otherRadius: otherSizePx / 2,
-      )) {
-        collides = true;
-        break;
-      }
-    }
-    if (collides) {
-      if (!_colliding) {
-        HapticFeedback.vibrate();
-        setState(() => _colliding = true);
-        widget.onCollision?.call();
-      }
-      return;
-    }
-    if (_colliding) {
-      setState(() => _colliding = false);
-    }
-    widget.onChanged(GamepadButtonLayout(cx / w, cy / h, nextSize));
-  }
-
-  double _px(String id, double size) =>
-      joyControlDiameter(id, size, widget.panelSize);
-
-  @override
-  Widget build(BuildContext context) {
-    final joySize = _px(widget.id, widget.layout.size);
-    final half = joySize / 2;
-    final cx = GamepadEditMetrics.clampCentre(
-      widget.layout.cx * widget.panelSize.width,
-      _safeEdgePad + half,
-      widget.panelSize.width - _safeEdgePad - half,
-    );
-    final cy = GamepadEditMetrics.clampCentre(
-      widget.layout.cy * widget.panelSize.height,
-      _safeEdgePad + half,
-      widget.panelSize.height - _safeEdgePad - half,
-    );
-    final showWarning =
-        _colliding || _nearEdgeWarning || widget.externalWarning;
-    return Positioned(
-      left: cx - half,
-      top: cy - half,
-      child: GestureDetector(
-        onScaleStart: widget.locked ? null : _onScaleStart,
-        onScaleUpdate: widget.locked ? null : _onScaleUpdate,
-        onScaleEnd: widget.locked
-            ? null
-            : (_) {
-                final began = _gestureActive;
-                _gestureActive = false;
-                if (!began) return;
-                widget.onGuideChanged?.call(
-                  const GamepadEditGuideState.hidden(),
-                );
-                if (_colliding || _dragging || _nearEdgeWarning) {
-                  setState(() {
-                    _colliding = false;
-                    _dragging = false;
-                    _nearEdgeWarning = false;
-                  });
-                }
-                widget.onEnd();
-              },
-        onTap: widget.onSelect,
-        child: SizedBox(
-          width: joySize,
-          height: joySize,
-          child: GamepadEditSelectionVisual(
-            selected: widget.selected,
-            dimmed: widget.dimmed,
-            warning: showWarning,
-            child: Container(
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: widget.selected || showWarning
-                    ? null
-                    : Border.all(color: Colors.white70, width: 2),
-              ),
-              child: IgnorePointer(child: widget.child),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _EditableButtonItem extends StatefulWidget {
-  final String id;
-  final Size panelSize;
-  final GamepadButtonLayout layout;
-  final Map<String, GamepadButtonLayout> allLayouts;
-  final bool snapToGrid;
-  final bool selected;
-  final bool dimmed;
-  final bool locked;
-  final PadGlyph glyph;
-  final VoidCallback onSelect;
-  final ValueChanged<GamepadButtonLayout> onChanged;
-  final VoidCallback onEnd;
-  final VoidCallback? onStart;
-  final ValueChanged<GamepadEditGuideState>? onGuideChanged;
-  final VoidCallback? onCollision;
-  final VoidCallback? onBoundaryWarning;
-  final bool externalWarning;
-  final Widget child;
-  const _EditableButtonItem({
-    required this.id,
-    required this.panelSize,
-    required this.layout,
-    required this.allLayouts,
-    required this.snapToGrid,
-    required this.selected,
-    required this.dimmed,
-    required this.locked,
-    required this.glyph,
-    required this.onSelect,
-    required this.onChanged,
-    required this.onEnd,
-    this.onStart,
-    this.onGuideChanged,
-    this.onCollision,
-    this.onBoundaryWarning,
-    this.externalWarning = false,
-    required this.child,
-  });
-  @override
-  State<_EditableButtonItem> createState() => _EditableButtonItemState();
-}
-
-class _EditableButtonItemState extends State<_EditableButtonItem> {
-  Offset _startFocal = Offset.zero;
-  GamepadButtonLayout _startLayout = const GamepadButtonLayout(0, 0, 0);
-
-  /// True only while a drag that began on the already-selected control is
-  /// running. A touch on an unselected control just selects it; the rest of
-  /// that gesture must not move it, even though it is selected by then.
-  bool _gestureActive = false;
-  static const double _safeEdgePad = 16.0;
-  static const double _snapThresholdPx = 5.0;
-  static const double _edgeWarnThresholdPx = 6.0;
-  bool _dragging = false;
-  bool _colliding = false;
-  bool _nearEdgeWarning = false;
-  void _onScaleStart(ScaleStartDetails d) {
-    _gestureActive = false;
-    if (widget.locked) return;
-    if (!widget.selected) {
-      widget.onSelect();
-      return;
-    }
-    _gestureActive = true;
-    _startFocal = d.focalPoint;
-    _startLayout = widget.layout;
-    _dragging = false;
-    _nearEdgeWarning = false;
-    widget.onGuideChanged?.call(const GamepadEditGuideState.hidden());
-    widget.onStart?.call();
-  }
-
-  void _onScaleUpdate(ScaleUpdateDetails d) {
-    if (!_gestureActive || widget.locked || !widget.selected) return;
-    final w = widget.panelSize.width;
-    final h = widget.panelSize.height;
-    final dx = d.focalPoint.dx - _startFocal.dx;
-    final dy = d.focalPoint.dy - _startFocal.dy;
-    final moved = dx.abs() > 1 || dy.abs() > 1;
-    if (moved && !_dragging) {
-      setState(() => _dragging = true);
-    }
-    // A plain drag (scale 1) keeps the size; pinching stays within the
-    // editor's range, never below a pressable button.
-    final nextSize = d.scale == 1.0
-        ? _startLayout.size
-        : (_startLayout.size * d.scale).clamp(
-            joyMinSizeFactor(widget.id, widget.panelSize),
-            kJoyBtnMaxSize,
-          );
-    final sizePx = _px(widget.id, nextSize);
-    final half = sizePx / 2;
-    double cx = _startLayout.cx * w + dx;
-    double cy = _startLayout.cy * h + dy;
-    if (widget.snapToGrid) {
-      cx = GamepadEditMetrics.snapToGrid(cx);
-      cy = GamepadEditMetrics.snapToGrid(cy);
-    }
-    double? snapX;
-    double? snapY;
-    var bestDx = _snapThresholdPx + 1;
-    var bestDy = _snapThresholdPx + 1;
-    final centerX = w / 2;
-    final centerY = h / 2;
-    final dxCenter = (cx - centerX).abs();
-    if (dxCenter <= _snapThresholdPx) {
-      snapX = centerX;
-      bestDx = dxCenter;
-    }
-    final dyCenter = (cy - centerY).abs();
-    if (dyCenter <= _snapThresholdPx) {
-      snapY = centerY;
-      bestDy = dyCenter;
-    }
-    for (final entry in widget.allLayouts.entries) {
-      if (entry.key == widget.id) continue;
-      if (!_isButtonEditId(entry.key)) continue;
-      final other = entry.value;
-      final ox = other.cx * w;
-      final oy = other.cy * h;
-      final dxOther = (cx - ox).abs();
-      final dyOther = (cy - oy).abs();
-      if (dxOther <= _snapThresholdPx && dxOther < bestDx) {
-        snapX = ox;
-        bestDx = dxOther;
-      }
-      if (dyOther <= _snapThresholdPx && dyOther < bestDy) {
-        snapY = oy;
-        bestDy = dyOther;
-      }
-    }
-    if (snapX != null) cx = snapX;
-    if (snapY != null) cy = snapY;
-    widget.onGuideChanged?.call(
-      GamepadEditGuideState(
-        showVertical: snapX != null,
-        showHorizontal: snapY != null,
-        verticalX: snapX != null ? snapX / w : null,
-        horizontalY: snapY != null ? snapY / h : null,
-        snap: snapX != null || snapY != null,
-      ),
-    );
-    final minX = _safeEdgePad + half;
-    final maxX = w - _safeEdgePad - half;
-    final minY = _safeEdgePad + half;
-    final maxY = h - _safeEdgePad - half;
-    final attemptedOutOfBounds =
-        cx < minX || cx > maxX || cy < minY || cy > maxY;
-    cx = GamepadEditMetrics.clampCentre(cx, minX, maxX);
-    cy = GamepadEditMetrics.clampCentre(cy, minY, maxY);
-    final nearEdge =
-        attemptedOutOfBounds ||
-        ((cx - minX).abs() <= _edgeWarnThresholdPx) ||
-        ((maxX - cx).abs() <= _edgeWarnThresholdPx) ||
-        ((cy - minY).abs() <= _edgeWarnThresholdPx) ||
-        ((maxY - cy).abs() <= _edgeWarnThresholdPx);
-    if (nearEdge != _nearEdgeWarning) {
-      setState(() => _nearEdgeWarning = nearEdge);
-      if (nearEdge) {
-        widget.onBoundaryWarning?.call();
-      }
-    }
-    // Keep clear of every control on the pad, joysticks included.
-    var collides = false;
-    for (final entry in widget.allLayouts.entries) {
-      if (entry.key == widget.id) continue;
-      final other = entry.value;
-      final ox = other.cx * w;
-      final oy = other.cy * h;
-      final otherSizePx = _px(entry.key, other.size);
-      if (GamepadEditMetrics.crowdsNeighbour(
-        fromCentre: Offset(widget.layout.cx * w, widget.layout.cy * h),
-        fromRadius: _px(widget.id, widget.layout.size) / 2,
-        toCentre: Offset(cx, cy),
-        toRadius: sizePx / 2,
-        otherCentre: Offset(ox, oy),
-        otherRadius: otherSizePx / 2,
-      )) {
-        collides = true;
-        break;
-      }
-    }
-    if (collides) {
-      if (!_colliding) {
-        HapticFeedback.vibrate();
-        setState(() => _colliding = true);
-        widget.onCollision?.call();
-      }
-      return;
-    }
-    if (_colliding) {
-      setState(() => _colliding = false);
-    }
-    widget.onChanged(GamepadButtonLayout(cx / w, cy / h, nextSize));
-  }
-
-  double _px(String id, double size) =>
-      joyControlDiameter(id, size, widget.panelSize);
-
-  @override
-  Widget build(BuildContext context) {
-    final btnSize = _px(widget.id, widget.layout.size);
-    final half = btnSize / 2;
-    final cx = GamepadEditMetrics.clampCentre(
-      widget.layout.cx * widget.panelSize.width,
-      _safeEdgePad + half,
-      widget.panelSize.width - _safeEdgePad - half,
-    );
-    final cy = GamepadEditMetrics.clampCentre(
-      widget.layout.cy * widget.panelSize.height,
-      _safeEdgePad + half,
-      widget.panelSize.height - _safeEdgePad - half,
-    );
-    final buttonContent = SizedBox(
-      width: btnSize,
-      height: btnSize,
-      child: IgnorePointer(child: widget.child),
-    );
-    return GamepadEditableButtonFrame(
-      left: cx - half,
-      top: cy - half,
-      width: btnSize,
-      height: btnSize,
-      locked: widget.locked,
-      selected: widget.selected,
-      dimmed: widget.dimmed,
-      warning:
-          (_colliding && _dragging) ||
-          _nearEdgeWarning ||
-          widget.externalWarning,
-      selectionMask: PadButtonFace(glyph: widget.glyph),
-      onScaleStart: _onScaleStart,
-      onScaleUpdate: _onScaleUpdate,
-      onScaleEnd: (_) {
-        final began = _gestureActive;
-        _gestureActive = false;
-        if (!began) return;
-        widget.onGuideChanged?.call(const GamepadEditGuideState.hidden());
-        if (_colliding || _dragging || _nearEdgeWarning) {
-          setState(() {
-            _colliding = false;
-            _dragging = false;
-            _nearEdgeWarning = false;
-          });
-        }
-        widget.onEnd();
-      },
-      onTap: widget.onSelect,
-      child: buttonContent,
-    );
-  }
-
-  bool _isButtonEditId(String id) {
-    return id == kBtnTriangleId ||
-        id == kBtnCrossId ||
-        id == kBtnSquareId ||
-        id == kBtnCircleId;
-  }
 }
