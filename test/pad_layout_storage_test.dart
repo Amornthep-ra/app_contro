@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pb_controller/core/ble/ble_manager.dart';
 import 'package:pb_controller/core/utils/orientation_utils.dart';
+import 'package:pb_controller/core/widgets/gamepad_edit_shared.dart';
 import 'package:pb_controller/features/gamepad/gamepad_page.dart';
 import 'package:pb_controller/features/joystick/joystick/presentation/joystick.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -198,6 +199,52 @@ void main() {
         expect(await stored(), afterUse);
         await close(tester);
       });
+
+      for (final cutOff in ['Lock', 'Done', 'leaving the page']) {
+        testWidgets('a move cut off by $cutOff is kept', (tester) async {
+          final controls = find.byType(GamepadEditSelectionVisual);
+          Future<void> openEditor() async {
+            await tester.tap(find.byTooltip('Settings'));
+            await tester.pumpAndSettle();
+            await tester.tap(find.text('Edit layout'));
+            await tester.pumpAndSettle();
+            await tester.pumpAndSettle();
+          }
+
+          await mount(tester, pad, pad.saved);
+          await openEditor();
+          final from = tester.getCenter(controls.first);
+          await tester.tapAt(from);
+          await tester.pumpAndSettle();
+          final finger = await tester.startGesture(from, pointer: 5);
+          await finger.moveBy(const Offset(40, 0));
+          await finger.moveBy(const Offset(60, 20));
+          await tester.pump();
+          final moved = tester.getCenter(controls.first);
+          expect((moved - from).distance, greaterThan(50));
+
+          if (cutOff != 'leaving the page') {
+            await tester.tap(find.byTooltip(cutOff), pointer: 6);
+            await tester.pump();
+            await finger.up();
+            await tester.pumpAndSettle();
+          }
+          await close(tester);
+          if (cutOff == 'leaving the page') await finger.up();
+
+          // As after starting the app again.
+          await mount(tester, pad, {
+            for (final MapEntry(:key, :value) in (await stored()).entries)
+              key: value!,
+          });
+          await openEditor();
+          expect(
+            (tester.getCenter(controls.first) - moved).distance,
+            lessThan(.5),
+          );
+          await close(tester);
+        });
+      }
     });
   }
 }

@@ -103,6 +103,10 @@ class _GamepadPageState extends State<GamepadPage>
 
   /// A button is being moved or sized by touch (the editor tip hides).
   bool _editDragging = false;
+
+  /// A control was moved and that is not saved yet. A drag saves when it
+  /// ends, but Lock, Done or leaving the page can cut it off.
+  bool _moveUnsaved = false;
   String? _editWarningId;
   final _editNotices = GamepadEditNotices();
   Timer? _editWarningTimer;
@@ -258,6 +262,7 @@ class _GamepadPageState extends State<GamepadPage>
 
   @override
   void dispose() {
+    _saveCutOffMove();
     _editWarningTimer?.cancel();
     disposeControlSession();
     _inputResetSignal.dispose();
@@ -372,12 +377,20 @@ class _GamepadPageState extends State<GamepadPage>
     if (mounted) setState(() {});
   }
 
-  Future<void> _savePad() => _spec.store.save(_editor.layout, _editor.ids);
+  Future<void> _savePad() {
+    _moveUnsaved = false;
+    return _spec.store.save(_editor.layout, _editor.ids);
+  }
+
+  void _saveCutOffMove() {
+    if (_moveUnsaved) unawaited(_savePad());
+  }
 
   @override
   void toggleEdit() {
     if (!editMode && !layoutLoaded) return;
     stopControlForEditor();
+    _saveCutOffMove();
     setState(() {
       editMode = !editMode;
       _editWarningId = null;
@@ -442,6 +455,7 @@ class _GamepadPageState extends State<GamepadPage>
   }
 
   void _toggleSelectedLock() {
+    _saveCutOffMove();
     setState(() {
       // Locking stops a drag of this button without an end event.
       _editDragging = false;
@@ -826,6 +840,10 @@ class _GamepadPageState extends State<GamepadPage>
                                               });
                                               _savePad();
                                             },
+                                            onLayoutMoving: (next) {
+                                              _editor.layout = next;
+                                              _moveUnsaved = true;
+                                            },
                                             onLayoutFitted: (next) => setState(
                                               () => _editor.layout = next,
                                             ),
@@ -883,6 +901,9 @@ class _EditablePadPanel extends StatefulWidget {
   final Map<String, GamepadButtonLayout> layout;
   final ValueChanged<Map<String, GamepadButtonLayout>> onLayoutChanged;
 
+  /// The layout at every step of a drag.
+  final ValueChanged<Map<String, GamepadButtonLayout>> onLayoutMoving;
+
   /// The layout moved into place for this screen (missing buttons added,
   /// ones past the edge or overlapping moved). Shown, not saved: only a
   /// real edit is saved, so opening the editor on a smaller screen does not
@@ -904,6 +925,7 @@ class _EditablePadPanel extends StatefulWidget {
     required this.defaultLayout,
     required this.layout,
     required this.onLayoutChanged,
+    required this.onLayoutMoving,
     required this.onLayoutFitted,
     required this.selectedId,
     this.warningId,
@@ -1041,6 +1063,7 @@ class _EditablePadPanelState extends State<_EditablePadPanel> {
                 selectionMask: face,
                 onChanged: (next) {
                   setState(() => _layout[id] = next);
+                  widget.onLayoutMoving(_layout);
                 },
                 onGuideChanged: _showGuide,
                 onEnd: () => widget.onLayoutChanged(_layout),

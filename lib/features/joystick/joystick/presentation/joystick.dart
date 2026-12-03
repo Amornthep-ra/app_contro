@@ -213,6 +213,10 @@ class _JoystickPageState extends State<JoystickPage>
     defaultActive: kJoyDefaultActiveIds,
   );
   int _dragCount = 0;
+
+  /// A control was moved and that is not saved yet. A drag saves when it
+  /// ends, but Lock, Done or leaving the page can cut it off.
+  bool _moveUnsaved = false;
   GamepadEditGuideState _guide = GamepadEditGuideState.hidden;
   String? _editWarningId;
   Timer? _editWarningTimer;
@@ -540,6 +544,7 @@ class _JoystickPageState extends State<JoystickPage>
 
   @override
   void dispose() {
+    _saveCutOffMove();
     _editWarningTimer?.cancel();
     disposeControlSession();
     _leftDebug.dispose();
@@ -666,7 +671,14 @@ class _JoystickPageState extends State<JoystickPage>
     if (mounted) setState(() {});
   }
 
-  Future<void> _savePad() => _store.save(_editor.layout, _editor.ids);
+  Future<void> _savePad() {
+    _moveUnsaved = false;
+    return _store.save(_editor.layout, _editor.ids);
+  }
+
+  void _saveCutOffMove() {
+    if (_moveUnsaved) unawaited(_savePad());
+  }
 
   @override
   void toggleEdit() {
@@ -675,6 +687,7 @@ class _JoystickPageState extends State<JoystickPage>
     // Emergency Stop, and driving again needs Start. (While editing the
     // page sends nothing, not even keepalives.)
     stopControlForEditor();
+    _saveCutOffMove();
     setState(() {
       editMode = !editMode;
       // A drag cut off by Done never ends; the tip must show next time.
@@ -715,6 +728,7 @@ class _JoystickPageState extends State<JoystickPage>
   }
 
   void _toggleSelectedLock() {
+    _saveCutOffMove();
     setState(() {
       // Locking stops a drag of this control without an end event.
       _forgetDrags();
@@ -1399,6 +1413,7 @@ class _JoystickPageState extends State<JoystickPage>
       onSelect: () => _selectJoystick(id),
       onChanged: (next) {
         setState(() => _editor.layout[id] = next);
+        _moveUnsaved = true;
       },
       onStart: () {
         _editor.remember();
@@ -1467,6 +1482,7 @@ class _JoystickPageState extends State<JoystickPage>
       onSelect: () => _selectJoystick(id),
       onChanged: (next) {
         setState(() => _editor.layout[id] = next);
+        _moveUnsaved = true;
       },
       onStart: () {
         _editor.remember();

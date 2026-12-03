@@ -83,6 +83,19 @@ class _EditablePadControlState extends State<EditablePadControl> {
   Offset _centre(GamepadButtonLayout layout) =>
       layout.centreOn(widget.panelSize);
 
+  @override
+  void didUpdateWidget(EditablePadControl oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Locking cuts a drag off: it never reports its end.
+    if (widget.locked) _forgetDrag();
+  }
+
+  void _forgetDrag() {
+    _gestureActive = false;
+    _colliding = false;
+    _nearEdge = false;
+  }
+
   void _onScaleStart(ScaleStartDetails d) {
     _gestureActive = false;
     if (widget.locked) return;
@@ -229,13 +242,9 @@ class _EditablePadControlState extends State<EditablePadControl> {
 
   void _onScaleEnd(ScaleEndDetails _) {
     final began = _gestureActive;
-    _gestureActive = false;
     if (!began) return;
     widget.onGuideChanged(GamepadEditGuideState.hidden);
-    setState(() {
-      _colliding = false;
-      _nearEdge = false;
-    });
+    setState(_forgetDrag);
     widget.onEnd();
   }
 
