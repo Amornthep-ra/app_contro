@@ -233,9 +233,6 @@ class GamepadTouchAreaOutline extends StatelessWidget {
   );
 }
 
-/// Where the snap guides are drawn while a control is dragged in the
-/// layout editor (factors 0..1 of the editor box), and whether it snapped.
-
 /// The guide lines a dragged control is on, as shares of the pad; null for
 /// no line.
 @immutable

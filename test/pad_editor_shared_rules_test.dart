@@ -1,5 +1,7 @@
 // The layout editor works the same way on 4 buttons, 8 buttons and Joystick
 // (docs/EDITOR_MERGE_PLAN.md, D2).
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -19,7 +21,22 @@ final _pads = <String, Widget Function()>{
   'Joystick': () => const JoystickPage(),
 };
 
+Future<void> _loadRoboto() async {
+  final loader = FontLoader('Roboto');
+  for (final path in [
+    'assets/fonts/Roboto/static/Roboto-Regular.ttf',
+    'assets/fonts/Roboto/static/Roboto-Bold.ttf',
+  ]) {
+    loader.addFont(
+      Future.value(ByteData.view(File(path).readAsBytesSync().buffer)),
+    );
+  }
+  await loader.load();
+}
+
 void main() {
+  setUpAll(_loadRoboto);
+
   Future<void> openEditor(WidgetTester tester, Widget page) async {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
@@ -107,29 +124,43 @@ void main() {
         await openEditor(tester, pad.value());
         await tester.tapAt(control(tester, 0).center);
         await tester.pumpAndSettle();
-        // A free spot near the middle of the pad, 3 px off control 1's row.
-        final row = control(tester, 1).center.dy;
-        final target = Offset(914 / 2 - 37, row + 3);
+        await tool(tester, 'Grid');
+        final grid = tester.getRect(
+          find.byKey(const ValueKey('gamepad-edit-grid')),
+        );
+        await tool(tester, 'Grid');
 
-        var gesture = await dragTo(tester, 0, target);
+        // Control 1 to a row 3 px below a grid line, away from any other.
+        final isStick = control(tester, 1).height > 120;
+        final gridLine =
+            grid.top + GamepadEditMetrics.gridStep * (isStick ? 8 : 11);
+        final row = gridLine + 3;
+        await tester.tapAt(control(tester, 1).center);
+        await tester.pumpAndSettle();
+        var gesture = await dragTo(
+          tester,
+          1,
+          Offset(control(tester, 1).center.dx, row),
+        );
+        await gesture.up();
+        await tester.pumpAndSettle();
+        expect(control(tester, 1).center.dy, moreOrLessEquals(row));
+
+        // Control 0 next to it, 2 px off that row.
+        await tester.tapAt(control(tester, 0).center);
+        await tester.pumpAndSettle();
+        final target = Offset(grid.center.dx - 37, row + 2);
+        gesture = await dragTo(tester, 0, target);
         expect(control(tester, 0).center.dy, moreOrLessEquals(row));
         await gesture.up();
         await tester.pumpAndSettle();
         await tool(tester, 'Undo');
 
         await tool(tester, 'Grid');
-        final grid = tester.getRect(
-          find.byKey(const ValueKey('gamepad-edit-grid')),
-        );
+        await tester.tapAt(control(tester, 0).center);
+        await tester.pumpAndSettle();
         gesture = await dragTo(tester, 0, target);
-        final y = control(tester, 0).center.dy - grid.top;
-        final cell = y / GamepadEditMetrics.gridStep;
-        expect(
-          (cell - cell.round()).abs() < .01 ||
-              (y - grid.height / 2).abs() < .01,
-          isTrue,
-          reason: 'on the grid or the middle, was $y',
-        );
+        expect(control(tester, 0).center.dy, moreOrLessEquals(gridLine));
         await gesture.up();
         await tester.pumpAndSettle();
         await close(tester);

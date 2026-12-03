@@ -73,7 +73,6 @@ class _EditablePadControlState extends State<EditablePadControl> {
   /// running. A touch on an unselected control just selects it; the rest of
   /// that gesture must not move it, even though it is selected by then.
   bool _gestureActive = false;
-  bool _dragging = false;
   bool _colliding = false;
 
   bool _nearEdge = false;
@@ -94,7 +93,6 @@ class _EditablePadControlState extends State<EditablePadControl> {
     _gestureActive = true;
     _startFocal = d.focalPoint;
     _startLayout = widget.layout;
-    _dragging = false;
     _nearEdge = false;
     widget.onGuideChanged(GamepadEditGuideState.hidden);
     widget.onStart();
@@ -104,9 +102,6 @@ class _EditablePadControlState extends State<EditablePadControl> {
     if (!_gestureActive || widget.locked || !widget.selected) return;
     final rules = widget.rules;
     final moved = d.focalPoint - _startFocal;
-    if (!_dragging && (moved.dx.abs() > 1 || moved.dy.abs() > 1)) {
-      setState(() => _dragging = true);
-    }
     // A plain drag (scale 1) keeps the size; pinching stays within the
     // editor's range, never below a usable control.
     final size = d.scale == 1.0
@@ -124,32 +119,42 @@ class _EditablePadControlState extends State<EditablePadControl> {
         GamepadEditMetrics.snapToGrid(centre.dy),
       );
     }
-    centre = _snap(centre);
+    final lines = _linesNear(centre);
+    final snapped = Offset(lines.x ?? centre.dx, lines.y ?? centre.dy);
+    // Lining up must not push the control into a neighbour.
+    if (_isFree(snapped, diameter) || !_isFree(centre, diameter)) {
+      centre = snapped;
+    }
     centre = _keepInside(centre, diameter);
-    if (!_hasRoom(centre, diameter / 2)) return;
+    final hasRoom = _hasRoom(centre, diameter / 2);
+    // Only lines the control really is on.
+    widget.onGuideChanged(
+      GamepadEditGuideState(
+        verticalX: hasRoom && lines.x == centre.dx
+            ? centre.dx / widget.panelSize.width
+            : null,
+        horizontalY: hasRoom && lines.y == centre.dy
+            ? centre.dy / widget.panelSize.height
+            : null,
+      ),
+    );
+    if (!hasRoom) return;
     widget.onChanged(GamepadButtonLayout.at(centre, size, widget.panelSize));
   }
 
-  /// [centre] moved onto a guide it is close to, and the guides shown.
-  Offset _snap(Offset centre) {
-    final w = widget.panelSize.width;
-    final h = widget.panelSize.height;
+  /// The lines [centre] is close enough to move onto; null for none.
+  ({double? x, double? y}) _linesNear(Offset centre) {
     final lines = [
-      Offset(w / 2, h / 2),
+      widget.panelSize.center(Offset.zero),
       // With the grid on, the grid is what controls line up with.
       if (!widget.snapToGrid)
         for (final other in widget.allLayouts.entries)
           if (other.key != widget.id) _centre(other.value),
     ];
-    final x = _nearest(centre.dx, lines.map((line) => line.dx));
-    final y = _nearest(centre.dy, lines.map((line) => line.dy));
-    widget.onGuideChanged(
-      GamepadEditGuideState(
-        verticalX: x == null ? null : x / w,
-        horizontalY: y == null ? null : y / h,
-      ),
+    return (
+      x: _nearest(centre.dx, lines.map((line) => line.dx)),
+      y: _nearest(centre.dy, lines.map((line) => line.dy)),
     );
-    return Offset(x ?? centre.dx, y ?? centre.dy);
   }
 
   /// The closest of [lines] within [PadEditRules.snapPx] of [value].
@@ -163,13 +168,15 @@ class _EditablePadControlState extends State<EditablePadControl> {
     return best;
   }
 
+  static Offset _clamped(Offset centre, Rect area) => Offset(
+    GamepadEditMetrics.clampCentre(centre.dx, area.left, area.right),
+    GamepadEditMetrics.clampCentre(centre.dy, area.top, area.bottom),
+  );
+
   /// [centre] kept inside the pad's margins; warns at the edge.
   Offset _keepInside(Offset centre, double diameter) {
     final area = widget.rules.centreArea(widget.panelSize, diameter);
-    final inside = Offset(
-      GamepadEditMetrics.clampCentre(centre.dx, area.left, area.right),
-      GamepadEditMetrics.clampCentre(centre.dy, area.top, area.bottom),
-    );
+    final inside = _clamped(centre, area);
     final warn = widget.rules.edgeWarnPx;
     final nearEdge =
         inside != centre ||
@@ -184,27 +191,32 @@ class _EditablePadControlState extends State<EditablePadControl> {
     return inside;
   }
 
-  /// Whether the control may be at [centre]; warns when it may not.
-  bool _hasRoom(Offset centre, double radius) {
+  /// Whether [centre], once inside the pad, keeps clear of every neighbour.
+  bool _isFree(Offset centre, double diameter) {
+    final area = widget.rules.centreArea(widget.panelSize, diameter);
+    return !_crowds(_clamped(centre, area), diameter / 2);
+  }
+
+  bool _crowds(Offset centre, double radius) {
     final from = _centre(widget.layout);
     final fromRadius = _px(widget.id, widget.layout.size) / 2;
-    var collides = false;
-    for (final entry in widget.allLayouts.entries) {
-      if (entry.key == widget.id) continue;
-      final otherCentre = _centre(entry.value);
-      final otherRadius = _px(entry.key, entry.value.size) / 2;
-      if (GamepadEditMetrics.crowdsNeighbour(
-        fromCentre: from,
-        fromRadius: fromRadius,
-        toCentre: centre,
-        toRadius: radius,
-        otherCentre: otherCentre,
-        otherRadius: otherRadius,
-      )) {
-        collides = true;
-        break;
-      }
-    }
+    return widget.allLayouts.entries.any(
+      (other) =>
+          other.key != widget.id &&
+          GamepadEditMetrics.crowdsNeighbour(
+            fromCentre: from,
+            fromRadius: fromRadius,
+            toCentre: centre,
+            toRadius: radius,
+            otherCentre: _centre(other.value),
+            otherRadius: _px(other.key, other.value.size) / 2,
+          ),
+    );
+  }
+
+  /// Whether the control may be at [centre]; warns when it may not.
+  bool _hasRoom(Offset centre, double radius) {
+    final collides = _crowds(centre, radius);
     if (collides != _colliding) {
       setState(() => _colliding = collides);
       if (collides) {
@@ -222,7 +234,6 @@ class _EditablePadControlState extends State<EditablePadControl> {
     widget.onGuideChanged(GamepadEditGuideState.hidden);
     setState(() {
       _colliding = false;
-      _dragging = false;
       _nearEdge = false;
     });
     widget.onEnd();
@@ -232,15 +243,11 @@ class _EditablePadControlState extends State<EditablePadControl> {
   Widget build(BuildContext context) {
     final diameter = _px(widget.id, widget.layout.size);
     final area = widget.rules.centreArea(widget.panelSize, diameter);
-    final centre = _centre(widget.layout);
+    final centre = _clamped(_centre(widget.layout), area);
     final warning = _colliding || _nearEdge || widget.externalWarning;
     return Positioned(
-      left:
-          GamepadEditMetrics.clampCentre(centre.dx, area.left, area.right) -
-          diameter / 2,
-      top:
-          GamepadEditMetrics.clampCentre(centre.dy, area.top, area.bottom) -
-          diameter / 2,
+      left: centre.dx - diameter / 2,
+      top: centre.dy - diameter / 2,
       child: GestureDetector(
         behavior: widget.hitTestBehavior,
         onScaleStart: widget.locked ? null : _onScaleStart,

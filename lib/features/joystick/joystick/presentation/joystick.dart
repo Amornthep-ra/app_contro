@@ -80,6 +80,9 @@ const double kJoyStickMinDiameter = 96.0;
 double joyBasePx(Size panel, {required bool button}) =>
     GamepadEditMetrics.panelUnit(panel) * 0.45 * (button ? 0.55 : 1.0);
 
+/// Margin the editor keeps between a control and the pad's edge.
+const double kJoyEditEdgePad = 16.0;
+
 /// Drawn and touched diameter of control [id] at [size] on [panel], never
 /// below a pressable button or a usable stick.
 double joyControlDiameter(String id, double size, Size panel) {
@@ -93,7 +96,7 @@ double joyControlDiameter(String id, double size, Size panel) {
           : kJoyStickMinDiameter,
     ),
     panel,
-    16.0, // the editor's edge margin on this pad
+    kJoyEditEdgePad,
   );
 }
 
@@ -111,7 +114,7 @@ double joyMinSizeFactor(String id, Size panel) {
 
 /// How controls move and grow in this pad's layout editor.
 final PadEditRules kJoyEditRules = PadEditRules(
-  edge: const EdgeInsets.all(16),
+  edge: const EdgeInsets.all(kJoyEditEdgePad),
   edgeWarnPx: 6,
   diameter: joyControlDiameter,
   minSize: joyMinSizeFactor,
@@ -185,13 +188,10 @@ class _JoystickPageState extends State<JoystickPage>
   /// driving (see [gamepadEditorTopInset]); 0 while driving.
   double _editorTopInset = 0.0;
 
-  /// Margin the editor keeps between a control and the pad's edge.
-  static const double _editEdgePad = 16.0;
-
   /// Shortest pad side that holds a pressable control inside the editor's
   /// edge margin: 16 + 48 + 16.
   static const double _minFitPanelSide =
-      2 * _editEdgePad + GamepadEditMetrics.minTouchDiameter;
+      2 * kJoyEditEdgePad + GamepadEditMetrics.minTouchDiameter;
 
   static const _presets = ControlPresetStore('joy');
   @override
