@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pb_controller/core/widgets/editable_pad_control.dart';
+import 'package:pb_controller/core/widgets/gamepad_edit_shared.dart';
 import 'package:pb_controller/features/gamepad/gamepad_page.dart';
 import 'package:pb_controller/features/joystick/joystick/presentation/joystick.dart';
 
@@ -22,4 +23,22 @@ final findEditJoyButtons = find.byWidgetPredicate(
 final findEditJoysticks = find.byWidgetPredicate(
   (w) => w is EditablePadControl && !kJoyButtonIds.contains(w.id),
   description: 'joysticks in the editor',
+);
+
+/// Every control in the layout editor, always in the same order: a dragged
+/// one is drawn last, over the others.
+List<String> editControlIds(WidgetTester tester) => [
+  for (final c in tester.widgetList<EditablePadControl>(findEditControls)) c.id,
+]..sort();
+
+/// What is drawn for control [id] in the layout editor.
+Finder findEditVisual(String id) => find.descendant(
+  of: find.byWidgetPredicate((w) => w is EditablePadControl && w.id == id),
+  matching: find.byType(GamepadEditSelectionVisual),
+);
+
+/// What is drawn for the selected control in the layout editor.
+final findSelectedVisual = find.byWidgetPredicate(
+  (w) => w is GamepadEditSelectionVisual && w.selected,
+  description: 'selected control',
 );

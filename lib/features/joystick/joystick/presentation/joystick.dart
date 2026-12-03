@@ -1335,7 +1335,13 @@ class _JoystickPageState extends State<JoystickPage>
                                 ),
                               );
                             }
-                            return gate(Stack(children: widgets));
+                            return gate(
+                              Stack(
+                                children: _dragCount > 0
+                                    ? EditablePadControl.selectedOnTop(widgets)
+                                    : widgets,
+                              ),
+                            );
                           },
                         ),
                       ),

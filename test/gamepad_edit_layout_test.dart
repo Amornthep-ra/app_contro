@@ -1,5 +1,6 @@
 // Layout editor: tool tap areas, grid/snap alignment and control spacing.
 import 'dart:convert';
+import 'dart:math' as math;
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -165,6 +166,54 @@ void main() {
         const Offset(100, 100),
       );
     });
+  });
+
+  test('nearestFreeSpot: no free point of the pad is nearer', () {
+    final random = math.Random(7);
+    const area = Rect.fromLTRB(50, 40, 550, 260);
+    var moved = 0;
+    for (var round = 0; round < 200; round++) {
+      final others = [
+        for (var i = 0; i < 1 + round % 7; i++)
+          (
+            Offset(random.nextDouble() * 600, random.nextDouble() * 300),
+            25 + random.nextDouble() * 50,
+          ),
+      ];
+      final wanted = round % 5 == 0
+          ? others.first.$1
+          : Offset(random.nextDouble() * 600, random.nextDouble() * 300);
+      const radius = 40.0;
+      bool isFree(Offset spot, double gap) =>
+          others.every((o) => (spot - o.$1).distance - radius - o.$2 >= gap);
+      final start = Offset(
+        wanted.dx.clamp(area.left, area.right),
+        wanted.dy.clamp(area.top, area.bottom),
+      );
+      var nearest = double.infinity;
+      for (var x = area.left; x <= area.right; x += 2) {
+        for (var y = area.top; y <= area.bottom; y += 2) {
+          if (isFree(Offset(x, y), GamepadEditMetrics.minControlGap + .02)) {
+            nearest = math.min(nearest, (Offset(x, y) - start).distance);
+          }
+        }
+      }
+      final spot = GamepadEditMetrics.nearestFreeSpot(
+        preferred: wanted,
+        radius: radius,
+        centreArea: area,
+        others: others,
+      );
+      if (spot == null) {
+        expect(nearest, double.infinity, reason: 'round $round');
+        continue;
+      }
+      if (spot != start) moved++;
+      expect(area.inflate(.01).contains(spot), isTrue);
+      expect(isFree(spot, GamepadEditMetrics.minControlGap), isTrue);
+      expect((spot - start).distance, lessThanOrEqualTo(nearest + .01));
+    }
+    expect(moved, greaterThan(50));
   });
 
   group('GamepadEditMetrics.readSavedLayout', () {

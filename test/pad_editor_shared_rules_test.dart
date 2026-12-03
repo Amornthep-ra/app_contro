@@ -151,7 +151,7 @@ void main() {
         await tester.pumpAndSettle();
         final target = Offset(grid.center.dx - 37, row + 2);
         gesture = await dragTo(tester, 0, target);
-        expect(control(tester, 0).center.dy, moreOrLessEquals(row));
+        expect(tester.getCenter(findSelectedVisual).dy, moreOrLessEquals(row));
         await gesture.up();
         await tester.pumpAndSettle();
         await tool(tester, 'Undo');
@@ -160,11 +160,61 @@ void main() {
         await tester.tapAt(control(tester, 0).center);
         await tester.pumpAndSettle();
         gesture = await dragTo(tester, 0, target);
-        expect(control(tester, 0).center.dy, moreOrLessEquals(gridLine));
+        expect(
+          tester.getCenter(findSelectedVisual).dy,
+          moreOrLessEquals(gridLine),
+        );
         await gesture.up();
         await tester.pumpAndSettle();
         await close(tester);
       });
+
+      for (final how in ['letting go', 'Lock', 'Done']) {
+        testWidgets('dragged over another control: follows the finger, and '
+            '$how puts it on the nearest free spot', (tester) async {
+          await openEditor(tester, pad.value());
+          await tester.tapAt(control(tester, 0).center);
+          await tester.pumpAndSettle();
+          final other = control(tester, 1);
+          final finger = other.center + const Offset(8, -12);
+
+          final gesture = await dragTo(tester, 0, finger);
+          final held = tester.getRect(findSelectedVisual);
+          expect((held.center - finger).distance, lessThan(12));
+          expect(find.text("Buttons can't overlap."), findsNothing);
+
+          if (how != 'letting go') {
+            await tester.tap(find.byTooltip(how), pointer: 9);
+            await tester.pump();
+          }
+          await gesture.up();
+          await tester.pumpAndSettle();
+          if (how == 'Done') {
+            await tester.tap(find.byTooltip('Settings'));
+            await tester.pumpAndSettle();
+            await tester.tap(find.text('Edit layout'));
+            await tester.pumpAndSettle();
+            await tester.pumpAndSettle();
+          }
+
+          final rects = [
+            for (var i = 0; i < findEditControls.evaluate().length; i++)
+              control(tester, i),
+          ];
+          double gap(Rect a, Rect b) =>
+              (a.center - b.center).distance - a.width / 2 - b.width / 2;
+          for (final rect in rects.skip(1)) {
+            expect(gap(rects.first, rect), greaterThan(5.9));
+          }
+          // Next to the control it was held over, which did not move.
+          expect(rects[1], other);
+          expect(
+            (rects.first.center - finger).distance,
+            lessThan(other.width + held.width),
+          );
+          await close(tester);
+        });
+      }
 
       testWidgets('Undo also undoes Lock', (tester) async {
         await openEditor(tester, pad.value());

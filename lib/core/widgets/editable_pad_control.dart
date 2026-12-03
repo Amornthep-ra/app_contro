@@ -8,10 +8,10 @@ import 'pad_edit_rules.dart';
 export 'pad_edit_rules.dart';
 
 /// One control in the layout editor: tap to select it, then drag to move
-/// it or pinch to resize it. Place it in a [Stack] the size of the pad.
+/// it or pinch to resize it. It can be dragged over other controls but not
+/// left there: [onChanged] always gets a spot with room, the nearest one. Place it in a [Stack] the size of the pad.
 class EditablePadControl extends StatefulWidget {
-  const EditablePadControl({
-    super.key,
+  EditablePadControl({
     required this.id,
     required this.rules,
     required this.panelSize,
@@ -32,7 +32,7 @@ class EditablePadControl extends StatefulWidget {
     this.hitTestBehavior,
     this.selectionMask,
     required this.builder,
-  });
+  }) : super(key: ValueKey('edit-$id'));
 
   final String id;
   final PadEditRules rules;
@@ -61,6 +61,16 @@ class EditablePadControl extends StatefulWidget {
   /// Draws the control; [highlighted] while it is selected or warned about.
   final Widget Function(BuildContext context, bool highlighted) builder;
 
+  /// [children] of the pad with the selected control last, so a dragged one
+  /// passes over the others.
+  static List<Widget> selectedOnTop(Iterable<Widget> children) {
+    bool isSelected(Widget w) => w is EditablePadControl && w.selected;
+    return [
+      ...children.where((w) => !isSelected(w)),
+      ...children.where(isSelected),
+    ];
+  }
+
   @override
   State<EditablePadControl> createState() => _EditablePadControlState();
 }
@@ -74,6 +84,13 @@ class _EditablePadControlState extends State<EditablePadControl> {
   /// that gesture must not move it, even though it is selected by then.
   bool _gestureActive = false;
   bool _colliding = false;
+
+  /// Where the finger holds the control while there is no room for it
+  /// there; null when it is drawn at its layout.
+  GamepadButtonLayout? _held;
+
+  /// Slides from where it was let go to the spot with room.
+  bool _sliding = false;
 
   bool _nearEdge = false;
 
@@ -92,6 +109,7 @@ class _EditablePadControlState extends State<EditablePadControl> {
 
   void _forgetDrag() {
     _gestureActive = false;
+    _held = null;
     _colliding = false;
     _nearEdge = false;
   }
@@ -104,6 +122,7 @@ class _EditablePadControlState extends State<EditablePadControl> {
       return;
     }
     _gestureActive = true;
+    _sliding = false;
     _startFocal = d.focalPoint;
     _startLayout = widget.layout;
     _nearEdge = false;
@@ -139,7 +158,7 @@ class _EditablePadControlState extends State<EditablePadControl> {
       centre = snapped;
     }
     centre = _keepInside(centre, diameter);
-    final hasRoom = _hasRoom(centre, diameter / 2);
+    final hasRoom = !_crowds(centre, diameter / 2);
     // Only lines the control really is on.
     widget.onGuideChanged(
       GamepadEditGuideState(
@@ -151,8 +170,44 @@ class _EditablePadControlState extends State<EditablePadControl> {
             : null,
       ),
     );
-    if (!hasRoom) return;
-    widget.onChanged(GamepadButtonLayout.at(centre, size, widget.panelSize));
+    final here = GamepadButtonLayout.at(centre, size, widget.panelSize);
+    final pinching = d.scale != 1.0;
+    if (hasRoom != !_colliding) {
+      setState(() => _colliding = !hasRoom);
+      // Dragging over a control is fine; growing into one is refused.
+      if (!hasRoom && pinching) {
+        HapticFeedback.vibrate();
+        widget.onCollision();
+      }
+    }
+    if (hasRoom) {
+      if (_held != null) setState(() => _held = null);
+      widget.onChanged(here);
+    } else if (!pinching) {
+      setState(() => _held = here);
+      final spot = _nearestRoom(centre, diameter);
+      if (spot != null) {
+        widget.onChanged(GamepadButtonLayout.at(spot, size, widget.panelSize));
+      }
+    }
+  }
+
+  /// The spot with room nearest to [centre]: on the grid while it is on.
+  Offset? _nearestRoom(Offset centre, double diameter) {
+    final find = widget.snapToGrid
+        ? GamepadEditMetrics.freeSpotFor
+        : GamepadEditMetrics.nearestFreeSpot;
+    final spot = find(
+      preferred: centre,
+      radius: diameter / 2,
+      centreArea: widget.rules.centreArea(widget.panelSize, diameter),
+      others: [
+        for (final other in widget.allLayouts.entries)
+          if (other.key != widget.id)
+            (_centre(other.value), _px(other.key, other.value.size) / 2),
+      ],
+    );
+    return spot == null || _crowds(spot, diameter / 2) ? null : spot;
   }
 
   /// The lines [centre] is close enough to move onto; null for none.
@@ -227,34 +282,28 @@ class _EditablePadControlState extends State<EditablePadControl> {
     );
   }
 
-  /// Whether the control may be at [centre]; warns when it may not.
-  bool _hasRoom(Offset centre, double radius) {
-    final collides = _crowds(centre, radius);
-    if (collides != _colliding) {
-      setState(() => _colliding = collides);
-      if (collides) {
-        HapticFeedback.vibrate();
-        widget.onCollision();
-      }
-    }
-    return !collides;
-  }
-
   void _onScaleEnd(ScaleEndDetails _) {
     final began = _gestureActive;
     if (!began) return;
     widget.onGuideChanged(GamepadEditGuideState.hidden);
-    setState(_forgetDrag);
+    setState(() {
+      _sliding = _held != null;
+      _forgetDrag();
+    });
     widget.onEnd();
   }
 
   @override
   Widget build(BuildContext context) {
-    final diameter = _px(widget.id, widget.layout.size);
+    final layout = _held ?? widget.layout;
+    final diameter = _px(widget.id, layout.size);
     final area = widget.rules.centreArea(widget.panelSize, diameter);
-    final centre = _clamped(_centre(widget.layout), area);
+    final centre = _clamped(_centre(layout), area);
     final warning = _colliding || _nearEdge || widget.externalWarning;
-    return Positioned(
+    return AnimatedPositioned(
+      duration: _sliding ? const Duration(milliseconds: 150) : Duration.zero,
+      curve: Curves.easeOutCubic,
+      onEnd: () => _sliding = false,
       left: centre.dx - diameter / 2,
       top: centre.dy - diameter / 2,
       child: GestureDetector(

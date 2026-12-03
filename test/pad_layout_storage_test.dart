@@ -13,6 +13,8 @@ import 'package:pb_controller/features/gamepad/gamepad_variant.dart';
 import 'package:pb_controller/features/joystick/joystick/presentation/joystick.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/gamepad_finders.dart';
+
 class _Pad {
   const _Pad({
     required this.page,
@@ -246,7 +248,7 @@ void main() {
           await finger.moveBy(const Offset(40, 0));
           await finger.moveBy(const Offset(60, 20));
           await tester.pump();
-          final moved = tester.getCenter(controls.first);
+          final moved = tester.getCenter(findSelectedVisual);
           expect((moved - from).distance, greaterThan(50));
 
           if (cutOff != 'leaving the page') {

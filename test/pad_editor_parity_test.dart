@@ -9,11 +9,13 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pb_controller/core/ble/ble_manager.dart';
 import 'package:pb_controller/core/utils/orientation_utils.dart';
+import 'package:pb_controller/core/widgets/editable_pad_control.dart';
 import 'package:pb_controller/core/widgets/gamepad_controls_sheet.dart';
 import 'package:pb_controller/core/widgets/gamepad_edit_hint.dart';
 import 'package:pb_controller/core/widgets/gamepad_edit_shared.dart';
@@ -21,6 +23,8 @@ import 'package:pb_controller/core/widgets/gamepad_edit_toolbar.dart';
 import 'package:pb_controller/features/gamepad/gamepad_page.dart';
 import 'package:pb_controller/features/joystick/joystick/presentation/joystick.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'support/gamepad_finders.dart';
 
 const _update = bool.fromEnvironment('UPDATE_PAD_EDITOR');
 const _fixture = 'test/fixtures/pad_editor_trace.json';
@@ -73,7 +77,23 @@ class _Recorder {
   final List<String> steps = [];
   String _saved = '';
 
-  Offset centre(int i) => tester.getCenter(_controls.at(i));
+  /// Ids in drawing order while nothing is dragged (a dragged control is
+  /// drawn last).
+  List<String> _ids = [];
+  List<String> get ids {
+    final now = [
+      for (final c in tester.widgetList<EditablePadControl>(findEditControls))
+        c.id,
+    ];
+    final dragging = tester
+        .widget<GamepadEditHint>(find.byType(GamepadEditHint))
+        .dragging;
+    if (dragging && setEquals(now.toSet(), _ids.toSet())) return _ids;
+    return _ids = now;
+  }
+
+  Finder control(int i) => findEditVisual(ids[i]);
+  Offset centre(int i) => tester.getCenter(control(i));
   int get count => _controls.evaluate().length;
 
   static String _n(double v) => v.toStringAsFixed(1);
@@ -82,8 +102,8 @@ class _Recorder {
     final controls = [
       for (var i = 0; i < count; i++)
         () {
-          final rect = tester.getRect(_controls.at(i));
-          final v = tester.widget<GamepadEditSelectionVisual>(_controls.at(i));
+          final rect = tester.getRect(control(i));
+          final v = tester.widget<GamepadEditSelectionVisual>(control(i));
           return '${_n(rect.center.dx)},${_n(rect.center.dy)}'
               '/${_n(rect.width)}'
               '${v.selected ? ' sel' : ''}${v.dimmed ? ' dim' : ''}'

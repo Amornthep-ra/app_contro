@@ -847,6 +847,7 @@ class _GamepadPageState extends State<GamepadPage>
                                               () => _editor.layout = next,
                                             ),
                                             selectedId: _editor.selectedId,
+                                            dragging: _editDragging,
                                             lockedIds: _editor.locked,
                                             snapToGrid: _showGrid,
                                             onSelect: _selectButton,
@@ -909,6 +910,7 @@ class _EditablePadPanel extends StatefulWidget {
   /// overwrite a layout made on a bigger one.
   final ValueChanged<Map<String, GamepadButtonLayout>> onLayoutFitted;
   final String? selectedId;
+  final bool dragging;
   final String? warningId;
   final Set<String> lockedIds;
   final bool snapToGrid;
@@ -927,6 +929,7 @@ class _EditablePadPanel extends StatefulWidget {
     required this.onLayoutMoving,
     required this.onLayoutFitted,
     required this.selectedId,
+    required this.dragging,
     this.warningId,
     required this.lockedIds,
     required this.snapToGrid,
@@ -1030,49 +1033,52 @@ class _EditablePadPanelState extends State<_EditablePadPanel> {
             ),
           ),
         );
+        final controls = widget.ids.map((id) {
+          final spec = widget.specs[id];
+          final layout = _layout[id];
+          if (spec == null || layout == null) {
+            return const SizedBox.shrink();
+          }
+          // Drawn exactly as in play, so spacing in the editor is what
+          // the driver gets.
+          final face = PadButtonFace(glyph: spec.glyph);
+          return EditablePadControl(
+            id: id,
+            rules: widget.variant.editRules,
+            layout: layout,
+            panelSize: size,
+            allLayouts: _layout,
+            selected: widget.selectedId == id,
+            externalWarning: widget.warningId == id,
+            dimmed: widget.selectedId != null && widget.selectedId != id,
+            locked: widget.lockedIds.contains(id),
+            snapToGrid: widget.snapToGrid,
+            hitTestBehavior: widget.variant.editorOpaqueHitTest
+                ? HitTestBehavior.opaque
+                : null,
+            selectionMask: face,
+            onChanged: (next) {
+              setState(() => _layout[id] = next);
+              widget.onLayoutMoving(_layout);
+            },
+            onGuideChanged: _showGuide,
+            onEnd: () => widget.onLayoutChanged(_layout),
+            onSelect: () => widget.onSelect(id),
+            onStart: widget.onStart,
+            onCollision: widget.onCollision,
+            onBoundaryWarning: widget.onBoundaryWarning,
+            builder: (_, _) => face,
+          );
+        }).toList();
         return Stack(
           children: [
             // Same box the buttons are placed and snapped in.
             if (widget.snapToGrid)
               const Positioned.fill(child: GamepadEditGrid()),
             if (widget.variant.guidesUnderButtons) guides,
-            ...widget.ids.map((id) {
-              final spec = widget.specs[id];
-              final layout = _layout[id];
-              if (spec == null || layout == null) {
-                return const SizedBox.shrink();
-              }
-              // Drawn exactly as in play, so spacing in the editor is what
-              // the driver gets.
-              final face = PadButtonFace(glyph: spec.glyph);
-              return EditablePadControl(
-                id: id,
-                rules: widget.variant.editRules,
-                layout: layout,
-                panelSize: size,
-                allLayouts: _layout,
-                selected: widget.selectedId == id,
-                externalWarning: widget.warningId == id,
-                dimmed: widget.selectedId != null && widget.selectedId != id,
-                locked: widget.lockedIds.contains(id),
-                snapToGrid: widget.snapToGrid,
-                hitTestBehavior: widget.variant.editorOpaqueHitTest
-                    ? HitTestBehavior.opaque
-                    : null,
-                selectionMask: face,
-                onChanged: (next) {
-                  setState(() => _layout[id] = next);
-                  widget.onLayoutMoving(_layout);
-                },
-                onGuideChanged: _showGuide,
-                onEnd: () => widget.onLayoutChanged(_layout),
-                onSelect: () => widget.onSelect(id),
-                onStart: widget.onStart,
-                onCollision: widget.onCollision,
-                onBoundaryWarning: widget.onBoundaryWarning,
-                builder: (_, _) => face,
-              );
-            }),
+            ...widget.dragging
+                ? EditablePadControl.selectedOnTop(controls)
+                : controls,
             if (!widget.variant.guidesUnderButtons) guides,
           ],
         );

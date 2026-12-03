@@ -84,6 +84,89 @@ class GamepadEditMetrics {
     return best ?? start;
   }
 
+  /// The spot nearest to [preferred] inside [centreArea] that leaves at least
+  /// [minControlGap] to every control in [others] (centre, radius); null
+  /// when the pad has none.
+  static Offset? nearestFreeSpot({
+    required Offset preferred,
+    required double radius,
+    required Rect centreArea,
+    required Iterable<(Offset, double)> others,
+  }) {
+    final area = centreArea;
+    if (area.width < 0 || area.height < 0) return null;
+    // The centre may not be inside any of these circles.
+    final rings = [
+      for (final (centre, other) in others)
+        (centre, radius + other + minControlGap + 0.01),
+    ];
+    bool isFree(Offset spot) =>
+        area.inflate(0.001).contains(spot) &&
+        rings.every((ring) => (spot - ring.$1).distance >= ring.$2 - 0.001);
+
+    final start = Offset(
+      preferred.dx.clamp(area.left, area.right),
+      preferred.dy.clamp(area.top, area.bottom),
+    );
+    if (isFree(start)) return start;
+
+    // The nearest free spot is straight out of a circle, or where a circle
+    // meets another one or the edge, or in a corner.
+    final spots = <Offset>[
+      area.topLeft,
+      area.topRight,
+      area.bottomLeft,
+      area.bottomRight,
+    ];
+    for (final (i, (centre, reach)) in rings.indexed) {
+      final out = start - centre;
+      if (out.distance > 0) spots.add(centre + out / out.distance * reach);
+      for (final x in [area.left, area.right]) {
+        final dy2 = reach * reach - (x - centre.dx) * (x - centre.dx);
+        if (dy2 < 0) continue;
+        spots.add(Offset(x, centre.dy - math.sqrt(dy2)));
+        spots.add(Offset(x, centre.dy + math.sqrt(dy2)));
+      }
+      for (final y in [area.top, area.bottom]) {
+        final dx2 = reach * reach - (y - centre.dy) * (y - centre.dy);
+        if (dx2 < 0) continue;
+        spots.add(Offset(centre.dx - math.sqrt(dx2), y));
+        spots.add(Offset(centre.dx + math.sqrt(dx2), y));
+      }
+      for (final (otherCentre, otherReach) in rings.skip(i + 1)) {
+        final between = otherCentre - centre;
+        final d = between.distance;
+        if (d == 0) continue;
+        final along =
+            (d * d + reach * reach - otherReach * otherReach) / (2 * d);
+        final h2 = reach * reach - along * along;
+        if (h2 < 0) continue;
+        final foot = centre + between / d * along;
+        final side = Offset(-between.dy, between.dx) / d * math.sqrt(h2);
+        spots.add(foot + side);
+        spots.add(foot - side);
+      }
+      // Dropped exactly on a control: any way out is as near.
+      if (out.distance == 0) {
+        spots.addAll([
+          centre + Offset(reach, 0),
+          centre - Offset(reach, 0),
+          centre + Offset(0, reach),
+          centre - Offset(0, reach),
+        ]);
+      }
+    }
+    Offset? best;
+    for (final spot in spots) {
+      if (best != null &&
+          (spot - start).distanceSquared >= (best - start).distanceSquared) {
+        continue;
+      }
+      if (isFree(spot)) best = spot;
+    }
+    return best;
+  }
+
   /// A control's saved position read back from storage: centre as
   /// fractions of the pad (kept within 0..1) and size kept within
   /// [minSize]..[maxSize] ([defaultSize] when missing). Null when the entry
