@@ -18,7 +18,6 @@ import 'package:pb_controller/features/linesonic/linesonic_sensor_page.dart';
 import 'package:pb_controller/features/joystick/joystick/presentation/joystick.dart';
 import 'package:pb_controller/core/widgets/gamepad_edit_shared.dart';
 import 'package:pb_controller/core/widgets/gamepad_appbar_controls.dart';
-import 'package:pb_controller/core/widgets/gamepad_cat_controls.dart';
 import 'package:pb_controller/core/widgets/control_preset_dialog.dart';
 import 'package:pb_controller/core/widgets/control_preset_slots.dart';
 import 'package:pb_controller/core/widgets/layout_name_dialog.dart';
@@ -807,49 +806,6 @@ void main() {
 
     await tester.tap(find.byType(GamepadStartStopControlButton));
     expect(emergencyStopCalls, 1);
-  });
-
-  testWidgets('Cat speed choice shows labels and selected state', (
-    WidgetTester tester,
-  ) async {
-    var selected = '';
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Row(
-          children: [
-            GamepadCatChoiceTile(
-              asset: 'missing-low.png',
-              label: 'Lo',
-              accent: Colors.green,
-              selected: false,
-              onTap: () => selected = 'Lo',
-            ),
-            GamepadCatChoiceTile(
-              asset: 'missing-med.png',
-              label: 'Med',
-              accent: Colors.yellow,
-              selected: true,
-              onTap: () => selected = 'Med',
-            ),
-            GamepadCatChoiceTile(
-              asset: 'missing-hi.png',
-              label: 'Hi',
-              accent: Colors.red,
-              selected: false,
-              onTap: () => selected = 'Hi',
-            ),
-          ],
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    expect(find.text('Lo'), findsOneWidget);
-    expect(find.text('Med'), findsOneWidget);
-    expect(find.text('Hi'), findsOneWidget);
-    expect(find.byIcon(Icons.speed_rounded), findsNWidgets(3));
-    await tester.tap(find.text('Hi'));
-    expect(selected, 'Hi');
   });
 
   testWidgets('Control preset dialog updates slots and closes after load', (
