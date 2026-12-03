@@ -606,12 +606,13 @@ Plan: `docs/BUTTONS_SHEET_CLEAN_PLAN.md` (findings F1–F7 with renders). Owner 
 - Branch review (fresh Opus subagent): no bugs; no deleted asset is referenced anywhere (lib, test, tool, android, ios, splash / launcher-icon config) and the pubspec asset list is valid. Left as is (same as before): the sheet's height cap leaves out its 56 px padding (the route still keeps it on screen); a tap in the 16 px band around the card does not close it.
 - Not yet verified on a real device.
 
+---
+
 ## 25. Unused UI code removed (structure clean-up, step 1) — DONE
 
 Owner asked for a structure review (2026-12-03) and approved its steps in order: (1) remove unused code, (2) one layout editor shared by Joystick and Gamepad, (3) reading / saving layouts in one shared place. Steps 2 and 3 are not started; each needs its own plan first. Branch `remove-unused-ui`.
 
 - Removed: about 1,470 lines that nothing reachable from `main()` uses: `gamepad_cat_controls.dart` and its test; the old hold / tap / command card widgets in `gamepad_components.dart`; `GamepadEditMoreButton`, `GamepadModeSelector`, `GamepadSizeToolPill` in `gamepad_appbar_controls.dart`; the old editable panel, shell, grid painter, gesture controller and 4-button default layout in `gamepad_edit_shared.dart`.
 - Only deletions: no look, behaviour, BLE or saved data change.
-- Left on purpose: helpers in `core/ble` that only tests call (check each one first); `Back.png`, `Settings.png` (2.4 MB) and 8 icons in `assets/icons/HomeUnified/` that look unused (need before / after renders).
-
----
+- Left on purpose: helpers in `core/ble` that only tests call (check each one first); `Back.png`, `Settings.png` (2.4 MB; still referenced in code through `AppAssets`, but the toolbar no longer draws them: remove the references first) and 8 icons in `assets/icons/HomeUnified/` no code uses. Both need before / after renders.
+- Branch review (fresh Opus subagent): no bugs, nothing deleted is still referenced; its handoff notes are fixed.
