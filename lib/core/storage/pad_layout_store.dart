@@ -96,24 +96,25 @@ class PadLayoutStore {
         group.prefsKey: jsonEncode(_idsOf(group, ids)),
     };
     final prefs = await SharedPreferences.getInstance();
-    for (final MapEntry(:key, :value) in texts.entries) {
-      await prefs.setString(key, value);
-    }
+    // All at once: a save and a clear must not mix.
+    await Future.wait([
+      for (final MapEntry(:key, :value) in texts.entries)
+        prefs.setString(key, value),
+    ]);
   }
 
   /// Forgets the saved pad, so the default one comes back. Saved layouts
   /// stay.
   Future<void> clear() async {
     final prefs = await SharedPreferences.getInstance();
-    for (final key in [
+    final keys = [
       layoutKey,
       '${layoutKey}_start_stop', // from older versions
       ?oldHalfKeys?.$1,
       ?oldHalfKeys?.$2,
       for (final group in groups) group.prefsKey,
-    ]) {
-      await prefs.remove(key);
-    }
+    ];
+    await Future.wait(keys.map(prefs.remove));
   }
 
   /// Saves the pad in Saved layouts [slot], with [extra] values of the page.

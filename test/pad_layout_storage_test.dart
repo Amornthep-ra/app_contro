@@ -9,6 +9,7 @@ import 'package:pb_controller/core/ble/ble_manager.dart';
 import 'package:pb_controller/core/utils/orientation_utils.dart';
 import 'package:pb_controller/core/widgets/gamepad_edit_shared.dart';
 import 'package:pb_controller/features/gamepad/gamepad_page.dart';
+import 'package:pb_controller/features/gamepad/gamepad_variant.dart';
 import 'package:pb_controller/features/joystick/joystick/presentation/joystick.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -116,6 +117,19 @@ final _pads = <String, _Pad>{
 };
 
 void main() {
+  test('Undo right after Reset: the pad saved last wins', () async {
+    SharedPreferences.setMockInitialValues({});
+    final store = GamepadVariantSpec.four.store;
+    // The page has loaded by the time anyone can tap Reset.
+    await store.load();
+    final cleared = store.clear();
+    final saved = store.save(const {}, ['F:left']);
+    await Future.wait([cleared, saved]);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString('gp4_active_all'), '["F:left"]');
+    expect(prefs.getString('gp4_layout_all'), '{}');
+  });
+
   Future<void> mount(
     WidgetTester tester,
     _Pad pad,
