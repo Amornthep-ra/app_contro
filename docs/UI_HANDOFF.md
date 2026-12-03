@@ -33,7 +33,7 @@
 | Working branch | **`main`** (= `origin/main`, `99cb5cc` on 2026-12-01). Work on a short branch from `main`, commit, then on the owner's "Merge, push, ลบ": fast-forward into `main`, `git push origin main`, delete the branch. The short branch is never pushed. |
 | Rules file | `CLAUDE.md` at the repo root: every session and subagent loads it (owner rules, workflow, line endings, which model to use for subagents). Keep it short; details stay in this handoff. |
 | Skills | pstack (Lauren Tan's skills) is installed on the owner's PC since 2026-12-01; here its skills run only when the owner types them. See "pstack skills" in section 1. |
-| Tests | `flutter test` → 757 passing (12 skipped); `flutter analyze lib test` → no issues |
+| Tests | `flutter test` → 783 passing (12 skipped); `flutter analyze lib test` → no issues |
 | Flutter used | Owner's PC: 3.44.0 stable at `C:/flutter` (since section 11 work); cloud sessions used 3.47.9. `pubspec.lock` needs Flutter ≥ 3.44 |
 | PR #2 | Still open (`claude/admiring-tesla-o410lj` → `release/2.1.0-android`), history only: `main` already has its work up to `a2d6d12`; its last 27 commits are being ported or skipped one by one ("State on `main`" below). Do not push new work there. |
 | Old branches | `claude/home-lavender-glass`, `claude/quirky-albattani-uads8u`, `claude/clever-johnson-5fxeqr`: old copies, do not use. |
@@ -654,3 +654,16 @@ Owner approved `docs/LAYOUT_STORAGE_PLAN.md` "ตามที่แนะนำ"
 - **Tests:** `pad_layout_storage_test.dart` holds the exact stored texts, written by hand. If it fails, users' layouts are at risk: do not just update the texts.
 - Not yet verified on a real device.
 - Branch review (fresh Opus subagent; old and new code gave the same pads for 111 stored-data cases): nothing serious. Fixed: Undo tapped right after Reset could lose which buttons were on the pad.
+
+---
+
+## 28. Layout editor: controls can be dragged over each other — DONE
+
+Owner asked (2026-12-03): a dragged control stopped at its neighbours and felt stuck; let it pass over them, but never be left closer than the allowed gap. Branch `drag-through`. Same on 4 buttons, 8 buttons and Joystick.
+
+- A dragged control follows the finger, drawn over the others, with the red glow while there is no room (gap under 6 px). Letting go there slides it to the **nearest free spot** (owner's choice; it may be off the grid while the Grid is on). Pinching and − / + still stop at a neighbour.
+- Only the picture follows the finger (`_held` in `editable_pad_control.dart`): the layout always holds a spot with room, so Lock, Done or leaving the page in the middle of a drag cannot save overlapping controls.
+- `GamepadEditMetrics.nearestFreeSpot` finds the exact nearest spot. `EditablePadControl.selectedOnTop` draws a dragged control last, so in tests find controls by id (`findEditVisual`, `findSelectedVisual`), not by position, during a drag.
+- Branch review (fresh Opus subagent), fixed: with the Grid on, a nudge or a pinch could throw a button up to 155 px away; controls that were already too close could be left too close.
+- Known, small: touching a held control with a second finger drops it on its free spot at once; Undo with another finger during such a drag only shows after letting go; the control goes behind its neighbours for the 150 ms slide.
+- Not yet verified on a real device.
