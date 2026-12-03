@@ -1,6 +1,6 @@
 # Plan: one layout editor for Gamepad and Joystick (2026-12-03)
 
-> **Status: waiting for the owner's decisions (D1–D3).** No code changed yet. Step 2 of the structure clean-up (`docs/UI_HANDOFF.md` section 25).
+> **Status: DONE** (owner approved D1–D3 as recommended, 2026-12-03); see `docs/UI_HANDOFF.md` section 26. Step 2 of the structure clean-up (`docs/UI_HANDOFF.md` section 25).
 
 > **สรุปสั้น (ไทย):** ตอนนี้โค้ดลากปุ่มเขียนซ้ำ 3 ชุด (ปุ่ม Gamepad, จอย, ปุ่มบนหน้า Joystick) รวมเป็นชุดเดียว · รอบแรกหน้าตาและการทำงานเหมือนเดิม · แล้วค่อยปรับจุดที่แต่ละหน้าทำไม่เหมือนกัน · ไม่แตะ BLE และ layout ที่ผู้ใช้บันทึกไว้
 

@@ -20,6 +20,7 @@
 > **คำแนะนำ "Tap Start to drive" (หัวข้อ 22):** แตะ pad ตอนยังล็อก: ต่อหุ่นยนต์แล้วบอกให้กด Start และมีวงสีเขียวขยายออกจากปุ่ม Start ราว 1 วิ / ยังไม่ต่อบอกให้กด Bluetooth และมีวงสีน้ำเงินที่ปุ่ม Bluetooth · การ์ด Start อยู่ 2 วิ แตะซ้ำไม่กระพริบ กด Start หรือ Bluetooth แล้วการ์ดหาย · สั่นเบาๆ หนึ่งครั้ง · กด Start ตอนยังไม่ต่อแล้วต่อไม่ได้: การ์ดแบบ Bluetooth (ไม่ใช่สีแดง) และวงที่ปุ่ม Bluetooth · เคยต่อหุ่นยนต์ไว้แล้ว แตะ pad จะชี้ไปที่ Start (Start ต่อให้เอง) เว้นแต่ Start เพิ่งต่อไม่ได้ · test ผ่าน 704 ตัว
 > **หน้า LineSonic แบบ clean (หัวข้อ 23):** เมนู, PID Tuning และ Read Sensor ใช้ widget clean ทั้งหมด ไม่มีรูปแมว · PID: แถบ Send all / Send PD + speed อยู่ล่างจอเสมอ, การ์ด step สีขาว (แก้แถบสีเต็มจอ), ปุ่ม 48 px, Presets ใช้หน้าต่างแบบ Saved layouts, ลบ step แล้วกด Undo ได้, ถามก่อน Use / Save ทับ / Delete preset · Sensor: ช่องตัวเลขใหญ่พร้อมแถบระดับ · ข้อความภาษาง่าย · คำสั่ง BLE เหมือนเดิมทุกตัวอักษร (มี test ล็อกไว้) · test ผ่าน 721 ตัว
 > **แผง Buttons แบบ clean (หัวข้อ 24):** แผงขาว ปุ่ม Done สีกรมท่า แต่ละปุ่มบอกเป็นคำ "On pad" / "Hidden" · จอเตี้ยไม่แสดงคำอธิบาย รายการเห็นได้มากขึ้น · ลบ `lavender_glass.dart`, `cat_glass_popup.dart`, รูป PNG ที่ไม่ใช้ 18 รูป (~14 MB) และฟอนต์ Kanit · ไม่มีหน้าไหนเป็น Lavender แล้ว · test ผ่าน 725 ตัว
+> **ตัวจัดวางปุ่มชุดเดียว (หัวข้อ 26):** 4 / 8 buttons และ Joystick ใช้โค้ด Edit layout ชุดเดียวกัน · ทุก pad: ใช้สองนิ้วปรับขนาดได้, ปุ่มดูดเข้ากลางจอและแนวเดียวกับปุ่มอื่น, Undo ย้อน Lock ได้ · layout ที่บันทึกไว้และ BLE เหมือนเดิม · test ผ่าน 738 ตัว
 > **กฎจากเจ้าของ:** ห้ามแก้อะไรที่กระทบ Arduino Library (ดูหัวข้อ 0)
 
 ---
@@ -31,7 +32,7 @@
 | Working branch | **`main`** (= `origin/main`, `99cb5cc` on 2026-12-01). Work on a short branch from `main`, commit, then on the owner's "Merge, push, ลบ": fast-forward into `main`, `git push origin main`, delete the branch. The short branch is never pushed. |
 | Rules file | `CLAUDE.md` at the repo root: every session and subagent loads it (owner rules, workflow, line endings, which model to use for subagents). Keep it short; details stay in this handoff. |
 | Skills | pstack (Lauren Tan's skills) is installed on the owner's PC since 2026-12-01; here its skills run only when the owner types them. See "pstack skills" in section 1. |
-| Tests | `flutter test` → 723 passing (12 skipped); `flutter analyze lib test` → no issues |
+| Tests | `flutter test` → 738 passing (12 skipped); `flutter analyze lib test` → no issues |
 | Flutter used | Owner's PC: 3.44.0 stable at `C:/flutter` (since section 11 work); cloud sessions used 3.47.9. `pubspec.lock` needs Flutter ≥ 3.44 |
 | PR #2 | Still open (`claude/admiring-tesla-o410lj` → `release/2.1.0-android`), history only: `main` already has its work up to `a2d6d12`; its last 27 commits are being ported or skipped one by one ("State on `main`" below). Do not push new work there. |
 | Old branches | `claude/home-lavender-glass`, `claude/quirky-albattani-uads8u`, `claude/clever-johnson-5fxeqr`: old copies, do not use. |
@@ -409,7 +410,7 @@ Plan: `docs/GAMEPAD_MERGE_PLAN.md`. Owner approved "ตามที่แนะ�
 ### Code
 - `lib/features/gamepad/gamepad_page.dart`: `GamepadPage(variant:)`. Held buttons are one set of command letters; CMD letters, packets and the send loop are shared.
 - `lib/features/gamepad/gamepad_variant.dart`: `GamepadVariant { four, eight }`, `GamepadVariantSpec` (button groups and their prefs / preset keys, layout key, 8 BTN's old half layouts, Saved layouts store, CMD text + measured sample, default layout, owner name, press limit) and the command letters / BLE buttons.
-- Kept per layout because a user can notice them (options on the spec, candidates to unify later with the owner's OK): 4 = Saved layouts store the Lo/Med/Hi label and old ones load from it, a packet after the speed loads, near-collision warning in the editor, whole-square taps in the editor, snap guides under the buttons; 8 = at most two presses at once (a third finger is ignored with a click), light tap before the buzz, edit toolbar buzz, pinch-resize in the editor.
+- Kept per layout because a user can notice them (options on the spec, candidates to unify later with the owner's OK): 4 = Saved layouts store the Lo/Med/Hi label and old ones load from it, a packet after the speed loads, whole-square taps in the editor, snap guides under the buttons; 8 = at most two presses at once (a third finger is ignored with a click), light tap before the buzz, edit toolbar buzz. (Near-collision warning and pinch-resize were here too; the same on every pad since section 26.)
 - Made the same with no visible change: undo/redo clears the warning highlight, a drag redraws at once, reset clears held input; 4 BTN's clamp of a centre to the pad was dropped (layouts are fitted first).
 - Internal names unchanged: `ControlMode.fourButton` / `eightButton`, `last_control_mode` values, routes `/gamepad-4-button` / `/gamepad-8-button`, mode-switch log sources, owner names `gamepad_4` / `gamepad_8`, every `gp4_*` / `gp8_*` key. **No user data migration.** New key `last_gamepad_mode` (the layout Gamepad offers when coming from Joystick).
 - Names users see: `controlModeName` = "Gamepad · 4 buttons" / "Gamepad · 8 buttons" / "Joystick"; Settings section "Layout · Gamepad · 8 buttons".
@@ -610,9 +611,29 @@ Plan: `docs/BUTTONS_SHEET_CLEAN_PLAN.md` (findings F1–F7 with renders). Owner 
 
 ## 25. Unused UI code removed (structure clean-up, step 1) — DONE
 
-Owner asked for a structure review (2026-12-03) and approved its steps in order: (1) remove unused code, (2) one layout editor shared by Joystick and Gamepad, (3) reading / saving layouts in one shared place. Steps 2 and 3 are not started; each needs its own plan first. Branch `remove-unused-ui`.
+Owner asked for a structure review (2026-12-03) and approved its steps in order: (1) remove unused code, (2) one layout editor shared by Joystick and Gamepad, (3) reading / saving layouts in one shared place. Step 2 is done (section 26); step 3 is not started and needs its own plan first. Branch `remove-unused-ui`.
 
 - Removed: about 1,470 lines that nothing reachable from `main()` uses: `gamepad_cat_controls.dart` and its test; the old hold / tap / command card widgets in `gamepad_components.dart`; `GamepadEditMoreButton`, `GamepadModeSelector`, `GamepadSizeToolPill` in `gamepad_appbar_controls.dart`; the old editable panel, shell, grid painter, gesture controller and 4-button default layout in `gamepad_edit_shared.dart`.
 - Only deletions: no look, behaviour, BLE or saved data change.
 - Left on purpose: helpers in `core/ble` that only tests call (check each one first); `Back.png`, `Settings.png` (2.4 MB; still referenced in code through `AppAssets`, but the toolbar no longer draws them: remove the references first) and 8 icons in `assets/icons/HomeUnified/` no code uses. Both need before / after renders.
 - Branch review (fresh Opus subagent): no bugs, nothing deleted is still referenced; its handoff notes are fixed.
+
+---
+
+## 26. One layout editor for Gamepad and Joystick (structure clean-up, step 2) — DONE
+
+Owner approved `docs/EDITOR_MERGE_PLAN.md` "ตามที่แนะนำ" (D1 merge first with nothing visible changed; D2 then the same behaviour on every pad; D3 edge margins stay). Branch `editor-merge`, one commit per step (E0–E5).
+
+- **Where things are now** (all in `lib/core/widgets/`):
+  - `editable_pad_control.dart`: `EditablePadControl`, the one draggable control (button or stick). It replaced three copies.
+  - `pad_edit_rules.dart`: `PadEditRules`, what differs per pad (edge margins, size limits, drawn size), and the shared fit / free spot / resize maths. Gamepad's rules come from `GamepadVariantSpec.editRules`, Joystick's are `kJoyEditRules`.
+  - `pad_layout_editor.dart`: `PadLayoutEditor`, the layout being edited: selection, lock, add / remove, reset, undo / redo. No BLE and no storage inside.
+  - The pages keep what they send, their default layouts, which controls exist and their saved keys.
+- **Changed for the user** (E4), the same on 4 buttons, 8 buttons and Joystick: two fingers resize the selected control; a dragged control moves onto the pad's centre lines and in line with other controls within 5 px, with a yellow line; while the Grid is on, the grid and the centre lines are used instead of other controls; only a real overlap warns; Undo also undoes Lock.
+- A control does not move for a drag of up to 5 px off a line it is on (default layouts are lined up); that is what D2's 5 px means. If the owner finds it sticky, lower `PadEditRules.snapPx`.
+- Known, older than this branch: on Gamepad, locking a button with a second finger while dragging it loses that move when the editor closes.
+- Branch review (fresh Opus subagent): nothing serious. Fixed: lining up could push a control into a neighbour and block it; a guide could show for a line the control was not on; the Grid test could not fail.
+- Small differences kept: Gamepad's red glow after a refused − / + stays until the next action, Joystick's fades after 0.9 s; edge margins (Gamepad 4 px top, 12 px other sides; Joystick 16 px).
+- Unchanged: BLE, button IDs, telemetry, `gp4_*` / `gp8_*` / `joy_*` keys and their format, default layouts.
+- **Tests:** `pad_editor_parity_test.dart` plays a long editing script on all three pads at two sizes and compares every step with `test/fixtures/pad_editor_trace.json`. After a change on purpose: `flutter test test/pad_editor_parity_test.dart --dart-define=UPDATE_PAD_EDITOR=true`, then read the fixture's diff. `pad_editor_shared_rules_test.dart` checks D2 on each pad. E1–E3 left every step and 72 renders identical.
+- Not yet verified on a real device.
