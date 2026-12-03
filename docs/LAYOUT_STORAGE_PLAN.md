@@ -1,6 +1,6 @@
 # Plan: one place that saves and loads pad layouts (2026-12-03)
 
-> **Status: waiting for the owner's decisions (D1–D3).** No code changed yet. Step 3 of the structure clean-up (`docs/UI_HANDOFF.md` section 25).
+> **Status: DONE** (owner approved D1–D3 as recommended, 2026-12-03); see `docs/UI_HANDOFF.md` section 27. Step 3 of the structure clean-up (`docs/UI_HANDOFF.md` section 25).
 
 > **สรุปสั้น (ไทย):** โค้ดบันทึก/โหลด layout เขียนซ้ำในหน้า Gamepad และ Joystick รวมเป็นชุดเดียว · ข้อมูลที่ผู้ใช้บันทึกไว้ใช้ได้เหมือนเดิม · แก้บั๊กที่ตำแหน่งปุ่มหายเมื่อกด Lock หรือ Done ขณะนิ้วอีกข้างยังลากปุ่มอยู่
 
