@@ -745,36 +745,8 @@ class _JoystickPageState extends State<JoystickPage>
     Map<String, GamepadButtonLayout> layout,
     Map<String, GamepadButtonLayout> saved,
   ) {
-    // Nothing fits on a pad with no room, and x / 0 would be NaN.
-    if (panel.isEmpty) return layout;
-    final w = panel.width;
-    final h = panel.height;
-    final placed = [
-      for (final id in GamepadEditMetrics.savedFirst(
-        _fitOrder,
-        saved.containsKey,
-      ))
-        if (_activeIds.contains(id) && layout[id] != null) (id, layout[id]!),
-    ];
-    double radius(String id, GamepadButtonLayout l) =>
-        joyControlDiameter(id, l.size, panel) / 2;
-    final fitted = GamepadEditMetrics.fitLayout(
-      panel: panel,
-      pad: const EdgeInsets.all(_editEdgePad),
-      controls: [
-        for (final (id, l) in placed)
-          (Offset(l.cx * w, l.cy * h), radius(id, l)),
-      ],
-    );
-    Map<String, GamepadButtonLayout>? out;
-    for (var i = 0; i < placed.length; i++) {
-      final (id, l) = placed[i];
-      final spot = fitted[i];
-      if ((spot - Offset(l.cx * w, l.cy * h)).distance <= 0.5) continue;
-      out ??= Map<String, GamepadButtonLayout>.from(layout);
-      out[id] = GamepadButtonLayout(spot.dx / w, spot.dy / h, l.size);
-    }
-    return out ?? layout;
+    final order = GamepadEditMetrics.savedFirst(_fitOrder, saved.containsKey);
+    return kJoyEditRules.fit(panel, order.where(_activeIds.contains), layout);
   }
 
   bool _isLeftJoy(String id) => id == kJoyLeftId || id == kJoyYOnlyId;
@@ -882,42 +854,14 @@ class _JoystickPageState extends State<JoystickPage>
         _activeIds.add(id);
         if (panel != null) {
           final def = _defaultLayout(panel, _activeIds)[id];
-          if (def != null) _layout[id] = _placeOnFreeSpot(id, def, panel);
+          if (def != null) {
+            _layout[id] = kJoyEditRules.freeSpot(id, def, panel, _layout);
+          }
         }
       }
     });
     _saveLayout();
     _saveActive();
-  }
-
-  /// [def] moved to the nearest spot that does not crowd the controls
-  /// already on the pad. New buttons used to land on the right joystick.
-  GamepadButtonLayout _placeOnFreeSpot(
-    String id,
-    GamepadButtonLayout def,
-    Size panel,
-  ) {
-    double radius(String key, GamepadButtonLayout layout) =>
-        joyControlDiameter(key, layout.size, panel) / 2;
-    // Same edge rule as dragging a control on this page.
-    const edge = 16.0;
-    final w = panel.width;
-    final h = panel.height;
-    final r = radius(id, def);
-    final spot = GamepadEditMetrics.freeSpotFor(
-      preferred: Offset(def.cx * w, def.cy * h),
-      radius: r,
-      centreArea: Rect.fromLTRB(edge + r, edge + r, w - edge - r, h - edge - r),
-      others: [
-        for (final other in _activeIds)
-          if (other != id && _layout[other] != null)
-            (
-              Offset(_layout[other]!.cx * w, _layout[other]!.cy * h),
-              radius(other, _layout[other]!),
-            ),
-      ],
-    );
-    return GamepadButtonLayout(spot.dx / w, spot.dy / h, def.size);
   }
 
   void _removeSelected() {
@@ -1124,16 +1068,6 @@ class _JoystickPageState extends State<JoystickPage>
   void _showSizeLimit(bool atMax) =>
       _editNotices.showSizeLimit(context, atMax: atMax);
 
-  void _showSizeEdgeWarning() {
-    const msg = 'Keep buttons inside the screen.';
-    showGamepadTopNotice(
-      context,
-      message: msg,
-      duration: const Duration(milliseconds: 900),
-      style: GamepadNoticeStyle.warning,
-    );
-  }
-
   void _showBoundaryWarning() => _editNotices.showBoundaryWarning(context);
 
   void _showOverlapWarning() => _editNotices.showOverlapWarning(context);
@@ -1158,78 +1092,27 @@ class _JoystickPageState extends State<JoystickPage>
     if (id == null) return;
     if (_lockedIds.contains(id)) return;
     final panel = _panelSize;
-    if (panel == null) return;
-    final current = _layout[id];
-    if (current == null) return;
-    final w = panel.width;
-    final h = panel.height;
-    double px(String key, double size) => joyControlDiameter(key, size, panel);
-    // Never below a pressable button or a usable stick on this screen.
-    final minSize = joyMinSizeFactor(id, panel);
-    final maxSize = _isButtonId(id) ? kJoyBtnMaxSize : kJoyMaxSize;
-    final nextSize = (current.size + delta).clamp(minSize, maxSize);
-    if (delta < 0 ? nextSize >= current.size : nextSize <= current.size) {
-      _showSizeLimit(delta > 0);
-      _flashEditWarning(id);
-      return;
-    }
-    final sizePx = px(id, nextSize);
-    final half = sizePx / 2;
-    final rawCx = current.cx * w;
-    final rawCy = current.cy * h;
-    const safeEdgePad = 16.0;
-    final minX = safeEdgePad + half;
-    final maxX = w - safeEdgePad - half;
-    final minY = safeEdgePad + half;
-    final maxY = h - safeEdgePad - half;
-    // Shrinking is always allowed, in place: it is how a control that an
-    // older layout or another screen size left past the edge gets fixed.
-    final growing = nextSize > current.size;
-    if (growing &&
-        (rawCx < minX || rawCx > maxX || rawCy < minY || rawCy > maxY)) {
-      HapticFeedback.vibrate();
-      _showBoundaryWarning();
-      _flashEditWarning(id);
-      return;
-    }
-    final double cx = growing ? rawCx.clamp(minX, maxX) : rawCx;
-    final double cy = growing ? rawCy.clamp(minY, maxY) : rawCy;
-    final edgeAdjusted = (cx - rawCx).abs() > 0.01 || (cy - rawCy).abs() > 0.01;
-    var collides = false;
-    for (final entry in _layout.entries) {
-      if (entry.key == id) continue;
-      final other = entry.value;
-      final ox = other.cx * w;
-      final oy = other.cy * h;
-      final otherSizePx = px(entry.key, other.size);
-      if (GamepadEditMetrics.crowdsNeighbour(
-        fromCentre: Offset(current.cx * w, current.cy * h),
-        fromRadius: px(id, current.size) / 2,
-        toCentre: Offset(cx, cy),
-        toRadius: sizePx / 2,
-        otherCentre: Offset(ox, oy),
-        otherRadius: otherSizePx / 2,
-      )) {
-        collides = true;
-        break;
-      }
-    }
-    if (collides) {
-      HapticFeedback.vibrate();
-      _showOverlapWarning();
-      _flashEditWarning(id);
-      return;
-    }
-    _pushHistory();
-    setState(() {
-      final next = Map<String, GamepadButtonLayout>.from(_layout);
-      next[id] = GamepadButtonLayout(cx / w, cy / h, nextSize);
-      _layout = next;
-      _editWarningId = null;
-    });
-    _saveLayout();
-    if (edgeAdjusted) {
-      _showSizeEdgeWarning();
+    if (panel == null || _layout[id] == null) return;
+    final (result, next) = kJoyEditRules.resize(id, delta, panel, _layout);
+    switch (result) {
+      case PadResizeResult.sizeLimit:
+        _showSizeLimit(delta > 0);
+        _flashEditWarning(id);
+      case PadResizeResult.edge:
+        HapticFeedback.vibrate();
+        _showBoundaryWarning();
+        _flashEditWarning(id);
+      case PadResizeResult.overlap:
+        HapticFeedback.vibrate();
+        _showOverlapWarning();
+        _flashEditWarning(id);
+      case PadResizeResult.done:
+        _pushHistory();
+        setState(() {
+          _layout = {..._layout, id: next!};
+          _editWarningId = null;
+        });
+        _saveLayout();
     }
   }
 

@@ -13,6 +13,14 @@ class GamepadButtonLayout {
 
   const GamepadButtonLayout(this.cx, this.cy, this.size);
 
+  /// A control of [size] with its centre at [centre] on a pad of [panel].
+  GamepadButtonLayout.at(Offset centre, this.size, Size panel)
+    : cx = centre.dx / panel.width,
+      cy = centre.dy / panel.height;
+
+  /// The centre in logical pixels on a pad of [panel].
+  Offset centreOn(Size panel) => Offset(cx * panel.width, cy * panel.height);
+
   GamepadButtonLayout copyWith({double? cx, double? cy, double? size}) {
     return GamepadButtonLayout(cx ?? this.cx, cy ?? this.cy, size ?? this.size);
   }

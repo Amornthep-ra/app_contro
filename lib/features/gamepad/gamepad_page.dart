@@ -545,73 +545,29 @@ class _GamepadPageState extends State<GamepadPage>
     final id = _selectedId;
     if (id == null) return;
     if (_lockedIds.contains(id)) return;
-    final panelSize = _panelSize;
-    final current = _layoutAll[id];
-    if (panelSize == null || current == null) return;
-    final w = panelSize.width;
-    final h = panelSize.height;
-    final s = GamepadEditMetrics.panelUnit(panelSize);
-    final minSize = GamepadEditMetrics.minSizeFactor(kGamepadMinBtnSize, s);
-    final nextSize = (current.size + delta).clamp(minSize, kGamepadMaxBtnSize);
-    if (delta < 0 ? nextSize >= current.size : nextSize <= current.size) {
-      _showSizeLimit(delta > 0);
-      _flashEditWarning(id);
-      return;
+    final panel = _panelSize;
+    if (panel == null || _layoutAll[id] == null) return;
+    final (result, next) = _spec.editRules.resize(id, delta, panel, _layoutAll);
+    switch (result) {
+      case PadResizeResult.sizeLimit:
+        _showSizeLimit(delta > 0);
+        _flashEditWarning(id);
+      case PadResizeResult.edge:
+        HapticFeedback.vibrate();
+        setState(() => _editWarningId = id);
+        _showBoundaryWarning();
+      case PadResizeResult.overlap:
+        HapticFeedback.vibrate();
+        setState(() => _editWarningId = id);
+        _showOverlapWarning();
+      case PadResizeResult.done:
+        _pushHistory();
+        setState(() {
+          _layoutAll = {..._layoutAll, id: next!};
+          _editWarningId = null;
+        });
+        _saveLayout(_spec.layoutKey, _layoutAll);
     }
-    double px(double size) => GamepadEditMetrics.sizePx(panelSize, size);
-    final sizePx = px(nextSize);
-    final half = sizePx / 2;
-    const safeEdgePad = GamepadEditMetrics.safeEdgePad;
-    const safeTopPad = GamepadEditMetrics.safeTopEdgePad;
-    final minX = safeEdgePad + half;
-    final maxX = w - safeEdgePad - half;
-    final minY = safeTopPad + half;
-    final maxY = h - safeEdgePad - half;
-    final cx = current.cx * w;
-    final cy = current.cy * h;
-    // Shrinking is always allowed: it is how a control that an older layout
-    // or another screen size left past the edge gets fixed.
-    final growing = nextSize > current.size;
-    if (growing && (cx < minX || cx > maxX || cy < minY || cy > maxY)) {
-      HapticFeedback.vibrate();
-      setState(() => _editWarningId = id);
-      _showBoundaryWarning();
-      return;
-    }
-    var collides = false;
-    for (final entry in _layoutAll.entries) {
-      if (entry.key == id) continue;
-      if (_spec.buttonFor(entry.key) == null) continue;
-      final other = entry.value;
-      final ox = other.cx * w;
-      final oy = other.cy * h;
-      final otherSizePx = px(other.size);
-      if (GamepadEditMetrics.crowdsNeighbour(
-        fromCentre: Offset(cx, cy),
-        fromRadius: px(current.size) / 2,
-        toCentre: Offset(cx, cy),
-        toRadius: sizePx / 2,
-        otherCentre: Offset(ox, oy),
-        otherRadius: otherSizePx / 2,
-      )) {
-        collides = true;
-        break;
-      }
-    }
-    if (collides) {
-      HapticFeedback.vibrate();
-      setState(() => _editWarningId = id);
-      _showOverlapWarning();
-      return;
-    }
-    _pushHistory();
-    setState(() {
-      final nextLayout = Map<String, GamepadButtonLayout>.from(_layoutAll);
-      nextLayout[id] = GamepadButtonLayout(cx / w, cy / h, nextSize);
-      _layoutAll = nextLayout;
-      _editWarningId = null;
-    });
-    _saveLayout(_spec.layoutKey, _layoutAll);
   }
 
   void _toggleSelectedLock() {
@@ -720,31 +676,9 @@ class _GamepadPageState extends State<GamepadPage>
     final ids = _allActiveIds();
     final def = _spec.defaultLayout(panel, ids)[id];
     if (def == null) return;
-    final w = panel.width;
-    final h = panel.height;
-    double radius(double size) => GamepadEditMetrics.sizePx(panel, size) / 2;
-    final r = radius(def.size);
-    final spot = GamepadEditMetrics.freeSpotFor(
-      preferred: Offset(def.cx * w, def.cy * h),
-      radius: r,
-      centreArea: Rect.fromLTRB(
-        GamepadEditMetrics.safeEdgePad + r,
-        GamepadEditMetrics.safeTopEdgePad + r,
-        w - GamepadEditMetrics.safeEdgePad - r,
-        h - GamepadEditMetrics.safeEdgePad - r,
-      ),
-      others: [
-        for (final other in ids)
-          if (other != id && _layoutAll[other] != null)
-            (
-              Offset(_layoutAll[other]!.cx * w, _layoutAll[other]!.cy * h),
-              radius(_layoutAll[other]!.size),
-            ),
-      ],
-    );
     _layoutAll = {
       ..._layoutAll,
-      id: GamepadButtonLayout(spot.dx / w, spot.dy / h, def.size),
+      id: _spec.editRules.freeSpot(id, def, panel, _layoutAll),
     };
     _saveLayout(_spec.layoutKey, _layoutAll);
   }
@@ -1101,8 +1035,7 @@ class _GamepadPageState extends State<GamepadPage>
                                             warningId: _editWarningId,
                                           )
                                         : _LayoutPadPanel(
-                                            lightPressImpact:
-                                                _spec.lightPressImpact,
+                                            variant: _spec,
                                             ids: _allActiveIds(),
                                             specs: _buttonSpecs,
                                             defaultLayout: _spec.defaultLayout,
@@ -1133,49 +1066,6 @@ class _GamepadPageState extends State<GamepadPage>
 
 typedef _DefaultLayout =
     Map<String, GamepadButtonLayout> Function(Size panel, List<String> ids);
-
-/// [layout] with the buttons in [ids] moved, where needed, to fit inside
-/// the pad's safe margins without overlapping (see
-/// [GamepadEditMetrics.fitLayout]). Returns [layout] itself when nothing
-/// had to move.
-Map<String, GamepadButtonLayout> _fitLayoutToPanel(
-  Size panel,
-  List<String> ids,
-  Map<String, GamepadButtonLayout> layout,
-) {
-  if (panel.isEmpty) return layout;
-  final w = panel.width;
-  final h = panel.height;
-  final placed = [
-    for (final id in ids)
-      if (layout[id] != null) (id, layout[id]!),
-  ];
-  final fitted = GamepadEditMetrics.fitLayout(
-    panel: panel,
-    pad: const EdgeInsets.fromLTRB(
-      GamepadEditMetrics.safeEdgePad,
-      GamepadEditMetrics.safeTopEdgePad,
-      GamepadEditMetrics.safeEdgePad,
-      GamepadEditMetrics.safeEdgePad,
-    ),
-    controls: [
-      for (final (_, l) in placed)
-        (
-          Offset(l.cx * w, l.cy * h),
-          GamepadEditMetrics.sizePx(panel, l.size) / 2,
-        ),
-    ],
-  );
-  Map<String, GamepadButtonLayout>? out;
-  for (var i = 0; i < placed.length; i++) {
-    final (id, l) = placed[i];
-    final spot = fitted[i];
-    if ((spot - Offset(l.cx * w, l.cy * h)).distance <= 0.5) continue;
-    out ??= Map<String, GamepadButtonLayout>.from(layout);
-    out[id] = l.copyWith(cx: spot.dx / w, cy: spot.dy / h);
-  }
-  return out ?? layout;
-}
 
 class _EditSnapshot {
   final Map<String, GamepadButtonLayout> layoutAll;
@@ -1344,7 +1234,7 @@ class _EditablePadPanelState extends State<_EditablePadPanel> {
         // A layout from another screen size can sit past the edge or on
         // top of another button: show it moved into place (saved only once
         // the user edits).
-        final fitted = _fitLayoutToPanel(size, fitOrder, _layout);
+        final fitted = widget.variant.editRules.fit(size, fitOrder, _layout);
         if (!identical(fitted, _layout)) {
           fitted.forEach((id, layout) => _layout[id] = layout);
           changed = true;
@@ -1425,7 +1315,7 @@ class _EditablePadPanelState extends State<_EditablePadPanel> {
 }
 
 class _LayoutPadPanel extends StatelessWidget {
-  final bool lightPressImpact;
+  final GamepadVariantSpec variant;
   final List<String> ids;
   final Map<String, GamepadButtonSpec> specs;
   final _DefaultLayout defaultLayout;
@@ -1433,7 +1323,7 @@ class _LayoutPadPanel extends StatelessWidget {
   final void Function(String id, bool down) onPressChanged;
   final Listenable resetSignal;
   const _LayoutPadPanel({
-    required this.lightPressImpact,
+    required this.variant,
     required this.ids,
     required this.specs,
     required this.defaultLayout,
@@ -1458,7 +1348,7 @@ class _LayoutPadPanel extends StatelessWidget {
         // rather than fit the layout into zero space.
         if (size.isEmpty) return const SizedBox.shrink();
         final defaults = defaultLayout(size, ids);
-        final effective = _fitLayoutToPanel(
+        final effective = variant.editRules.fit(
           size,
           GamepadEditMetrics.savedFirst(ids, layout.containsKey),
           {...defaults, ...layout},
@@ -1485,7 +1375,7 @@ class _LayoutPadPanel extends StatelessWidget {
                 diameter: d,
                 showLabel: false,
                 resetSignal: resetSignal,
-                lightImpactBeforeBuzz: lightPressImpact,
+                lightImpactBeforeBuzz: variant.lightPressImpact,
                 onPressChanged: onPressChanged,
               ),
             );

@@ -3,61 +3,9 @@ import 'package:flutter/services.dart';
 
 import '../ui/gamepad_edit_metrics.dart';
 import 'gamepad_edit_shared.dart';
+import 'pad_edit_rules.dart';
 
-/// What the layout editor needs to know about a pad: how big its controls
-/// are drawn, how far from the edge they stay, and how they snap.
-@immutable
-class PadEditRules {
-  const PadEditRules({
-    required this.edge,
-    required this.edgeWarnPx,
-    required this.diameter,
-    required this.minSize,
-    required this.maxSize,
-    this.alignsWith,
-    this.wideCentreSnap,
-    this.pinchResize = true,
-    this.nearCollisionWarning = false,
-  });
-
-  /// Space kept between a control and each side of the pad.
-  final EdgeInsets edge;
-
-  /// A control this close to [edge] gets the red warning.
-  final double edgeWarnPx;
-
-  /// Drawn and touched diameter of control [id] at [size] on [panel].
-  final double Function(String id, double size, Size panel) diameter;
-
-  /// Smallest and largest size the editor gives control [id].
-  final double Function(String id, Size panel) minSize;
-  final double Function(String id) maxSize;
-
-  /// Whether dragging [id] snaps in line with [other]; null for never.
-  final bool Function(String id, String other)? alignsWith;
-
-  /// Whether [id] snaps to the pad's centre from further away, by a share
-  /// of the pad instead of [snapPx]; null for never.
-  final bool Function(String id)? wideCentreSnap;
-
-  /// Two fingers resize the selected control.
-  final bool pinchResize;
-
-  /// Warns when a dragged control comes within [nearPx] of the smallest
-  /// gap, not only when it would break it.
-  final bool nearCollisionWarning;
-
-  static const double snapPx = 5.0;
-  static const double nearPx = 10.0;
-
-  /// Where the centre of a control [diameter] wide may go on [panel].
-  Rect centreArea(Size panel, double diameter) => Rect.fromLTRB(
-    edge.left + diameter / 2,
-    edge.top + diameter / 2,
-    panel.width - edge.right - diameter / 2,
-    panel.height - edge.bottom - diameter / 2,
-  );
-}
+export 'pad_edit_rules.dart';
 
 /// One control in the layout editor: tap to select it, then drag to move
 /// it or pinch to resize it. Place it in a [Stack] the size of the pad.
@@ -140,10 +88,8 @@ class _EditablePadControlState extends State<EditablePadControl> {
   double _px(String id, double size) =>
       widget.rules.diameter(id, size, widget.panelSize);
 
-  Offset _centre(GamepadButtonLayout layout) => Offset(
-    layout.cx * widget.panelSize.width,
-    layout.cy * widget.panelSize.height,
-  );
+  Offset _centre(GamepadButtonLayout layout) =>
+      layout.centreOn(widget.panelSize);
 
   void _onScaleStart(ScaleStartDetails d) {
     _gestureActive = false;
@@ -172,9 +118,10 @@ class _EditablePadControlState extends State<EditablePadControl> {
     // editor's range, never below a usable control.
     final size = d.scale == 1.0 || !rules.pinchResize
         ? _startLayout.size
-        : (_startLayout.size * d.scale).clamp(
-            rules.minSize(widget.id, widget.panelSize),
-            rules.maxSize(widget.id),
+        : rules.clampSize(
+            widget.id,
+            _startLayout.size * d.scale,
+            widget.panelSize,
           );
     final diameter = _px(widget.id, size);
     var centre = _centre(_startLayout) + moved;
@@ -187,13 +134,7 @@ class _EditablePadControlState extends State<EditablePadControl> {
     centre = _snap(centre);
     centre = _keepInside(centre, diameter);
     if (!_hasRoom(centre, diameter / 2)) return;
-    widget.onChanged(
-      GamepadButtonLayout(
-        centre.dx / widget.panelSize.width,
-        centre.dy / widget.panelSize.height,
-        size,
-      ),
-    );
+    widget.onChanged(GamepadButtonLayout.at(centre, size, widget.panelSize));
   }
 
   /// [centre] moved onto a guide it is close to, and the guides shown.
