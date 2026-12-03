@@ -1,6 +1,5 @@
 // lib/features/gamepad/gamepad_page.dart
 import 'dart:async';
-import 'dart:convert';
 import 'package:flutter/material.dart';
 import '../../core/ui/clean_palette.dart';
 import '../../core/widgets/control_speed_panel.dart';
@@ -12,7 +11,6 @@ import '../../core/widgets/editable_pad_control.dart';
 import '../../core/widgets/gamepad_edit_hint.dart';
 import '../../core/widgets/gamepad_control_toolbar.dart';
 import 'package:flutter/services.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/ble/ble_manager.dart';
 import '../../core/ble/joystick_packet.dart';
 import '../../core/ble/control_timing.dart';
@@ -39,7 +37,6 @@ import 'gamepad_variant.dart';
 
 export 'gamepad_variant.dart' show GamepadVariant;
 
-const double _defaultBtnSize = 0.30;
 Color _opacity(Color color, double opacity) =>
     color.withAlpha((opacity * 255).round());
 
@@ -241,7 +238,7 @@ class _GamepadPageState extends State<GamepadPage>
     initControlSession();
     unawaited(OrientationUtils.request(AppOrientation.landscape));
     unawaited(_loadSpeed());
-    final layoutsLoaded = trackLayoutLoad(_loadLayouts());
+    final layoutsLoaded = trackLayoutLoad(_loadPad());
     final open = widget.openOnArrival;
     if (open != null) unawaited(openAfterLoad(layoutsLoaded, open));
   }
@@ -282,43 +279,35 @@ class _GamepadPageState extends State<GamepadPage>
     _sendBinary(force: true);
   }
 
-  Future<void> _savePreset(int slot, {String? name}) async {
-    final data = <String, Object>{
-      'layout': encodeGamepadLayout(_editor.layout),
-      for (final group in _spec.groups) group.presetKey: _activeIn(group),
+  Future<void> _savePreset(int slot, String name) => _spec.store.savePreset(
+    slot,
+    _editor.layout,
+    _editor.ids,
+    name: name,
+    extra: {
       if (_spec.presetSpeedLevel) 'speed': _speed.level.label,
       'drive': _speed.drive,
       'turn': _speed.turn,
-    };
-    await _spec.presets.save(slot, data, name: name);
-  }
+    },
+  );
 
   Future<void> _loadPreset(int slot) async {
-    final obj = await _spec.presets.load(slot);
-    if (obj == null || !mounted) return;
-    try {
-      final layoutRaw = obj['layout'];
-      final drive = obj['drive'];
-      final turn = obj['turn'];
-      // Undo in the editor brings back what was on the pad before.
-      _editor.remember();
-      resetInputState();
-      _showLayout(
-        layoutRaw is Map
-            ? _decodeLayout(jsonEncode(layoutRaw))
-            : _editor.layout,
-        (group) => switch (obj[group.presetKey]) {
-          final List raw => raw.map((e) => e.toString()),
-          _ => _activeIn(group),
-        },
-      );
-      _editWarningId = null;
-      _speed = _presetSpeed(drive, turn, obj['speed']);
-      setState(() {});
-      _persistEditState();
-      unawaited(ControlSpeedStore.save(_speed));
-      _sendBinary(force: true);
-    } catch (_) {}
+    final saved = await _spec.store.loadPreset(
+      slot,
+      now: () => (layout: _editor.layout, active: _editor.active),
+    );
+    if (saved == null || !mounted) return;
+    final data = saved.data;
+    // Undo in the editor brings back what was on the pad before.
+    _editor.remember();
+    resetInputState();
+    _editor.show(saved.pad.layout, saved.pad.active);
+    _editWarningId = null;
+    _speed = _presetSpeed(data['drive'], data['turn'], data['speed']);
+    setState(() {});
+    _savePad();
+    unawaited(ControlSpeedStore.save(_speed));
+    _sendBinary(force: true);
   }
 
   /// The speed a Saved layout asks for: its Drive / Turn, or (4 buttons,
@@ -341,7 +330,7 @@ class _GamepadPageState extends State<GamepadPage>
   Future<void> showPresetSheet() => showControlPresetSheet(
     context: context,
     presetKey: _spec.presets.keyFor,
-    onSave: (slot, name) => _savePreset(slot, name: name),
+    onSave: _savePreset,
     onLoad: _loadPreset,
   );
 
@@ -376,91 +365,14 @@ class _GamepadPageState extends State<GamepadPage>
     }
   }
 
-  Future<void> _loadLayouts() async {
-    final prefs = await SharedPreferences.getInstance();
-    final allRaw = prefs.getString(_spec.layoutKey);
-    var layout = <String, GamepadButtonLayout>{};
-    if (allRaw != null && allRaw.isNotEmpty) {
-      layout = _decodeLayout(allRaw);
-    } else if (_spec.legacyHalfLayoutKeys case (final left, final right)) {
-      final leftRaw = prefs.getString(left);
-      final rightRaw = prefs.getString(right);
-      if (leftRaw != null && leftRaw.isNotEmpty) {
-        final leftLayout = _decodeLayout(leftRaw);
-        layout.addAll(_remapLayout(leftLayout, 0.0, 0.5));
-      }
-      if (rightRaw != null && rightRaw.isNotEmpty) {
-        final rightLayout = _decodeLayout(rightRaw);
-        layout.addAll(_remapLayout(rightLayout, 0.5, 0.5));
-      }
-    }
-    _showLayout(layout, (group) {
-      final raw = prefs.getString(group.prefsKey);
-      return raw != null && raw.isNotEmpty
-          ? decodeGamepadIdList(raw)
-          : group.ids;
-    });
-    for (final group in _spec.groups) {
-      await _saveActive(group);
-    }
-    await _saveLayout();
-    if (mounted) {
-      setState(() {});
-    }
+  Future<void> _loadPad() async {
+    final saved = await _spec.store.load();
+    _editor.show(saved.layout, saved.active);
+    await _savePad();
+    if (mounted) setState(() {});
   }
 
-  /// Puts a saved layout on the pad: each group keeps to its own buttons,
-  /// and an empty pad becomes the default one.
-  void _showLayout(
-    Map<String, GamepadButtonLayout> layout,
-    Iterable<String> Function(GamepadButtonGroup group) activeIn,
-  ) {
-    final active = {
-      for (final group in _spec.groups)
-        ...activeIn(group).where(group.ids.contains),
-    };
-    _editor.show(
-      layout,
-      active.isEmpty ? Set.of(_editor.defaultActive) : active,
-    );
-  }
-
-  /// The buttons of [group] that are on the pad.
-  List<String> _activeIn(GamepadButtonGroup group) =>
-      _editor.active.where(group.ids.contains).toList();
-
-  Future<void> _saveLayout() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(
-      _spec.layoutKey,
-      jsonEncode(encodeGamepadLayout(_editor.layout)),
-    );
-  }
-
-  Future<void> _saveActive(GamepadButtonGroup group) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(group.prefsKey, jsonEncode(_activeIn(group)));
-  }
-
-  Map<String, GamepadButtonLayout> _remapLayout(
-    Map<String, GamepadButtonLayout> layout,
-    double offsetX,
-    double scaleX,
-  ) {
-    final out = <String, GamepadButtonLayout>{};
-    layout.forEach((k, v) {
-      out[k] = GamepadButtonLayout(offsetX + v.cx * scaleX, v.cy, v.size);
-    });
-    return out;
-  }
-
-  Map<String, GamepadButtonLayout> _decodeLayout(String raw) =>
-      decodeGamepadLayout(
-        raw,
-        minSize: (_) => kGamepadMinBtnSize,
-        maxSize: (_) => kGamepadMaxBtnSize,
-        defaultSize: _defaultBtnSize,
-      );
+  Future<void> _savePad() => _spec.store.save(_editor.layout, _editor.ids);
 
   @override
   void toggleEdit() {
@@ -480,13 +392,6 @@ class _GamepadPageState extends State<GamepadPage>
       _editWarningId = null;
       _editDragging = false;
     });
-  }
-
-  void _persistEditState() {
-    _saveLayout();
-    for (final group in _spec.groups) {
-      _saveActive(group);
-    }
   }
 
   void _startEditTransform() {
@@ -510,7 +415,7 @@ class _GamepadPageState extends State<GamepadPage>
       _held.clear();
       _command = kIdle;
     });
-    _persistEditState();
+    _savePad();
   }
 
   void _adjustSelectedSize(double delta) {
@@ -532,7 +437,7 @@ class _GamepadPageState extends State<GamepadPage>
         _showOverlapWarning();
       case PadResizeResult.done:
         setState(() => _editWarningId = null);
-        _saveLayout();
+        _savePad();
     }
   }
 
@@ -558,24 +463,14 @@ class _GamepadPageState extends State<GamepadPage>
     });
   }
 
-  Future<void> _resetLayouts() async {
+  void _resetLayouts() {
     _editor.remember();
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.remove(_spec.layoutKey);
-    await prefs.remove('${_spec.layoutKey}_start_stop');
-    if (_spec.legacyHalfLayoutKeys case (final left, final right)) {
-      await prefs.remove(left);
-      await prefs.remove(right);
-    }
-    for (final group in _spec.groups) {
-      await prefs.remove(group.prefsKey);
-    }
-    if (!mounted) return;
     setState(() {
       _editor.reset();
       _held.clear();
       _editWarningId = null;
     });
+    unawaited(_spec.store.clear());
     _updateCommand();
   }
 
@@ -595,8 +490,7 @@ class _GamepadPageState extends State<GamepadPage>
         _editor.add(id);
       }
     });
-    _saveActive(group);
-    if (!removing) _saveLayout();
+    _savePad();
   }
 
   void _removeSelected() {
@@ -930,7 +824,7 @@ class _GamepadPageState extends State<GamepadPage>
                                                 _editor.layout = next;
                                                 _editWarningId = null;
                                               });
-                                              _saveLayout();
+                                              _savePad();
                                             },
                                             onLayoutFitted: (next) => setState(
                                               () => _editor.layout = next,

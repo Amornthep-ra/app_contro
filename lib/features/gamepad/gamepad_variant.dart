@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 
 import '../../core/ble/joystick_packet.dart';
 import '../../core/ui/control_mode.dart';
+import '../../core/storage/pad_layout_store.dart';
 import '../../core/ui/control_preset_store.dart';
 import '../../core/ui/control_speed.dart';
 import '../../core/ui/pad_button_face.dart';
@@ -95,7 +96,7 @@ class GamepadVariantSpec {
     required this.telemetrySample,
     required this.telemetry,
     required this.defaultLayout,
-    this.legacyHalfLayoutKeys,
+    this.oldHalfLayoutKeys,
     this.maxPresses,
     this.presetSpeedLevel = false,
     this.sendAfterSpeedLoad = false,
@@ -115,9 +116,8 @@ class GamepadVariantSpec {
   /// SharedPreferences key of the saved layout.
   final String layoutKey;
 
-  /// Left / right half layouts saved before [layoutKey] existed; read once
-  /// when [layoutKey] is missing.
-  final (String left, String right)? legacyHalfLayoutKeys;
+  /// See [PadLayoutStore.oldHalfKeys].
+  final (String left, String right)? oldHalfLayoutKeys;
   final ControlPresetStore presets;
 
   /// Widest CMD value, so the toolbar slot never changes size.
@@ -167,6 +167,24 @@ class GamepadVariantSpec {
       GamepadEditMetrics.panelUnit(panel),
     ),
     maxSize: (_) => kGamepadMaxBtnSize,
+  );
+
+  /// Where this pad's layout is saved.
+  late final store = PadLayoutStore(
+    layoutKey: layoutKey,
+    groups: [
+      for (final group in groups)
+        PadStoreGroup(
+          prefsKey: group.prefsKey,
+          presetKey: group.presetKey,
+          ids: group.ids,
+        ),
+    ],
+    presets: presets,
+    minSize: kGamepadMinBtnSize,
+    maxSize: kGamepadMaxBtnSize,
+    defaultSize: 0.30,
+    oldHalfKeys: oldHalfLayoutKeys,
   );
 
   Iterable<GamepadButtonSpec> get buttons => groups.expand((g) => g.buttons);
@@ -254,7 +272,7 @@ class GamepadVariantSpec {
       ),
     ],
     layoutKey: 'gp8_layout_all',
-    legacyHalfLayoutKeys: ('gp8_layout_left', 'gp8_layout_right'),
+    oldHalfLayoutKeys: ('gp8_layout_left', 'gp8_layout_right'),
     presets: const ControlPresetStore('gp8'),
     telemetrySample: 'CMD = 255 | DRV = 100% | TRN = 100%',
     telemetry: (byte, speed) =>

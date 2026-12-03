@@ -1,6 +1,5 @@
 // lib/pages/joystick.dart
 import 'dart:async';
-import 'dart:convert';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../../../../core/widgets/control_input_gate.dart';
@@ -12,7 +11,6 @@ import '../../../../core/ui/gamepad_edit_metrics.dart';
 import '../../../../core/widgets/gamepad_edit_grid.dart';
 import '../../../../core/widgets/gamepad_control_toolbar.dart';
 import 'package:flutter/services.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import '../../../../core/ble/ble_manager.dart';
 import '../joystick_controller.dart';
 import '../widgets/joystick_widget.dart';
@@ -25,6 +23,7 @@ import '../../../../core/ui/pad_button_face.dart';
 import '../../../../core/widgets/gamepad_controls_sheet.dart';
 import '../../../../core/ui/control_mode.dart';
 import '../../../../core/ui/control_mode_preference.dart';
+import '../../../../core/storage/pad_layout_store.dart';
 import '../../../../core/ui/control_preset_store.dart';
 import '../../../../core/ui/gamepad_components.dart';
 import '../../../../core/ui/app_assets.dart';
@@ -142,12 +141,24 @@ Set<String> dropDuplicateAxisJoysticks(Iterable<String> ids) {
   return out;
 }
 
-/// Saved control ids made safe to show: unknown ids and duplicate axis
-/// joysticks dropped, and the default pad when nothing is left.
-Set<String> sanitizeJoyActiveIds(Iterable<String> ids) {
-  final out = dropDuplicateAxisJoysticks(ids.where(kJoyKnownIds.contains));
-  return out.isEmpty ? Set<String>.from(kJoyDefaultActiveIds) : out;
-}
+/// Where the pad's layout is saved.
+const PadLayoutStore _store = PadLayoutStore(
+  layoutKey: 'joy_dual_layout',
+  groups: [
+    PadStoreGroup(
+      prefsKey: 'joy_dual_active',
+      presetKey: 'active',
+      ids: kJoyKnownIds,
+      defaultIds: kJoyDefaultActiveIds,
+    ),
+  ],
+  presets: ControlPresetStore('joy'),
+  // Face buttons have the same range (kJoyBtnMinSize, kJoyBtnMaxSize).
+  minSize: kJoyMinSize,
+  maxSize: kJoyMaxSize,
+  defaultSize: 1.0,
+  allowed: dropDuplicateAxisJoysticks,
+);
 
 class JoystickPage extends StatefulWidget {
   const JoystickPage({
@@ -181,8 +192,6 @@ class _JoystickPageState extends State<JoystickPage>
   static const Color _jrAccent = Color(0xFF38BDF8);
   final JoystickController _controller = JoystickController();
   Timer? _timer;
-  static const _prefsLayout = 'joy_dual_layout';
-  static const _prefsActive = 'joy_dual_active';
 
   /// Space the editor leaves above the pad so it is as tall as when
   /// driving (see [gamepadEditorTopInset]); 0 while driving.
@@ -193,7 +202,6 @@ class _JoystickPageState extends State<JoystickPage>
   static const double _minFitPanelSide =
       2 * kJoyEditEdgePad + GamepadEditMetrics.minTouchDiameter;
 
-  static const _presets = ControlPresetStore('joy');
   @override
   bool editMode = false;
   bool _menuOpen = false;
@@ -439,7 +447,7 @@ class _JoystickPageState extends State<JoystickPage>
     unawaited(ControlModePreference.save(controlMode));
     initControlSession();
     unawaited(OrientationUtils.request(AppOrientation.landscape));
-    final loaded = trackLayoutLoad(_loadLayout());
+    final loaded = trackLayoutLoad(_loadPad());
     final open = widget.openOnArrival;
     if (open != null) unawaited(openAfterLoad(loaded, open));
     _timer = Timer.periodic(const Duration(milliseconds: 25), (_) {
@@ -652,39 +660,13 @@ class _JoystickPageState extends State<JoystickPage>
     return out;
   }
 
-  Future<void> _loadLayout() async {
-    final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString(_prefsLayout);
-    final activeRaw = prefs.getString(_prefsActive);
-    _editor.show(
-      raw != null && raw.isNotEmpty ? _decodeLayout(raw) : {},
-      activeRaw != null && activeRaw.isNotEmpty
-          ? sanitizeJoyActiveIds(decodeGamepadIdList(activeRaw))
-          : Set.of(kJoyDefaultActiveIds),
-    );
+  Future<void> _loadPad() async {
+    final saved = await _store.load();
+    _editor.show(saved.layout, saved.active);
     if (mounted) setState(() {});
   }
 
-  Future<void> _saveLayout() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(
-      _prefsLayout,
-      jsonEncode(encodeGamepadLayout(_editor.layout)),
-    );
-  }
-
-  Future<void> _saveActive() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_prefsActive, jsonEncode(_editor.ids));
-  }
-
-  Map<String, GamepadButtonLayout> _decodeLayout(String raw) =>
-      decodeGamepadLayout(
-        raw,
-        minSize: (id) => _isButtonId(id) ? kJoyBtnMinSize : kJoyMinSize,
-        maxSize: (id) => _isButtonId(id) ? kJoyBtnMaxSize : kJoyMaxSize,
-        defaultSize: 1.0,
-      );
+  Future<void> _savePad() => _store.save(_editor.layout, _editor.ids);
 
   @override
   void toggleEdit() {
@@ -746,8 +728,7 @@ class _JoystickPageState extends State<JoystickPage>
 
   void _stepHistory(VoidCallback step) {
     setState(step);
-    _saveLayout();
-    _saveActive();
+    _savePad();
   }
 
   void _toggleActive(String id) {
@@ -767,8 +748,7 @@ class _JoystickPageState extends State<JoystickPage>
         _editor.add(id);
       }
     });
-    _saveLayout();
-    _saveActive();
+    _savePad();
   }
 
   void _removeSelected() {
@@ -779,7 +759,7 @@ class _JoystickPageState extends State<JoystickPage>
     _toggleActive(id);
   }
 
-  void _resetLayout() async {
+  void _resetLayout() {
     _editor.remember();
     setState(() {
       _editor.reset();
@@ -789,10 +769,7 @@ class _JoystickPageState extends State<JoystickPage>
     });
     _resetLeftJoystick();
     _resetRightJoystick();
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.remove(_prefsLayout);
-    await prefs.remove('${_prefsLayout}_start_stop');
-    await prefs.remove(_prefsActive);
+    unawaited(_store.clear());
   }
 
   /// Gives every control a place of its own, so it can be edited.
@@ -836,44 +813,30 @@ class _JoystickPageState extends State<JoystickPage>
     });
   }
 
-  Future<void> _savePreset(int slot, {String? name}) async {
-    final data = <String, Object>{
-      'layout': encodeGamepadLayout(_editor.layout),
-      'active': _editor.ids,
-    };
-    await _presets.save(slot, data, name: name);
-  }
+  Future<void> _savePreset(int slot, String name) =>
+      _store.savePreset(slot, _editor.layout, _editor.ids, name: name);
 
   Future<void> _loadPreset(int slot) async {
-    final obj = await _presets.load(slot);
-    if (obj == null || !mounted) return;
-    try {
-      final layoutRaw = obj['layout'];
-      final activeRaw = obj['active'];
-      // Undo in the editor brings back what was on the pad before.
-      _editor.remember();
-      _clearButtonState(null);
-      _editor.show(
-        layoutRaw is Map
-            ? _decodeLayout(jsonEncode(layoutRaw))
-            : _editor.layout,
-        activeRaw is List
-            ? sanitizeJoyActiveIds(activeRaw.map((e) => e.toString()))
-            : _editor.active,
-      );
-      _editWarningId = null;
-      _pinDefaults();
-      setState(() {});
-      _saveLayout();
-      _saveActive();
-    } catch (_) {}
+    final saved = await _store.loadPreset(
+      slot,
+      now: () => (layout: _editor.layout, active: _editor.active),
+    );
+    if (saved == null || !mounted) return;
+    // Undo in the editor brings back what was on the pad before.
+    _editor.remember();
+    _clearButtonState(null);
+    _editor.show(saved.pad.layout, saved.pad.active);
+    _editWarningId = null;
+    _pinDefaults();
+    setState(() {});
+    _savePad();
   }
 
   @override
   Future<void> showPresetSheet() => showControlPresetSheet(
     context: context,
-    presetKey: _presets.keyFor,
-    onSave: (slot, name) => _savePreset(slot, name: name),
+    presetKey: _store.presets.keyFor,
+    onSave: _savePreset,
     onLoad: _loadPreset,
   );
 
@@ -987,7 +950,7 @@ class _JoystickPageState extends State<JoystickPage>
         _flashEditWarning(id!);
       case PadResizeResult.done:
         setState(() => _editWarningId = null);
-        _saveLayout();
+        _savePad();
     }
   }
 
@@ -998,13 +961,6 @@ class _JoystickPageState extends State<JoystickPage>
       top: _editorTopInset,
       child: const GamepadEditGrid(),
     );
-  }
-
-  bool _isButtonId(String id) {
-    return id == kBtnTriangleId ||
-        id == kBtnCrossId ||
-        id == kBtnSquareId ||
-        id == kBtnCircleId;
   }
 
   void _onButtonChanged(String id, bool down) {
@@ -1449,7 +1405,7 @@ class _JoystickPageState extends State<JoystickPage>
         _beginDrag();
       },
       onEnd: () {
-        _saveLayout();
+        _savePad();
         _endDrag();
       },
       onGuideChanged: _showGuide,
@@ -1517,7 +1473,7 @@ class _JoystickPageState extends State<JoystickPage>
         _beginDrag();
       },
       onEnd: () {
-        _saveLayout();
+        _savePad();
         _endDrag();
       },
       onGuideChanged: _showGuide,
