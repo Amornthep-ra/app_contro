@@ -158,7 +158,12 @@ class _EditablePadControlState extends State<EditablePadControl> {
       centre = snapped;
     }
     centre = _keepInside(centre, diameter);
-    final hasRoom = !_crowds(centre, diameter / 2);
+    final pinching = d.pointerCount > 1;
+    final spot = pinching ? null : _nearestRoom(centre, diameter);
+    // A pad with no free spot at all only lets controls move apart.
+    final hasRoom = spot == null
+        ? !_crowds(centre, diameter / 2)
+        : (spot - centre).distance < 0.1;
     // Only lines the control really is on.
     widget.onGuideChanged(
       GamepadEditGuideState(
@@ -171,7 +176,6 @@ class _EditablePadControlState extends State<EditablePadControl> {
       ),
     );
     final here = GamepadButtonLayout.at(centre, size, widget.panelSize);
-    final pinching = d.scale != 1.0;
     if (hasRoom != !_colliding) {
       setState(() => _colliding = !hasRoom);
       // Dragging over a control is fine; growing into one is refused.
@@ -185,30 +189,24 @@ class _EditablePadControlState extends State<EditablePadControl> {
       widget.onChanged(here);
     } else if (!pinching) {
       setState(() => _held = here);
-      final spot = _nearestRoom(centre, diameter);
       if (spot != null) {
         widget.onChanged(GamepadButtonLayout.at(spot, size, widget.panelSize));
       }
     }
   }
 
-  /// The spot with room nearest to [centre]: on the grid while it is on.
-  Offset? _nearestRoom(Offset centre, double diameter) {
-    final find = widget.snapToGrid
-        ? GamepadEditMetrics.freeSpotFor
-        : GamepadEditMetrics.nearestFreeSpot;
-    final spot = find(
-      preferred: centre,
-      radius: diameter / 2,
-      centreArea: widget.rules.centreArea(widget.panelSize, diameter),
-      others: [
-        for (final other in widget.allLayouts.entries)
-          if (other.key != widget.id)
-            (_centre(other.value), _px(other.key, other.value.size) / 2),
-      ],
-    );
-    return spot == null || _crowds(spot, diameter / 2) ? null : spot;
-  }
+  /// The spot with room nearest to [centre]; null when the pad has none.
+  Offset? _nearestRoom(Offset centre, double diameter) =>
+      GamepadEditMetrics.nearestFreeSpot(
+        preferred: centre,
+        radius: diameter / 2,
+        centreArea: widget.rules.centreArea(widget.panelSize, diameter),
+        others: [
+          for (final other in widget.allLayouts.entries)
+            if (other.key != widget.id)
+              (_centre(other.value), _px(other.key, other.value.size) / 2),
+        ],
+      );
 
   /// The lines [centre] is close enough to move onto; null for none.
   ({double? x, double? y}) _linesNear(Offset centre) {

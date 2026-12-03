@@ -37,16 +37,21 @@ Future<void> _loadRoboto() async {
 void main() {
   setUpAll(_loadRoboto);
 
-  Future<void> openEditor(WidgetTester tester, Widget page) async {
+  Future<void> openEditor(
+    WidgetTester tester,
+    Widget page, {
+    Map<String, Object> saved = const {},
+    Size size = const Size(914, 411),
+  }) async {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
           const MethodChannel('vibration'),
           (call) async => call.method == 'hasVibrator' ? true : null,
         );
-    SharedPreferences.setMockInitialValues(const {});
+    SharedPreferences.setMockInitialValues(saved);
     OrientationUtils.resetForTesting();
     BleManager.instance.setTrafficMode(BleTrafficMode.textCommand);
-    tester.view.physicalSize = const Size(914, 411);
+    tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(MaterialApp(home: page));
@@ -169,6 +174,67 @@ void main() {
         await close(tester);
       });
 
+      for (final size in const [
+        Size(914, 411),
+        Size(844, 390),
+        Size(800, 360),
+        Size(667, 375),
+        Size(640, 360),
+      ]) {
+        testWidgets(
+          '${size.width.toInt()} px wide with the Grid on: a nudge or a '
+          'pinch never throws a control away',
+          (tester) async {
+            await openEditor(tester, pad.value(), size: size);
+            await tool(tester, 'Grid');
+            for (var i = 0; i < findEditControls.evaluate().length; i++) {
+              await tester.tapAt(control(tester, i).center);
+              await tester.pumpAndSettle();
+              final before = control(tester, i);
+
+              final at = before.center;
+              final nudge = await tester.startGesture(at);
+              await nudge.moveBy(const Offset(40, 0));
+              await nudge.moveBy(const Offset(1, 0));
+              await nudge.up();
+              await tester.pumpAndSettle();
+              expect(
+                (control(tester, i).center - at).distance,
+                lessThan(GamepadEditMetrics.gridStep),
+                reason: 'nudge $i',
+              );
+              await tool(tester, 'Undo');
+              await tester.tapAt(control(tester, i).center);
+              await tester.pumpAndSettle();
+
+              final a = await tester.startGesture(
+                at - const Offset(10, 0),
+                pointer: 21,
+              );
+              final b = await tester.startGesture(
+                at + const Offset(10, 0),
+                pointer: 22,
+              );
+              for (final spread in [25.0, 32.0, 40.0, 60.0]) {
+                await a.moveTo(at - Offset(spread, 0));
+                await b.moveTo(at + Offset(spread, 0));
+                await tester.pump();
+              }
+              await a.up();
+              await b.up();
+              await tester.pumpAndSettle();
+              expect(
+                (control(tester, i).center - at).distance,
+                lessThan(GamepadEditMetrics.gridStep),
+                reason: 'pinch $i',
+              );
+              await tool(tester, 'Undo');
+            }
+            await close(tester);
+          },
+        );
+      }
+
       for (final how in ['letting go', 'Lock', 'Done']) {
         testWidgets('dragged over another control: follows the finger, and '
             '$how puts it on the nearest free spot', (tester) async {
@@ -231,4 +297,38 @@ void main() {
       });
     });
   }
+
+  testWidgets('buttons saved too close together cannot be left too close', (
+    tester,
+  ) async {
+    await openEditor(
+      tester,
+      const GamepadPage(variant: GamepadVariant.eight),
+      saved: {
+        'gp8_active_left': '["L:up","L:down"]',
+        'gp8_active_right': '[]',
+        // 1 px apart: 103.9 px between the centres of 102.9 px buttons.
+        'gp8_layout_all':
+            '{"L:up":{"cx":0.4,"cy":0.5,"size":0.3},'
+            '"L:down":{"cx":${0.4 + 103.9 / 898},"cy":0.5,"size":0.3}}',
+      },
+    );
+    double gap() =>
+        (control(tester, 0).center - control(tester, 1).center).distance -
+        control(tester, 0).width;
+    expect(gap(), inInclusiveRange(.5, 1.5));
+    await tester.tapAt(control(tester, 0).center);
+    await tester.pumpAndSettle();
+    final other = control(tester, 1);
+    // To its other side, 2.5 px away.
+    final gesture = await dragTo(
+      tester,
+      0,
+      other.center + Offset(other.width + 2.5, 0),
+    );
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(gap(), greaterThan(5.9));
+    await close(tester);
+  });
 }
