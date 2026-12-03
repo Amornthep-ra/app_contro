@@ -23,8 +23,8 @@ import '../../../../core/ui/pad_button_face.dart';
 import '../../../../core/widgets/gamepad_controls_sheet.dart';
 import '../../../../core/ui/control_mode.dart';
 import '../../../../core/ui/control_mode_preference.dart';
+import '../../../../core/storage/control_preset_store.dart';
 import '../../../../core/storage/pad_layout_store.dart';
-import '../../../../core/ui/control_preset_store.dart';
 import '../../../../core/ui/gamepad_components.dart';
 import '../../../../core/ui/app_assets.dart';
 import '../../../../core/widgets/gamepad_app_bar.dart';
@@ -835,7 +835,7 @@ class _JoystickPageState extends State<JoystickPage>
   @override
   Future<void> showPresetSheet() => showControlPresetSheet(
     context: context,
-    presetKey: _store.presets.keyFor,
+    store: _store.presets,
     onSave: _savePreset,
     onLoad: _loadPreset,
   );

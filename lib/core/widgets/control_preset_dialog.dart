@@ -6,8 +6,6 @@ import '../ui/clean_palette.dart';
 import '../ui/clean_tokens.dart';
 import 'clean_widgets.dart';
 
-const int controlPresetSlotCount = 5;
-
 class ControlPresetSlot {
   const ControlPresetSlot({
     required this.slot,

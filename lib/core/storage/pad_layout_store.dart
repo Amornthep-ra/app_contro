@@ -3,8 +3,8 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../ui/control_preset_store.dart';
 import '../widgets/gamepad_edit_shared.dart';
+import 'control_preset_store.dart';
 
 /// The controls on a pad and where they are. A control missing from
 /// [layout] sits at its default spot.

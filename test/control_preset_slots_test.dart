@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pb_controller/core/storage/control_preset_store.dart';
 import 'package:pb_controller/core/widgets/control_preset_slots.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -15,15 +16,6 @@ void main() {
     expect(validateControlPresetName('   '), isNotNull);
     expect(validateControlPresetName('a/b'), isNotNull);
     expect(validateControlPresetName('--'), isNotNull);
-  });
-
-  test('reads the trimmed name of a saved preset', () {
-    expect(readControlPresetName('{"name":"  Race  ","layout":{}}'), 'Race');
-    expect(readControlPresetName('{"name":"  "}'), isNull);
-    expect(readControlPresetName('{"layout":{}}'), isNull);
-    expect(readControlPresetName('[1]'), isNull);
-    expect(readControlPresetName('not json'), isNull);
-    expect(readControlPresetName(''), isNull);
   });
 
   testWidgets('Delete asks first; Cancel keeps the layout', (tester) async {
@@ -42,7 +34,7 @@ void main() {
             builder: (context) => TextButton(
               onPressed: () => showControlPresetSheet(
                 context: context,
-                presetKey: (slot) => 'test_preset_$slot',
+                store: const ControlPresetStore('test'),
                 onSave: (_, __) async {},
                 onLoad: (_) async {},
               ),

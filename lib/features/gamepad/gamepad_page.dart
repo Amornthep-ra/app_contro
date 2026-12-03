@@ -329,7 +329,7 @@ class _GamepadPageState extends State<GamepadPage>
   @override
   Future<void> showPresetSheet() => showControlPresetSheet(
     context: context,
-    presetKey: _spec.presets.keyFor,
+    store: _spec.presets,
     onSave: _savePreset,
     onLoad: _loadPreset,
   );

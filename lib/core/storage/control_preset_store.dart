@@ -2,7 +2,8 @@ import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../widgets/control_preset_dialog.dart' show controlPresetSlotCount;
+/// How many Saved layouts each pad has.
+const int controlPresetSlotCount = 5;
 
 /// The saved layout presets of one control page, kept in SharedPreferences
 /// under `<prefix>_preset_<slot>` (slots 1 to [controlPresetSlotCount]).
@@ -33,8 +34,33 @@ class ControlPresetStore {
   /// stored there is not a JSON object.
   Future<Map<String, Object?>?> load(int slot) async {
     final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString(keyFor(slot));
-    if (raw == null || raw.isEmpty) return null;
+    return _decode(prefs.getString(keyFor(slot)) ?? '');
+  }
+
+  /// Every slot, first to last: whether something is stored there, and its
+  /// name (null when it has none).
+  Future<List<({bool used, String? name})>> slots() async {
+    final prefs = await SharedPreferences.getInstance();
+    return [
+      for (var slot = 1; slot <= controlPresetSlotCount; slot++)
+        _describe(prefs.getString(keyFor(slot)) ?? ''),
+    ];
+  }
+
+  Future<void> delete(int slot) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(keyFor(slot));
+  }
+
+  static ({bool used, String? name}) _describe(String raw) {
+    final name = switch (_decode(raw)?['name']) {
+      final String name when name.trim().isNotEmpty => name.trim(),
+      _ => null,
+    };
+    return (used: raw.isNotEmpty, name: name);
+  }
+
+  static Map<String, Object?>? _decode(String raw) {
     try {
       final decoded = jsonDecode(raw);
       return decoded is Map ? Map<String, Object?>.from(decoded) : null;

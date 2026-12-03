@@ -1,8 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pb_controller/core/ui/control_preset_store.dart';
-import 'package:pb_controller/core/widgets/control_preset_slots.dart';
+import 'package:pb_controller/core/storage/control_preset_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -29,9 +28,28 @@ void main() {
       'speed': 'Med',
       'name': 'Race',
     });
-    // The preset sheet still reads the name from the same key.
-    final prefs = await SharedPreferences.getInstance();
-    expect(readControlPresetName(prefs.getString('gp4_preset_2')!), 'Race');
+    expect((await store.slots())[1], (used: true, name: 'Race'));
+  });
+
+  test('slots: names are trimmed; anything stored counts as used', () async {
+    SharedPreferences.setMockInitialValues({
+      'joy_preset_1': '{"name":"  Race  ","layout":{}}',
+      'joy_preset_2': '{"name":"  "}',
+      'joy_preset_3': '[1]',
+      'joy_preset_4': 'not json',
+      'joy_preset_5': '',
+    });
+    const store = ControlPresetStore('joy');
+    expect(await store.slots(), [
+      (used: true, name: 'Race'),
+      (used: true, name: null),
+      (used: true, name: null),
+      (used: true, name: null),
+      (used: false, name: null),
+    ]);
+
+    await store.delete(1);
+    expect((await store.slots()).first, (used: false, name: null));
   });
 
   test('a blank name is not stored', () async {

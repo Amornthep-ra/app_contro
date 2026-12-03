@@ -1,8 +1,6 @@
-import 'dart:convert';
-
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
+import '../storage/control_preset_store.dart';
 import '../ui/gamepad_components.dart';
 import 'clean_chrome.dart';
 import 'control_preset_dialog.dart';
@@ -30,44 +28,29 @@ String? validateControlPresetName(String raw) {
   return null;
 }
 
-/// The `name` stored in a saved preset's JSON, or null if it has none.
-String? readControlPresetName(String raw) {
-  try {
-    final obj = jsonDecode(raw);
-    if (obj is! Map) return null;
-    final name = obj['name'];
-    if (name is String && name.trim().isNotEmpty) return name.trim();
-  } catch (_) {}
-  return null;
-}
-
-/// Opens the preset dialog of a control page whose presets are stored in
-/// SharedPreferences under [presetKey]. Saving asks for a name first;
+/// Opens the preset dialog of a control page whose presets are kept in
+/// [store]. Saving asks for a name first;
 /// Delete asks first, then removes the stored preset. The page saves and
 /// loads its own data.
 Future<void> showControlPresetSheet({
   required BuildContext context,
-  required String Function(int slot) presetKey,
+  required ControlPresetStore store,
   required Future<void> Function(int slot, String name) onSave,
   required Future<void> Function(int slot) onLoad,
 }) async {
-  final prefs = await SharedPreferences.getInstance();
+  final saved = await store.slots();
   if (!context.mounted) return;
-  ControlPresetSlot makeSlot(int slot) {
-    final raw = prefs.getString(presetKey(slot)) ?? '';
-    return ControlPresetSlot(
-      slot: slot,
-      name: readControlPresetName(raw) ?? defaultControlPresetName(slot),
-      hasData: raw.isNotEmpty,
-    );
-  }
 
   await showControlPresetDialog(
     context: context,
-    slots: List<ControlPresetSlot>.generate(
-      controlPresetSlotCount,
-      (index) => makeSlot(index + 1),
-    ),
+    slots: [
+      for (final (index, (:used, :name)) in saved.indexed)
+        ControlPresetSlot(
+          slot: index + 1,
+          name: name ?? defaultControlPresetName(index + 1),
+          hasData: used,
+        ),
+    ],
     onSave: (slot) async {
       gamepadBuzz();
       final name = await showLayoutNameDialog(
@@ -99,7 +82,7 @@ Future<void> showControlPresetSheet({
       );
       if (!sure) return slot;
       gamepadBuzz();
-      await prefs.remove(presetKey(slot.slot));
+      await store.delete(slot.slot);
       return ControlPresetSlot(
         slot: slot.slot,
         name: defaultControlPresetName(slot.slot),
