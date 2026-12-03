@@ -35,6 +35,7 @@ import '../../../../core/widgets/gamepad_telemetry_chip.dart';
 import '../../../../core/widgets/gamepad_edit_notices.dart';
 import '../../../../core/widgets/gamepad_edit_shared.dart';
 import '../../../../core/widgets/gamepad_edit_toolbar.dart';
+import '../../../../core/widgets/pad_layout_editor.dart';
 import '../../../gamepad/control_mode_settings_page.dart';
 
 const double kJoyMinSize = 0.6;
@@ -199,12 +200,13 @@ class _JoystickPageState extends State<JoystickPage>
   @override
   bool editMode = false;
   bool _menuOpen = false;
-  String? _selectedId;
-  Size? _panelSize;
-  Map<String, GamepadButtonLayout> _layout = {};
-  Set<String> _activeIds = {kJoyLeftId, kJoyRightId};
-  final Set<String> _lockedIds = {};
-  final _history = GamepadEditHistory<_EditSnapshot>();
+
+  /// The controls on the pad, where they are, and their editing.
+  final _editor = PadLayoutEditor(
+    rules: kJoyEditRules,
+    defaultLayout: _defaultLayout,
+    defaultActive: kJoyDefaultActiveIds,
+  );
   int _dragCount = 0;
   bool _showVGuide = false;
   bool _showHGuide = false;
@@ -596,10 +598,9 @@ class _JoystickPageState extends State<JoystickPage>
   }
 
   String _cmdLabel() => _buttonsKey().toString();
-  double _baseBtnSize(Size panel) => joyBasePx(panel, button: true);
-  Map<String, GamepadButtonLayout> _defaultLayout(
+  static Map<String, GamepadButtonLayout> _defaultLayout(
     Size panel,
-    Set<String> active,
+    List<String> active,
   ) {
     final out = <String, GamepadButtonLayout>{};
     if (active.contains(kJoyLeftId)) {
@@ -628,7 +629,7 @@ class _JoystickPageState extends State<JoystickPage>
         'R:square': kBtnSquareId,
         'R:circle': kBtnCircleId,
       };
-      final joyBaseButtonSize = _baseBtnSize(panel);
+      final joyBaseButtonSize = joyBasePx(panel, button: true);
       final panelMinSide = math.min(panel.width, panel.height);
       const rightClusterCenterX = 0.72;
       const actionClusterCenterY = 0.5;
@@ -662,16 +663,12 @@ class _JoystickPageState extends State<JoystickPage>
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getString(_prefsLayout);
     final activeRaw = prefs.getString(_prefsActive);
-    if (raw != null && raw.isNotEmpty) {
-      _layout = _decodeLayout(raw);
-    }
-    if (activeRaw != null && activeRaw.isNotEmpty) {
-      _activeIds = sanitizeJoyActiveIds(decodeGamepadIdList(activeRaw));
-    } else {
-      _activeIds = {kJoyLeftId, kJoyRightId};
-    }
-    _layout.removeWhere((k, _) => !_activeIds.contains(k));
-    _lockedIds.removeWhere((id) => !_layout.containsKey(id));
+    _editor.show(
+      raw != null && raw.isNotEmpty ? _decodeLayout(raw) : {},
+      activeRaw != null && activeRaw.isNotEmpty
+          ? sanitizeJoyActiveIds(decodeGamepadIdList(activeRaw))
+          : Set.of(kJoyDefaultActiveIds),
+    );
     if (mounted) setState(() {});
   }
 
@@ -679,13 +676,13 @@ class _JoystickPageState extends State<JoystickPage>
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(
       _prefsLayout,
-      jsonEncode(encodeGamepadLayout(_layout)),
+      jsonEncode(encodeGamepadLayout(_editor.layout)),
     );
   }
 
   Future<void> _saveActive() async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_prefsActive, jsonEncode(_activeIds.toList()));
+    await prefs.setString(_prefsActive, jsonEncode(_editor.ids));
   }
 
   Map<String, GamepadButtonLayout> _decodeLayout(String raw) =>
@@ -710,14 +707,10 @@ class _JoystickPageState extends State<JoystickPage>
       // On a pad too short for a control (large text, split screen) the
       // fitted spots would stack every control on one line: keep the
       // saved layout and fit only what is drawn.
-      if (editMode &&
-          _panelSize != null &&
-          _panelSize!.shortestSide >= _minFitPanelSide) {
-        final defaults = _defaultLayout(_panelSize!, _activeIds);
+      final panel = _editor.panel;
+      if (editMode && panel != null && panel.shortestSide >= _minFitPanelSide) {
         // Edit what the pad shows, already fitted to this screen.
-        _layout = Map<String, GamepadButtonLayout>.from(
-          _fitToPanel(_panelSize!, {...defaults, ..._layout}, _layout),
-        );
+        _editor.layout = _editor.fitted(panel, order: _fitOrder);
       }
     });
   }
@@ -736,128 +729,52 @@ class _JoystickPageState extends State<JoystickPage>
     kBtnCircleId,
   ];
 
-  /// [layout] with the active controls moved, where needed, to fit inside
-  /// the pad's edge margin without overlapping (see
-  /// [GamepadEditMetrics.fitLayout]). Returns [layout] itself when nothing
-  /// had to move.
-  Map<String, GamepadButtonLayout> _fitToPanel(
-    Size panel,
-    Map<String, GamepadButtonLayout> layout,
-    Map<String, GamepadButtonLayout> saved,
-  ) {
-    final order = GamepadEditMetrics.savedFirst(_fitOrder, saved.containsKey);
-    return kJoyEditRules.fit(panel, order.where(_activeIds.contains), layout);
+  /// Stops the axes that stick [id] drives (nothing for a face button).
+  void _resetStickOf(String id) {
+    if (id == kJoyLeftId || id == kJoyYOnlyId) _resetLeftJoystick();
+    if (id == kJoyRightId || id == kJoyXOnlyId) _resetRightJoystick();
   }
 
-  bool _isLeftJoy(String id) => id == kJoyLeftId || id == kJoyYOnlyId;
-  bool _isRightJoy(String id) => id == kJoyRightId || id == kJoyXOnlyId;
   void _selectJoystick(String id) {
-    setState(() => _selectedId = id);
+    setState(() => _editor.selectedId = id);
   }
 
   void _toggleSelectedLock() {
-    final id = _selectedId;
+    final id = _editor.selectedId;
     if (id == null) return;
-    _pushHistory();
+    _editor.remember();
     setState(() {
       // Locking stops a drag of this control without an end event.
       _forgetDrags();
-      if (_lockedIds.contains(id)) {
-        _lockedIds.remove(id);
-      } else {
-        _lockedIds.add(id);
-      }
+      _editor.toggleLock(id);
     });
   }
 
-  _EditSnapshot _captureSnapshot() {
-    return _EditSnapshot(
-      layout: cloneGamepadLayout(_layout),
-      activeIds: Set<String>.from(_activeIds),
-      lockedIds: Set<String>.from(_lockedIds),
-      selectedId: _selectedId,
-    );
-  }
+  void _undo() => _stepHistory(_editor.undo);
 
-  void _applySnapshot(_EditSnapshot snap) {
-    _layout = cloneGamepadLayout(snap.layout);
-    _activeIds = Set<String>.from(snap.activeIds);
-    _lockedIds
-      ..clear()
-      ..addAll(snap.lockedIds);
-    _selectedId = snap.selectedId;
-    _layout.removeWhere((k, _) => !_activeIds.contains(k));
-    _lockedIds.removeWhere((id) => !_layout.containsKey(id));
-    if (_selectedId != null && !_layout.containsKey(_selectedId)) {
-      _selectedId = null;
-    }
-  }
+  void _redo() => _stepHistory(_editor.redo);
 
-  void _pushHistory() => _history.push(_captureSnapshot());
-
-  void _undo() {
-    if (!_history.canUndo) return;
-    setState(() {
-      _applySnapshot(_history.undo(_captureSnapshot()));
-    });
-    _saveLayout();
-    _saveActive();
-  }
-
-  void _redo() {
-    if (!_history.canRedo) return;
-    setState(() {
-      _applySnapshot(_history.redo(_captureSnapshot()));
-    });
+  void _stepHistory(VoidCallback step) {
+    setState(step);
     _saveLayout();
     _saveActive();
   }
 
   void _toggleActive(String id) {
-    _pushHistory();
+    _editor.remember();
     setState(() {
-      if (_activeIds.contains(id)) {
-        _activeIds.remove(id);
-        _layout.remove(id);
-        _lockedIds.remove(id);
-        if (_selectedId == id) _selectedId = null;
+      final partner = kJoyAxisPartner[id];
+      if (_editor.active.contains(id)) {
+        _editor.remove(id);
         _clearButtonState(id);
-        if (_isLeftJoy(id)) _resetLeftJoystick();
-        if (_isRightJoy(id)) _resetRightJoystick();
-      } else if (_activeIds.contains(kJoyAxisPartner[id])) {
+        _resetStickOf(id);
+      } else if (_editor.active.contains(partner)) {
         // A full joystick and its one-axis variant drive the same axes, so
         // only one of them can be on the pad: the new one takes its place.
-        final partner = kJoyAxisPartner[id]!;
-        final panel = _panelSize;
-        final spot =
-            _layout[partner] ??
-            (panel == null ? null : _defaultLayout(panel, _activeIds)[partner]);
-        _activeIds.remove(partner);
-        _layout.remove(partner);
-        _lockedIds.remove(partner);
-        if (_selectedId == partner) _selectedId = id;
-        if (_isLeftJoy(partner)) _resetLeftJoystick();
-        if (_isRightJoy(partner)) _resetRightJoystick();
-        _activeIds.add(id);
-        if (spot != null) _layout[id] = spot;
+        _editor.replace(partner!, id);
+        _resetStickOf(partner);
       } else {
-        final panel = _panelSize;
-        if (panel != null) {
-          // Pin what is already on the pad: default spots depend on which
-          // controls are active, and adding one must not move the others.
-          final before = _defaultLayout(panel, _activeIds);
-          for (final other in _activeIds) {
-            final def = before[other];
-            if (def != null) _layout.putIfAbsent(other, () => def);
-          }
-        }
-        _activeIds.add(id);
-        if (panel != null) {
-          final def = _defaultLayout(panel, _activeIds)[id];
-          if (def != null) {
-            _layout[id] = kJoyEditRules.freeSpot(id, def, panel, _layout);
-          }
-        }
+        _editor.add(id);
       }
     });
     _saveLayout();
@@ -865,7 +782,7 @@ class _JoystickPageState extends State<JoystickPage>
   }
 
   void _removeSelected() {
-    final id = _selectedId;
+    final id = _editor.selectedId;
     if (id == null) return;
     // Its drag (if any) ends with it, without an end event.
     setState(_forgetDrags);
@@ -873,16 +790,10 @@ class _JoystickPageState extends State<JoystickPage>
   }
 
   void _resetLayout() async {
-    _pushHistory();
-    final defaultActive = Set<String>.from(kJoyDefaultActiveIds);
-    final defaultLayout = _panelSize != null
-        ? _defaultLayout(_panelSize!, defaultActive)
-        : <String, GamepadButtonLayout>{};
+    _editor.remember();
     setState(() {
-      _layout = defaultLayout;
-      _activeIds = defaultActive;
-      _lockedIds.clear();
-      _selectedId = null;
+      _editor.reset();
+      _pinDefaults();
       _forgetDrags();
       _clearButtonState(null);
     });
@@ -892,6 +803,13 @@ class _JoystickPageState extends State<JoystickPage>
     await prefs.remove(_prefsLayout);
     await prefs.remove('${_prefsLayout}_start_stop');
     await prefs.remove(_prefsActive);
+  }
+
+  /// Gives every control a place of its own, so it can be edited.
+  void _pinDefaults() {
+    final panel = _editor.panel;
+    if (panel == null) return;
+    _editor.layout = {..._defaultLayout(panel, _editor.ids), ..._editor.layout};
   }
 
   void _clearButtonState(String? id) {
@@ -953,8 +871,8 @@ class _JoystickPageState extends State<JoystickPage>
 
   Future<void> _savePreset(int slot, {String? name}) async {
     final data = <String, Object>{
-      'layout': encodeGamepadLayout(_layout),
-      'active': _activeIds.toList(),
+      'layout': encodeGamepadLayout(_editor.layout),
+      'active': _editor.ids,
     };
     await _presets.save(slot, data, name: name);
   }
@@ -966,22 +884,18 @@ class _JoystickPageState extends State<JoystickPage>
       final layoutRaw = obj['layout'];
       final activeRaw = obj['active'];
       // Undo in the editor brings back what was on the pad before.
-      _pushHistory();
+      _editor.remember();
       _clearButtonState(null);
-      if (layoutRaw is Map) {
-        _layout = _decodeLayout(jsonEncode(layoutRaw));
-      }
-      if (activeRaw is List) {
-        _activeIds = sanitizeJoyActiveIds(activeRaw.map((e) => e.toString()));
-      }
-      _layout.removeWhere((k, _) => !_activeIds.contains(k));
-      _lockedIds.clear();
-      _selectedId = null;
+      _editor.show(
+        layoutRaw is Map
+            ? _decodeLayout(jsonEncode(layoutRaw))
+            : _editor.layout,
+        activeRaw is List
+            ? sanitizeJoyActiveIds(activeRaw.map((e) => e.toString()))
+            : _editor.active,
+      );
       _editWarningId = null;
-      if (_panelSize != null) {
-        final defaults = _defaultLayout(_panelSize!, _activeIds);
-        _layout = {...defaults, ..._layout};
-      }
+      _pinDefaults();
       setState(() {});
       _saveLayout();
       _saveActive();
@@ -1054,7 +968,7 @@ class _JoystickPageState extends State<JoystickPage>
             ],
           ),
         ],
-        isActive: (id) => _activeIds.contains(id),
+        isActive: (id) => _editor.active.contains(id),
         onToggle: (id) {
           gamepadBuzz();
           _toggleActive(id);
@@ -1088,30 +1002,24 @@ class _JoystickPageState extends State<JoystickPage>
   }
 
   void _adjustSelectedSize(double delta) {
-    final id = _selectedId;
-    if (id == null) return;
-    if (_lockedIds.contains(id)) return;
-    final panel = _panelSize;
-    if (panel == null || _layout[id] == null) return;
-    final (result, next) = kJoyEditRules.resize(id, delta, panel, _layout);
+    final result = _editor.resizeSelected(delta);
+    final id = _editor.selectedId;
     switch (result) {
+      case null:
+        return;
       case PadResizeResult.sizeLimit:
         _showSizeLimit(delta > 0);
-        _flashEditWarning(id);
+        _flashEditWarning(id!);
       case PadResizeResult.edge:
         HapticFeedback.vibrate();
         _showBoundaryWarning();
-        _flashEditWarning(id);
+        _flashEditWarning(id!);
       case PadResizeResult.overlap:
         HapticFeedback.vibrate();
         _showOverlapWarning();
-        _flashEditWarning(id);
+        _flashEditWarning(id!);
       case PadResizeResult.done:
-        _pushHistory();
-        setState(() {
-          _layout = {..._layout, id: next!};
-          _editWarningId = null;
-        });
+        setState(() => _editWarningId = null);
         _saveLayout();
     }
   }
@@ -1271,15 +1179,14 @@ class _JoystickPageState extends State<JoystickPage>
   }
 
   Widget _buildCenteredEditAppBar() {
-    final selectedId = _selectedId;
     // Buttons chooses which joysticks and buttons (△ ✕ □ ○) are on the pad.
     return GamepadEditToolbar(
       buttonsKey: const ValueKey('joystick-edit-controls'),
-      hasSelection: selectedId != null,
-      selectedLocked: selectedId != null && _lockedIds.contains(selectedId),
+      hasSelection: _editor.selectedId != null,
+      selectedLocked: _editor.selectedLocked,
       showGrid: _showGrid,
-      canUndo: _history.canUndo,
-      canRedo: _history.canRedo,
+      canUndo: _editor.canUndo,
+      canRedo: _editor.canRedo,
       buzzOnTap: true,
       onDone: toggleEdit,
       onButtons: _openButtonsMenu,
@@ -1370,7 +1277,7 @@ class _JoystickPageState extends State<JoystickPage>
                       _buildGridOverlay(),
                       if (editMode)
                         GamepadEditHint(
-                          hasSelection: _selectedId != null,
+                          hasSelection: _editor.selectedId != null,
                           dragging: _dragCount > 0,
                           idleMessage: GamepadEditHint.joystickIdleMessage,
                         ),
@@ -1395,14 +1302,13 @@ class _JoystickPageState extends State<JoystickPage>
                             if (size.isEmpty) {
                               return gate(const SizedBox.shrink());
                             }
-                            _panelSize = size;
-                            final defaults = _defaultLayout(size, _activeIds);
-                            final effective = _fitToPanel(size, {
-                              ...defaults,
-                              ..._layout,
-                            }, _layout);
+                            _editor.panel = size;
+                            final effective = _editor.fitted(
+                              size,
+                              order: _fitOrder,
+                            );
                             final widgets = <Widget>[];
-                            if (_activeIds.contains(kJoyLeftId)) {
+                            if (_editor.active.contains(kJoyLeftId)) {
                               widgets.add(
                                 _buildJoystick(
                                   id: kJoyLeftId,
@@ -1414,7 +1320,7 @@ class _JoystickPageState extends State<JoystickPage>
                                 ),
                               );
                             }
-                            if (_activeIds.contains(kJoyYOnlyId)) {
+                            if (_editor.active.contains(kJoyYOnlyId)) {
                               widgets.add(
                                 _buildJoystick(
                                   id: kJoyYOnlyId,
@@ -1426,7 +1332,7 @@ class _JoystickPageState extends State<JoystickPage>
                                 ),
                               );
                             }
-                            if (_activeIds.contains(kJoyRightId)) {
+                            if (_editor.active.contains(kJoyRightId)) {
                               widgets.add(
                                 _buildJoystick(
                                   id: kJoyRightId,
@@ -1438,7 +1344,7 @@ class _JoystickPageState extends State<JoystickPage>
                                 ),
                               );
                             }
-                            if (_activeIds.contains(kJoyXOnlyId)) {
+                            if (_editor.active.contains(kJoyXOnlyId)) {
                               widgets.add(
                                 _buildJoystick(
                                   id: kJoyXOnlyId,
@@ -1450,7 +1356,7 @@ class _JoystickPageState extends State<JoystickPage>
                                 ),
                               );
                             }
-                            if (_activeIds.contains(kBtnTriangleId)) {
+                            if (_editor.active.contains(kBtnTriangleId)) {
                               widgets.add(
                                 _buildButton(
                                   id: kBtnTriangleId,
@@ -1462,7 +1368,7 @@ class _JoystickPageState extends State<JoystickPage>
                                 ),
                               );
                             }
-                            if (_activeIds.contains(kBtnCrossId)) {
+                            if (_editor.active.contains(kBtnCrossId)) {
                               widgets.add(
                                 _buildButton(
                                   id: kBtnCrossId,
@@ -1474,7 +1380,7 @@ class _JoystickPageState extends State<JoystickPage>
                                 ),
                               );
                             }
-                            if (_activeIds.contains(kBtnSquareId)) {
+                            if (_editor.active.contains(kBtnSquareId)) {
                               widgets.add(
                                 _buildButton(
                                   id: kBtnSquareId,
@@ -1486,7 +1392,7 @@ class _JoystickPageState extends State<JoystickPage>
                                 ),
                               );
                             }
-                            if (_activeIds.contains(kBtnCircleId)) {
+                            if (_editor.active.contains(kBtnCircleId)) {
                               widgets.add(
                                 _buildButton(
                                   id: kBtnCircleId,
@@ -1521,8 +1427,8 @@ class _JoystickPageState extends State<JoystickPage>
     required bool isLeft,
     required JoystickAxisLock axisLock,
   }) {
-    final selected = _selectedId == id;
-    final dimmed = _selectedId != null && _selectedId != id;
+    final selected = _editor.selectedId == id;
+    final dimmed = _editor.selectedId != null && _editor.selectedId != id;
     final joySize = joyControlDiameter(id, layout.size, size);
     final half = joySize / 2;
     final cx = (layout.cx * size.width).clamp(half, size.width - half);
@@ -1572,13 +1478,13 @@ class _JoystickPageState extends State<JoystickPage>
       snapToGrid: _showGrid,
       selected: selected,
       dimmed: dimmed,
-      locked: _lockedIds.contains(id),
+      locked: _editor.locked.contains(id),
       onSelect: () => _selectJoystick(id),
       onChanged: (next) {
-        setState(() => _layout[id] = next);
+        setState(() => _editor.layout[id] = next);
       },
       onStart: () {
-        _pushHistory();
+        _editor.remember();
         _beginDrag();
       },
       onEnd: () {
@@ -1617,8 +1523,8 @@ class _JoystickPageState extends State<JoystickPage>
     required GamepadButtonLayout layout,
     required Map<String, GamepadButtonLayout> allLayouts,
   }) {
-    final selected = _selectedId == id;
-    final dimmed = _selectedId != null && _selectedId != id;
+    final selected = _editor.selectedId == id;
+    final dimmed = _editor.selectedId != null && _editor.selectedId != id;
     final btnSize = joyControlDiameter(id, layout.size, size);
     final half = btnSize / 2;
     final cx = (layout.cx * size.width).clamp(half, size.width - half);
@@ -1646,15 +1552,15 @@ class _JoystickPageState extends State<JoystickPage>
       snapToGrid: _showGrid,
       selected: selected,
       dimmed: dimmed,
-      locked: _lockedIds.contains(id),
+      locked: _editor.locked.contains(id),
       hitTestBehavior: HitTestBehavior.opaque,
       selectionMask: PadButtonFace(glyph: glyph),
       onSelect: () => _selectJoystick(id),
       onChanged: (next) {
-        setState(() => _layout[id] = next);
+        setState(() => _editor.layout[id] = next);
       },
       onStart: () {
-        _pushHistory();
+        _editor.remember();
         _beginDrag();
       },
       onEnd: () {
@@ -1758,17 +1664,4 @@ class _JoyPressHoldButtonState extends State<_JoyPressHoldButton> {
       ),
     );
   }
-}
-
-class _EditSnapshot {
-  final Map<String, GamepadButtonLayout> layout;
-  final Set<String> activeIds;
-  final Set<String> lockedIds;
-  final String? selectedId;
-  const _EditSnapshot({
-    required this.layout,
-    required this.activeIds,
-    required this.lockedIds,
-    required this.selectedId,
-  });
 }

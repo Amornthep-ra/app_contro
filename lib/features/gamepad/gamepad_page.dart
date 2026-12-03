@@ -33,6 +33,7 @@ import '../../core/widgets/gamepad_edit_notices.dart';
 import '../../core/widgets/gamepad_edit_shared.dart';
 import '../../core/widgets/gamepad_edit_toolbar.dart';
 import '../../core/widgets/gamepad_telemetry_chip.dart';
+import '../../core/widgets/pad_layout_editor.dart';
 import 'control_mode_settings_page.dart';
 import 'gamepad_variant.dart';
 
@@ -90,22 +91,24 @@ class _GamepadPageState extends State<GamepadPage>
   @override
   bool editMode = false;
   bool _showGrid = false;
-  final Set<String> _lockedIds = {};
   bool _menuOpen = false;
-  Map<String, GamepadButtonLayout> _layoutAll = {};
 
-  /// Active ids of each of [GamepadVariantSpec.groups], in order.
-  late List<Set<String>> _active = _defaultActive();
+  /// The buttons on the pad, where they are, and their editing.
+  late final _editor = PadLayoutEditor(
+    rules: _spec.editRules,
+    defaultLayout: _spec.defaultLayout,
+    defaultActive: _buttonSpecs.keys.toSet(),
+    order: (active) => [
+      for (final group in _spec.groups) ...active.where(group.ids.contains),
+    ],
+  );
   DateTime _lastRejectHapticAt = DateTime.fromMillisecondsSinceEpoch(0);
-  String? _selectedId;
 
   /// A button is being moved or sized by touch (the editor tip hides).
   bool _editDragging = false;
   String? _editWarningId;
   final _editNotices = GamepadEditNotices();
-  Size? _panelSize;
   Timer? _editWarningTimer;
-  final _history = GamepadEditHistory<_EditSnapshot>();
   Timer? _tick;
   String _lastPacketKey = '';
   int _lastSendMs = 0;
@@ -113,10 +116,6 @@ class _GamepadPageState extends State<GamepadPage>
   /// Tells the hold buttons that input was cleared, so they stop showing
   /// a press and ignore fingers still down (as on the Joystick page).
   final _inputResetSignal = ValueNotifier<int>(0);
-
-  List<Set<String>> _defaultActive() => [
-    for (final group in _spec.groups) group.ids,
-  ];
 
   @override
   void resetInputState() {
@@ -285,9 +284,8 @@ class _GamepadPageState extends State<GamepadPage>
 
   Future<void> _savePreset(int slot, {String? name}) async {
     final data = <String, Object>{
-      'layout': encodeGamepadLayout(_layoutAll),
-      for (var i = 0; i < _spec.groups.length; i++)
-        _spec.groups[i].presetKey: _active[i].toList(),
+      'layout': encodeGamepadLayout(_editor.layout),
+      for (final group in _spec.groups) group.presetKey: _activeIn(group),
       if (_spec.presetSpeedLevel) 'speed': _speed.level.label,
       'drive': _speed.drive,
       'turn': _speed.turn,
@@ -303,18 +301,17 @@ class _GamepadPageState extends State<GamepadPage>
       final drive = obj['drive'];
       final turn = obj['turn'];
       // Undo in the editor brings back what was on the pad before.
-      _pushHistory();
+      _editor.remember();
       resetInputState();
-      if (layoutRaw is Map) {
-        _layoutAll = _decodeLayout(jsonEncode(layoutRaw));
-      }
-      for (var i = 0; i < _spec.groups.length; i++) {
-        final raw = obj[_spec.groups[i].presetKey];
-        if (raw is List) _active[i] = raw.map((e) => e.toString()).toSet();
-      }
-      _sanitizeActive();
-      _lockedIds.clear();
-      _selectedId = null;
+      _showLayout(
+        layoutRaw is Map
+            ? _decodeLayout(jsonEncode(layoutRaw))
+            : _editor.layout,
+        (group) => switch (obj[group.presetKey]) {
+          final List raw => raw.map((e) => e.toString()),
+          _ => _activeIn(group),
+        },
+      );
       _editWarningId = null;
       _speed = _presetSpeed(drive, turn, obj['speed']);
       setState(() {});
@@ -382,64 +379,67 @@ class _GamepadPageState extends State<GamepadPage>
   Future<void> _loadLayouts() async {
     final prefs = await SharedPreferences.getInstance();
     final allRaw = prefs.getString(_spec.layoutKey);
+    var layout = <String, GamepadButtonLayout>{};
     if (allRaw != null && allRaw.isNotEmpty) {
-      _layoutAll = _decodeLayout(allRaw);
+      layout = _decodeLayout(allRaw);
     } else if (_spec.legacyHalfLayoutKeys case (final left, final right)) {
       final leftRaw = prefs.getString(left);
       final rightRaw = prefs.getString(right);
       if (leftRaw != null && leftRaw.isNotEmpty) {
         final leftLayout = _decodeLayout(leftRaw);
-        _layoutAll.addAll(_remapLayout(leftLayout, 0.0, 0.5));
+        layout.addAll(_remapLayout(leftLayout, 0.0, 0.5));
       }
       if (rightRaw != null && rightRaw.isNotEmpty) {
         final rightLayout = _decodeLayout(rightRaw);
-        _layoutAll.addAll(_remapLayout(rightLayout, 0.5, 0.5));
+        layout.addAll(_remapLayout(rightLayout, 0.5, 0.5));
       }
     }
-    for (var i = 0; i < _spec.groups.length; i++) {
-      final raw = prefs.getString(_spec.groups[i].prefsKey);
-      _active[i] = raw != null && raw.isNotEmpty
+    _showLayout(layout, (group) {
+      final raw = prefs.getString(group.prefsKey);
+      return raw != null && raw.isNotEmpty
           ? decodeGamepadIdList(raw)
-          : _spec.groups[i].ids;
+          : group.ids;
+    });
+    for (final group in _spec.groups) {
+      await _saveActive(group);
     }
-    _sanitizeActive();
-    _lockedIds.removeWhere((id) => !_layoutAll.containsKey(id));
-    for (var i = 0; i < _spec.groups.length; i++) {
-      await _saveActive(_spec.groups[i].prefsKey, _active[i]);
-    }
-    await _saveLayout(_spec.layoutKey, _layoutAll);
+    await _saveLayout();
     if (mounted) {
       setState(() {});
     }
   }
 
-  /// Keeps each group to its own buttons, falls back to the default pad
-  /// when nothing is left, and drops layouts of buttons that are not on the
-  /// pad.
-  void _sanitizeActive() {
-    _active = [
-      for (var i = 0; i < _spec.groups.length; i++)
-        _active[i].intersection(_spec.groups[i].ids),
-    ];
-    if (_active.every((ids) => ids.isEmpty)) {
-      _active = _defaultActive();
-    }
-    _layoutAll.removeWhere((k, _) => !_isActive(k));
-  }
-
-  bool _isActive(String id) => _active.any((ids) => ids.contains(id));
-
-  Future<void> _saveLayout(
-    String key,
+  /// Puts a saved layout on the pad: each group keeps to its own buttons,
+  /// and an empty pad becomes the default one.
+  void _showLayout(
     Map<String, GamepadButtonLayout> layout,
-  ) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(key, jsonEncode(encodeGamepadLayout(layout)));
+    Iterable<String> Function(GamepadButtonGroup group) activeIn,
+  ) {
+    final active = {
+      for (final group in _spec.groups)
+        ...activeIn(group).where(group.ids.contains),
+    };
+    _editor.show(
+      layout,
+      active.isEmpty ? Set.of(_editor.defaultActive) : active,
+    );
   }
 
-  Future<void> _saveActive(String key, Set<String> ids) async {
+  /// The buttons of [group] that are on the pad.
+  List<String> _activeIn(GamepadButtonGroup group) =>
+      _editor.active.where(group.ids.contains).toList();
+
+  Future<void> _saveLayout() async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(key, jsonEncode(ids.toList()));
+    await prefs.setString(
+      _spec.layoutKey,
+      jsonEncode(encodeGamepadLayout(_editor.layout)),
+    );
+  }
+
+  Future<void> _saveActive(GamepadButtonGroup group) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(group.prefsKey, jsonEncode(_activeIn(group)));
   }
 
   Map<String, GamepadButtonLayout> _remapLayout(
@@ -476,46 +476,21 @@ class _GamepadPageState extends State<GamepadPage>
 
   void _selectButton(String id) {
     setState(() {
-      _selectedId = id;
+      _editor.selectedId = id;
       _editWarningId = null;
       _editDragging = false;
     });
   }
 
-  _EditSnapshot _captureSnapshot() {
-    return _EditSnapshot(
-      layoutAll: cloneGamepadLayout(_layoutAll),
-      active: [for (final ids in _active) Set<String>.from(ids)],
-      lockedIds: Set<String>.from(_lockedIds),
-      selectedId: _selectedId,
-    );
-  }
-
-  void _applySnapshot(_EditSnapshot snap) {
-    _layoutAll = cloneGamepadLayout(snap.layoutAll);
-    _active = [for (final ids in snap.active) Set<String>.from(ids)];
-    _lockedIds
-      ..clear()
-      ..addAll(snap.lockedIds);
-    _selectedId = snap.selectedId;
-    _layoutAll.removeWhere((k, _) => !_isActive(k));
-    _lockedIds.removeWhere((id) => !_layoutAll.containsKey(id));
-    // Nothing is held in the editor.
-    _held.clear();
-    _command = kIdle;
-  }
-
   void _persistEditState() {
-    _saveLayout(_spec.layoutKey, _layoutAll);
-    for (var i = 0; i < _spec.groups.length; i++) {
-      _saveActive(_spec.groups[i].prefsKey, _active[i]);
+    _saveLayout();
+    for (final group in _spec.groups) {
+      _saveActive(group);
     }
   }
 
-  void _pushHistory() => _history.push(_captureSnapshot());
-
   void _startEditTransform() {
-    _pushHistory();
+    _editor.remember();
     setState(() {
       _editWarningId = null;
       // The tip at the top fades out while a button is moved.
@@ -523,35 +498,30 @@ class _GamepadPageState extends State<GamepadPage>
     });
   }
 
-  void _undo() {
-    if (!_history.canUndo) return;
-    setState(() {
-      _applySnapshot(_history.undo(_captureSnapshot()));
-      _editWarningId = null;
-    });
-    _persistEditState();
-  }
+  void _undo() => _stepHistory(_editor.undo);
 
-  void _redo() {
-    if (!_history.canRedo) return;
+  void _redo() => _stepHistory(_editor.redo);
+
+  void _stepHistory(VoidCallback step) {
     setState(() {
-      _applySnapshot(_history.redo(_captureSnapshot()));
+      step();
       _editWarningId = null;
+      // Nothing is held in the editor.
+      _held.clear();
+      _command = kIdle;
     });
     _persistEditState();
   }
 
   void _adjustSelectedSize(double delta) {
-    final id = _selectedId;
-    if (id == null) return;
-    if (_lockedIds.contains(id)) return;
-    final panel = _panelSize;
-    if (panel == null || _layoutAll[id] == null) return;
-    final (result, next) = _spec.editRules.resize(id, delta, panel, _layoutAll);
+    final result = _editor.resizeSelected(delta);
+    final id = _editor.selectedId;
     switch (result) {
+      case null:
+        return;
       case PadResizeResult.sizeLimit:
         _showSizeLimit(delta > 0);
-        _flashEditWarning(id);
+        _flashEditWarning(id!);
       case PadResizeResult.edge:
         HapticFeedback.vibrate();
         setState(() => _editWarningId = id);
@@ -561,26 +531,18 @@ class _GamepadPageState extends State<GamepadPage>
         setState(() => _editWarningId = id);
         _showOverlapWarning();
       case PadResizeResult.done:
-        _pushHistory();
-        setState(() {
-          _layoutAll = {..._layoutAll, id: next!};
-          _editWarningId = null;
-        });
-        _saveLayout(_spec.layoutKey, _layoutAll);
+        setState(() => _editWarningId = null);
+        _saveLayout();
     }
   }
 
   void _toggleSelectedLock() {
-    final id = _selectedId;
+    final id = _editor.selectedId;
     if (id == null) return;
     setState(() {
       // Locking stops a drag of this button without an end event.
       _editDragging = false;
-      if (_lockedIds.contains(id)) {
-        _lockedIds.remove(id);
-      } else {
-        _lockedIds.add(id);
-      }
+      _editor.toggleLock(id);
     });
   }
 
@@ -599,7 +561,7 @@ class _GamepadPageState extends State<GamepadPage>
   }
 
   Future<void> _resetLayouts() async {
-    _pushHistory();
+    _editor.remember();
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_spec.layoutKey);
     await prefs.remove('${_spec.layoutKey}_start_stop');
@@ -612,11 +574,8 @@ class _GamepadPageState extends State<GamepadPage>
     }
     if (!mounted) return;
     setState(() {
-      _layoutAll = {};
-      _active = _defaultActive();
-      _lockedIds.clear();
+      _editor.reset();
       _held.clear();
-      _selectedId = null;
       _editWarningId = null;
     });
     _updateCommand();
@@ -625,62 +584,27 @@ class _GamepadPageState extends State<GamepadPage>
   void _toggleActive(String id) {
     final group = _spec.groupOf(id);
     if (group == null) return;
-    final index = _spec.groups.indexOf(group);
-    _pushHistory();
+    _editor.remember();
+    final removing = _editor.active.contains(id);
     setState(() {
-      final ids = _active[index];
-      if (ids.contains(id)) {
-        ids.remove(id);
-        _layoutAll.remove(id);
+      if (removing) {
+        _editor.remove(id);
         // Its drag (if any) ends with it, without an end event.
         _editDragging = false;
         // Nothing is held in the editor.
         _held.clear();
-        _lockedIds.remove(id);
-        if (_selectedId == id) _selectedId = null;
       } else {
-        _pinActiveLayouts();
-        ids.add(id);
-        _placeOnFreeSpot(id);
+        _editor.add(id);
       }
-      _saveActive(group.prefsKey, ids);
     });
+    _saveActive(group);
+    if (!removing) _saveLayout();
   }
 
   void _removeSelected() {
-    final id = _selectedId;
+    final id = _editor.selectedId;
     if (id == null) return;
     _toggleActive(id);
-  }
-
-  /// Saves where the buttons already on the pad are: their default spots
-  /// depend on which buttons are active, and adding one must not move them.
-  void _pinActiveLayouts() {
-    final panel = _panelSize;
-    if (panel == null) return;
-    final ids = _allActiveIds();
-    final defaults = _spec.defaultLayout(panel, ids);
-    final next = Map<String, GamepadButtonLayout>.from(_layoutAll);
-    for (final id in ids) {
-      final def = defaults[id];
-      if (def != null) next.putIfAbsent(id, () => def);
-    }
-    _layoutAll = next;
-  }
-
-  /// Gives a button that was just added the free spot nearest to its
-  /// default one, so it never lands on a button that was moved there.
-  void _placeOnFreeSpot(String id) {
-    final panel = _panelSize;
-    if (panel == null) return;
-    final ids = _allActiveIds();
-    final def = _spec.defaultLayout(panel, ids)[id];
-    if (def == null) return;
-    _layoutAll = {
-      ..._layoutAll,
-      id: _spec.editRules.freeSpot(id, def, panel, _layoutAll),
-    };
-    _saveLayout(_spec.layoutKey, _layoutAll);
   }
 
   Future<void> _showButtonsSheet() async {
@@ -703,7 +627,7 @@ class _GamepadPageState extends State<GamepadPage>
               ],
             ),
         ],
-        isActive: _isActive,
+        isActive: (id) => _editor.active.contains(id),
         onToggle: (id) {
           gamepadBuzz();
           _toggleActive(id);
@@ -797,14 +721,13 @@ class _GamepadPageState extends State<GamepadPage>
   }
 
   Widget _buildCenteredEditAppBar() {
-    final selectedId = _selectedId;
     return GamepadEditToolbar(
       buttonsKey: const ValueKey('gamepad-edit-controls'),
-      hasSelection: selectedId != null,
-      selectedLocked: selectedId != null && _lockedIds.contains(selectedId),
+      hasSelection: _editor.selectedId != null,
+      selectedLocked: _editor.selectedLocked,
       showGrid: _showGrid,
-      canUndo: _history.canUndo,
-      canRedo: _history.canRedo,
+      canUndo: _editor.canUndo,
+      canRedo: _editor.canRedo,
       buzzOnTap: _spec.editToolbarBuzz,
       onDone: toggleEdit,
       onButtons: _showButtonsSheet,
@@ -875,10 +798,6 @@ class _GamepadPageState extends State<GamepadPage>
       _held.remove(id);
     }
     _updateCommand();
-  }
-
-  List<String> _allActiveIds() {
-    return [for (final ids in _active) ...ids];
   }
 
   @override
@@ -978,7 +897,7 @@ class _GamepadPageState extends State<GamepadPage>
                     children: [
                       if (editMode)
                         GamepadEditHint(
-                          hasSelection: _selectedId != null,
+                          hasSelection: _editor.selectedId != null,
                           dragging: _editDragging,
                         ),
                       LayoutBuilder(
@@ -1003,30 +922,27 @@ class _GamepadPageState extends State<GamepadPage>
                                     child: editMode
                                         ? _EditablePadPanel(
                                             variant: _spec,
-                                            ids: _allActiveIds(),
+                                            ids: _editor.ids,
                                             specs: _buttonSpecs,
                                             defaultLayout: _spec.defaultLayout,
-                                            layout: _layoutAll,
+                                            layout: _editor.layout,
                                             onLayoutChanged: (next) {
                                               setState(() {
                                                 _editDragging = false;
-                                                _layoutAll = next;
+                                                _editor.layout = next;
                                                 _editWarningId = null;
                                               });
-                                              _saveLayout(
-                                                _spec.layoutKey,
-                                                _layoutAll,
-                                              );
+                                              _saveLayout();
                                             },
                                             onLayoutFitted: (next) => setState(
-                                              () => _layoutAll = next,
+                                              () => _editor.layout = next,
                                             ),
-                                            selectedId: _selectedId,
-                                            lockedIds: _lockedIds,
+                                            selectedId: _editor.selectedId,
+                                            lockedIds: _editor.locked,
                                             snapToGrid: _showGrid,
                                             onSelect: _selectButton,
                                             onPanelSize: (size) {
-                                              _panelSize = size;
+                                              _editor.panel = size;
                                             },
                                             onStart: _startEditTransform,
                                             onCollision: _showOverlapWarning,
@@ -1036,10 +952,10 @@ class _GamepadPageState extends State<GamepadPage>
                                           )
                                         : _LayoutPadPanel(
                                             variant: _spec,
-                                            ids: _allActiveIds(),
+                                            ids: _editor.ids,
                                             specs: _buttonSpecs,
                                             defaultLayout: _spec.defaultLayout,
-                                            layout: _layoutAll,
+                                            layout: _editor.layout,
                                             onPressChanged: _onPressChanged,
                                             resetSignal: _inputResetSignal,
                                           ),
@@ -1066,21 +982,6 @@ class _GamepadPageState extends State<GamepadPage>
 
 typedef _DefaultLayout =
     Map<String, GamepadButtonLayout> Function(Size panel, List<String> ids);
-
-class _EditSnapshot {
-  final Map<String, GamepadButtonLayout> layoutAll;
-
-  /// Active ids of each button group.
-  final List<Set<String>> active;
-  final Set<String> lockedIds;
-  final String? selectedId;
-  const _EditSnapshot({
-    required this.layoutAll,
-    required this.active,
-    required this.lockedIds,
-    required this.selectedId,
-  });
-}
 
 class _EditablePadPanel extends StatefulWidget {
   final GamepadVariantSpec variant;
